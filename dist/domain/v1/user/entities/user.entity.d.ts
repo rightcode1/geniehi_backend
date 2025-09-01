@@ -1,0 +1,28 @@
+import { CustomBaseEntity } from '../../../../shared/entity/custom-base.entity';
+import { RoleEnum } from '../../../../shared/enum/role.enum';
+import { NotificationToken } from '../../notification-token/entities/notification-token.entity';
+import { UserAdminUpdateRequestDto } from '../dto/req/user-admin-update-request.dto';
+import { SnsTypeEnum } from '../../../../shared/enum/sns-type.enum';
+export declare class User extends CustomBaseEntity {
+    constructor(props?: {
+        username: string;
+        password: string;
+        role: RoleEnum;
+        provider: SnsTypeEnum;
+        tel: string;
+        name: string;
+        gender: string | null;
+    });
+    username: string;
+    password: string;
+    role: RoleEnum;
+    provider: SnsTypeEnum;
+    tel: string;
+    name: string;
+    gender: string | null;
+    isPush: boolean;
+    isActive: boolean;
+    isBlacked: boolean;
+    notificationTokens: NotificationToken[];
+    adminUpdate(requestDto: UserAdminUpdateRequestDto): Promise<void>;
+}

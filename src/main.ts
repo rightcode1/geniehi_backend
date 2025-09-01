@@ -1,0 +1,81 @@
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { ResponseInterceptor } from './core/interceptor/response.interceptor';
+import { GlobalExceptionFilter } from './core/filter/global-exception.filter';
+import { LoggingInterceptor } from './core/interceptor/logging.interceptor';
+import { ValidationPipe, VersioningType } from '@nestjs/common';
+import cookieParser from 'cookie-parser';
+import helmet from 'helmet';
+import { initializeApp } from 'firebase-admin/app';
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule, {});
+
+  /* Swagger Initialize */
+  const config = new DocumentBuilder()
+    .setTitle(process.env.PROJECT_NAME ?? 'Unknwon Project')
+    .setDescription(
+      `NestJS ${process.env.PROJECT_NAME ?? 'Unknown Project'} API 문서입니다.`,
+    )
+    .setVersion('1.0')
+    .build();
+  const documentFactory = () => SwaggerModule.createDocument(app, config);
+  SwaggerModule.setup('apidoc', app, documentFactory, {
+    swaggerOptions: {
+      docExpansion: 'none',
+    },
+  });
+
+  app.enableVersioning({
+    type: VersioningType.URI,
+    defaultVersion: '1',
+  });
+
+  /* Apply helmet */
+  app.use(
+    helmet({
+      crossOriginEmbedderPolicy: false,
+    }),
+  );
+
+  app.enableCors({ origin: true, credentials: true });
+
+  /**
+   * Enable shutdown hooks
+   *
+   * NOTE:
+   *  enableShutdownHooks consumes memory by starting listeners.
+   *  In cases where you are running multiple Nest apps in a single Node process (e.g., when running parallel tests with Jest),
+   *  Node may complain about excessive listener processes.
+   *  For this reason, enableShutdownHooks is not enabled by default.
+   *  Be aware of this condition when you are running multiple instances in a single Node process.
+   *
+   *                                                                                quoted from NestJS Docs
+   */
+  app.enableShutdownHooks();
+
+  /* Add global response interceptor */
+  app.useGlobalInterceptors(new ResponseInterceptor());
+
+  /* Add global logging interceptor */
+  app.useGlobalInterceptors(new LoggingInterceptor());
+
+  /* Add global exception filter */
+  app.useGlobalFilters(new GlobalExceptionFilter());
+
+  /* Apply class validator */
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  );
+
+  /* 쿠키 세팅 (스웨거 로그인을 위함) */
+  app.use(cookieParser(process.env.COOKIE_SECRET));
+
+  await app.listen(process.env.PROJECT_PORT ?? 3000);
+}
+bootstrap();

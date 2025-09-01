@@ -1,0 +1,621 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { CustomJwtPayload } from '../../../shared/interface/jwt-payload.interface';
+import { SignInAuthRequestDto } from './dto/req/sign-in-auth-request.dto';
+import { SignUpAuthRequestDto } from './dto/req/sign-up-auth-request.dto';
+import { DataSource, Repository } from 'typeorm';
+import { CertCodeSendAuthRequestDto } from './dto/req/cert-code-send-auth-request.dto';
+import { User } from '../user/entities/user.entity';
+import { CipherUtils } from '../../../shared/utils/cipher.utils';
+import { SolapiUtils } from '../../../shared/utils/solapi.utils';
+import { AuthCertCode } from './entities/auth-cert-code.entity';
+import { CertCodeConfirmAuthRequestDto } from './dto/req/cert-code-confirm-auth-request.dto';
+import { ResponseDto } from '../../../shared/dto/response.dto';
+import { AuthCertCodeEnum } from './enum/auth-cert-code.enum';
+import dayjs from 'dayjs';
+import { plainToInstance } from 'class-transformer';
+import { SignUpAuthResponseDto } from './dto/res/sign-up-auth-response.dto';
+import { BcryptUtils } from '../../../shared/utils/bcrypt.utils';
+import { SignInAuthResponseDto } from './dto/res/sign-in-auth-response.dto';
+import { QueryUserPasswordRequestDto } from './dto/req/query-user-password-request.dto';
+import { UserPasswordUpdateRequestDto } from './dto/req/user-password-update-request.dto';
+import { RoleEnum } from '../../../shared/enum/role.enum';
+import { UserLostPasswordUpdateRequestDto } from './dto/req/user-lost-password-update-request.dto';
+import { UserUsernameResponseDto } from './dto/res/user-username-response.dto';
+import { QueryUserFindUsernameRequestDto } from './dto/req/query-user-find-username-request.dto';
+import { QueryUserSignOutRequestDto } from '../user/dto/req/query-user-sign-out-request.dto';
+import { InjectRepository } from '@nestjs/typeorm';
+import { NotificationToken } from '../notification-token/entities/notification-token.entity';
+import { QueryUserWithdrawalRequestDto } from './dto/req/query-user-withdrawal-request.dto';
+
+@Injectable()
+export class AuthService {
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly jwtService: JwtService,
+    @InjectRepository(NotificationToken)
+    private readonly notificationTokenRepository: Repository<NotificationToken>,
+  ) {}
+
+  /**
+   * 인증번호를 전송한다.
+   * @param requestDto
+   */
+  async certCodeSend(requestDto: CertCodeSendAuthRequestDto) {
+    const queryRunner = this.dataSource.createQueryRunner();
+
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      /* 테스트 번호일 경우, 인증번호 전송을 생략한다. */
+      if (requestDto.tel === process.env.TEST_TEL) {
+        return;
+      }
+
+      /* 유저 테이블에 해당하는 전화번호가 존재하는지 확인한다. */
+      const encryptedTel = await CipherUtils.encryptWithAES256CTR(
+        requestDto.tel,
+      );
+
+      const foundUserEntity = await queryRunner.manager.findOneBy(User, {
+        tel: encryptedTel,
+      });
+
+      if (foundUserEntity && requestDto.type == AuthCertCodeEnum.JOIN) {
+        throw new BadRequestException('이미 등록된 휴대번호입니다.');
+      }
+
+      /* 인증번호 테이블에 기존 번호가 존재할 경우, 제거한다. (무결성) */
+      const foundAuthCertCodeEntity = await queryRunner.manager.findOneBy(
+        AuthCertCode,
+        {
+          tel: await CipherUtils.encryptWithAES256CTR(requestDto.tel),
+          type: requestDto.type,
+        },
+      );
+
+      if (foundAuthCertCodeEntity) {
+        await queryRunner.manager.softRemove(foundAuthCertCodeEntity);
+      }
+
+      /* 인증 테이블에 데이터를 등록한 후, 인증번호를 전송한다. */
+      const code = (
+        Math.floor(Math.random() * (999999 - 100000)) + 100000
+      ).toString();
+
+      const authCertCodeEntity = await requestDto.toEntity({
+        code: await CipherUtils.encryptWithAES256CTR(code),
+      });
+      await queryRunner.manager.save(authCertCodeEntity);
+
+      await SolapiUtils.sendSMS({
+        to: requestDto.tel,
+        text: `인증번호를 입력해주세요. 인증번호: ${code}`,
+      });
+
+      await queryRunner.commitTransaction();
+
+      return new ResponseDto();
+    } catch (err) {
+      await queryRunner.rollbackTransaction();
+      throw err;
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  /**
+   * 인증번호를 확인한다.
+   *
+   * 유효하지 않을 경우, BadRequestException 을 발생시킨다.
+   * @param requestDto
+   */
+  async certCodeConfirm(requestDto: CertCodeConfirmAuthRequestDto) {
+    const queryRunner = this.dataSource.createQueryRunner();
+
+    await queryRunner.connect();
+
+    try {
+      if (requestDto.tel === process.env.TEST_TEL) {
+        return true;
+      }
+
+      /* request.tel 의 기존 인증 정보를 찾는다. */
+      const foundCertEntity = await queryRunner.manager.findOneBy(
+        AuthCertCode,
+        {
+          used: false,
+          tel: await CipherUtils.encryptWithAES256CTR(requestDto.tel),
+        },
+      );
+
+      if (!foundCertEntity) {
+        throw new BadRequestException('조회된 인증정보가 없습니다.');
+      }
+
+      /* 3분이 지났을 경우 예외를 반환한다. 또한, 불러온 엔티티를 제거한다. */
+      const expireAt = dayjs(foundCertEntity.expireAt);
+      if (dayjs().isAfter(expireAt)) {
+        await queryRunner.manager.softRemove(foundCertEntity);
+        throw new BadRequestException('인증시간이 만료되었습니다.');
+      }
+
+      /* 인증번호가 일치하지 않을 경우, 예외를 반환한다. */
+      const decryptedCode = await CipherUtils.decryptWithAES256CTR(
+        foundCertEntity.code,
+      );
+
+      /* 전달받은 코드와 불러온 엔티티의 코드 값을 비교한다. */
+      if (decryptedCode !== requestDto.code) {
+        throw new BadRequestException('인증번호가 일치하지 않습니다.');
+      }
+
+      /* 인증이 성공되었을 경우, 현재 인증정보를 성공으로 변경한다. */
+      await queryRunner.manager.save(foundCertEntity.certComplete());
+
+      return new ResponseDto();
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  /**
+   * 존재하는 계정인지 체크한다.
+   * @param username
+   */
+  async checkUsername(username: string) {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+
+    try {
+      const foundUserEntity = await queryRunner.manager.findOneBy(User, {
+        username: username,
+      });
+
+      if (foundUserEntity) {
+        throw new ConflictException('이미 존재하는 계정입니다.');
+      }
+
+      return true;
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  /**
+   * 회원가입을 수행한다.
+   *
+   * 요청자가 관리자일 경우 즉시 회원 생성이 가능하다.
+   *
+   * 인증정보를 체크하며, 마지막 인증 성공 이후 10분이 지났을 경우 예외를 반환한다.
+   * @param requestDto
+   */
+  async signUp(requestDto: SignUpAuthRequestDto, user?: CustomJwtPayload) {
+    const queryRunner = this.dataSource.createQueryRunner();
+
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    const isAdmin = user?.role === RoleEnum.ADMIN;
+
+    try {
+      // 인증된 유저인지 체크한다. 단, 테스트 휴대번호일 경우 체크를 생략한다.
+      if (!isAdmin && requestDto.tel !== process.env.TEST_TEL) {
+        // 인증정보에서 가입하려는 유저의 가장 마지막 인증 정보를 가져온다.
+        // 만일, 존재하지 않을 경우 예외를 발생시킨다.
+        const foundCertEntity = await queryRunner.manager.findOneBy(
+          AuthCertCode,
+          {
+            tel: await CipherUtils.encryptWithAES256CTR(requestDto.tel),
+            used: true,
+            type: AuthCertCodeEnum.JOIN,
+          },
+        );
+
+        if (!foundCertEntity) {
+          throw new BadRequestException('인증정보가 없습니다.');
+        }
+
+        /* 인증 정보가 10분이 지났을 경우 예외를 발생시킨다. */
+        const diff = dayjs().diff(dayjs(foundCertEntity.createdAt), 'minute');
+
+        if (diff > 10) {
+          throw new BadRequestException('인증시간이 만료되었습니다.');
+        }
+
+        /* 인증 성공 시, 인증 정보를 제거한다. */
+        await queryRunner.manager.softRemove(foundCertEntity);
+      }
+
+      /* 유저 등록 로직 */
+
+      // 동일한 유저가 존재하는지 체크한다.
+      const foundUserEntity = await queryRunner.manager.findOneBy(User, {
+        username: requestDto.username,
+      });
+
+      if (foundUserEntity) {
+        throw new BadRequestException('이미 존재하는 유저입니다.');
+      }
+
+      // 유저를 데이터베이스에 등록한다.
+      const userEntity = await requestDto.toEntity();
+
+      await queryRunner.manager.save(userEntity);
+      await queryRunner.commitTransaction();
+
+      return new ResponseDto(
+        plainToInstance(
+          SignUpAuthResponseDto,
+          {
+            ...userEntity,
+            /* ClassTransformer 의 @Transform 데코레이터는 동기식으로 동작한다. 따라서 tel 프로퍼티를 먼저 복호화 후 변환한다. */
+            tel: await CipherUtils.decryptWithAES256CTR(userEntity.tel),
+          },
+          {
+            excludeExtraneousValues: true,
+          },
+        ),
+      );
+    } catch (err) {
+      await queryRunner.rollbackTransaction();
+      throw err;
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  /**
+   * 로그인을 수행한다.
+   * @param requestDto
+   */
+  async signIn(
+    requestDto: SignInAuthRequestDto,
+  ): Promise<ResponseDto<SignInAuthResponseDto>> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+
+    try {
+      const userEntity = await queryRunner.manager.findOneBy(User, {
+        username: requestDto.username,
+      });
+
+      if (!userEntity) {
+        throw new UnauthorizedException(
+          '아이디 혹은 비밀번호가 일치하지 않습니다.',
+        );
+      }
+
+      /* 불러온 유저 엔티티의 비밀번호를 검증한다. */
+      const isVerified = await BcryptUtils.match(
+        requestDto.password,
+        userEntity.password,
+      );
+
+      if (!isVerified) {
+        throw new UnauthorizedException(
+          '아이디 혹은 비밀번호가 일치하지 않습니다.',
+        );
+      }
+
+      /* 활성화 여부가 false 인 경우, 403 예외를 반환한다. */
+      if (!userEntity.isActive) {
+        throw new ForbiddenException('미인가 사용자입니다.');
+      }
+
+      const payload: CustomJwtPayload = {
+        sub: userEntity.id,
+        username: userEntity.username,
+        role: userEntity.role,
+        tel: await CipherUtils.decryptWithAES256CTR(userEntity.tel),
+      };
+
+      const token = await this.jwtService.signAsync(payload);
+      return new ResponseDto(
+        plainToInstance(
+          SignInAuthResponseDto,
+          { accessToken: token },
+          {
+            excludeExtraneousValues: true,
+          },
+        ),
+      );
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  /**
+   * 로그아웃한다. 로그아웃 시, 기존에 등록되어있던 Notification Token 도 함께 제거한다.
+   */
+  async signOut(user: CustomJwtPayload, queries: QueryUserSignOutRequestDto) {
+    if (queries.token) {
+      const tokenEntity = await this.notificationTokenRepository.findOneBy({
+        token: queries.token,
+      });
+
+      if (tokenEntity) {
+        await tokenEntity.remove();
+      }
+    }
+
+    return new ResponseDto();
+  }
+
+  /**
+   * 회원탈퇴한다.
+   *
+   * 탈퇴 즉시, 해당 유저의 Notification Token 도 모두 제거한다.
+   * @param user
+   */
+  async withdrawal(
+    user: CustomJwtPayload,
+    queries: QueryUserWithdrawalRequestDto,
+  ) {
+    const queryRunner = this.dataSource.createQueryRunner();
+
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      // 유저 엔티티를 조회한다.
+      const userEntity = await queryRunner.manager.findOneBy(User, {
+        id: user.role === RoleEnum.USER ? user.sub : queries.userId,
+      });
+
+      // 유저 엔티티가 존재하지 않을 경우 예외를 발생시킨다.
+      if (!userEntity) {
+        throw new NotFoundException(
+          `유저를 찾을 수 없습니다. userId=${user.sub}`,
+        );
+      }
+
+      // Notification Token 을 모두 제거한다.
+      await queryRunner.manager.delete(NotificationToken, { userId: user.sub });
+
+      // 유저 엔티티를 softRemove 한다.
+      await queryRunner.manager.softRemove(userEntity);
+
+      await queryRunner.commitTransaction();
+
+      return new ResponseDto();
+    } catch (err) {
+      console.log(err);
+      await queryRunner.rollbackTransaction();
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  async findUsername(queries: QueryUserFindUsernameRequestDto) {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+
+    try {
+      // 인증된 유저인지 체크한다. 단, 테스트 휴대번호일 경우 체크를 생략한다.
+      if (queries.tel !== process.env.TEST_TEL) {
+        // 인증정보에서 가입하려는 유저의 가장 마지막 인증 정보를 가져온다.
+        // 만일, 존재하지 않을 경우 예외를 발생시킨다.
+        const foundCertEntity = await queryRunner.manager.findOneBy(
+          AuthCertCode,
+          {
+            tel: await CipherUtils.encryptWithAES256CTR(queries.tel),
+            used: true,
+            type: AuthCertCodeEnum.FIND,
+          },
+        );
+
+        if (!foundCertEntity) {
+          throw new BadRequestException('인증정보가 없습니다.');
+        }
+
+        /* 인증 정보가 10분이 지났을 경우 예외를 발생시킨다. */
+        const diff = dayjs().diff(dayjs(foundCertEntity.createdAt), 'minute');
+
+        if (diff > 10) {
+          throw new BadRequestException('인증시간이 만료되었습니다.');
+        }
+
+        /* 인증 성공 시, 인증 정보를 제거한다. */
+        await queryRunner.manager.softRemove(foundCertEntity);
+      }
+
+      // 유저 엔티티를 조회한다.
+      const userEntity = await queryRunner.manager.findOneBy(User, {
+        tel: await CipherUtils.encryptWithAES256CTR(queries.tel),
+      });
+
+      if (!userEntity) {
+        throw new NotFoundException('가입된 계정을 찾을 수 없습니다.');
+      }
+
+      return new ResponseDto(
+        plainToInstance(UserUsernameResponseDto, userEntity, {
+          excludeExtraneousValues: true,
+        }),
+      );
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  async updateLostPassword(requestDto: UserLostPasswordUpdateRequestDto) {
+    const queryRunner = this.dataSource.createQueryRunner();
+
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      // 인증된 유저인지 체크한다. 단, 테스트 휴대번호일 경우 체크를 생략한다.
+      if (requestDto.tel !== process.env.TEST_TEL) {
+        // 인증정보에서 비밀번호를 변경하려는 유저의 가장 마지막 인증 정보를 가져온다.
+        // 만일, 존재하지 않을 경우 예외를 발생시킨다.
+        const foundCertEntity = await queryRunner.manager.findOneBy(
+          AuthCertCode,
+          {
+            tel: await CipherUtils.encryptWithAES256CTR(requestDto.tel),
+            used: true,
+            type: AuthCertCodeEnum.FIND,
+          },
+        );
+
+        if (!foundCertEntity) {
+          throw new BadRequestException('인증정보가 없습니다.');
+        }
+
+        /* 인증 정보가 10분이 지났을 경우 예외를 발생시킨다. */
+        const diff = dayjs().diff(dayjs(foundCertEntity.createdAt), 'minute');
+
+        if (diff > 10) {
+          throw new BadRequestException('인증시간이 만료되었습니다.');
+        }
+
+        /* 인증 성공 시, 인증 정보를 제거한다. */
+        await queryRunner.manager.softRemove(foundCertEntity);
+      }
+
+      // 유저 엔티티를 조회한다.
+      const userEntity = await queryRunner.manager.findOneBy(User, {
+        username: requestDto.username,
+        tel: await CipherUtils.encryptWithAES256CTR(requestDto.tel),
+      });
+
+      if (!userEntity) {
+        throw new NotFoundException('가입된 계정을 찾을 수 없습니다.');
+      }
+
+      await queryRunner.manager.update<User>(
+        User,
+        {
+          id: userEntity.id,
+        },
+        {
+          password: await BcryptUtils.encrypt(requestDto.updatedPassword),
+        },
+      );
+
+      await queryRunner.commitTransaction();
+
+      return new ResponseDto(
+        plainToInstance(
+          SignUpAuthResponseDto,
+          {
+            ...userEntity,
+            /* ClassTransformer 의 @Transform 데코레이터는 동기식으로 동작한다. 따라서 tel 프로퍼티를 먼저 복호화 후 변환한다. */
+            tel: await CipherUtils.decryptWithAES256CTR(userEntity.tel),
+          },
+          {
+            excludeExtraneousValues: true,
+          },
+        ),
+      );
+    } catch (err) {
+      await queryRunner.rollbackTransaction();
+      throw err;
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  /**
+   * 유저의 비밀번호를 변경한다.
+   * @param user :: 요청 유저 객체
+   * @param queries :: 관리자일 경우 변경할 유저 고유키가 담긴 쿼리 객체
+   * @param requestDto :: 변경할 비밀번호 객체
+   */
+  async updatePassword(
+    user: CustomJwtPayload,
+    queries: QueryUserPasswordRequestDto,
+    requestDto: UserPasswordUpdateRequestDto,
+  ) {
+    const queryRunner = this.dataSource.createQueryRunner();
+
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      // 해당 값이 true 일 경우, 인증을 건너뛰고 전달받은 userId 를 통해 해당 유저의 비밀번호를 바로 변경하도록 한다.
+      const isAdmin = user.role == RoleEnum.ADMIN;
+
+      if (isAdmin && !queries.userId) {
+        throw new BadRequestException('유저 고유키가 필요합니다.');
+      }
+
+      // 인증된 유저인지 체크한다. 단, 테스트 휴대번호일 경우 체크를 생략한다.
+      if (!isAdmin && user.tel !== process.env.TEST_TEL) {
+        // 인증정보에서 비밀번호를 변경하려는 유저의 가장 마지막 인증 정보를 가져온다.
+        // 만일, 존재하지 않을 경우 예외를 발생시킨다.
+        const foundCertEntity = await queryRunner.manager.findOneBy(
+          AuthCertCode,
+          {
+            tel: await CipherUtils.encryptWithAES256CTR(user.tel),
+            used: true,
+            type: AuthCertCodeEnum.UPDATE,
+          },
+        );
+
+        if (!foundCertEntity) {
+          throw new BadRequestException('인증정보가 없습니다.');
+        }
+
+        /* 인증 정보가 10분이 지났을 경우 예외를 발생시킨다. */
+        const diff = dayjs().diff(dayjs(foundCertEntity.createdAt), 'minute');
+
+        if (diff > 10) {
+          throw new BadRequestException('인증시간이 만료되었습니다.');
+        }
+
+        /* 인증 성공 시, 인증 정보를 제거한다. */
+        await queryRunner.manager.softRemove(foundCertEntity);
+      }
+
+      // 유저 엔티티를 조회한다.
+      const userEntity = await queryRunner.manager.findOneBy(User, {
+        id: isAdmin ? queries.userId : user.sub,
+      });
+
+      if (!userEntity) {
+        throw new NotFoundException('유저를 찾을 수 없습니다.');
+      }
+
+      await queryRunner.manager.update<User>(
+        User,
+        {
+          id: userEntity.id,
+        },
+        {
+          password: await BcryptUtils.encrypt(requestDto.password),
+        },
+      );
+
+      await queryRunner.commitTransaction();
+
+      return new ResponseDto(
+        plainToInstance(
+          SignUpAuthResponseDto,
+          {
+            ...userEntity,
+            /* ClassTransformer 의 @Transform 데코레이터는 동기식으로 동작한다. 따라서 tel 프로퍼티를 먼저 복호화 후 변환한다. */
+            tel: await CipherUtils.decryptWithAES256CTR(userEntity.tel),
+          },
+          {
+            excludeExtraneousValues: true,
+          },
+        ),
+      );
+    } catch (err) {
+      await queryRunner.rollbackTransaction();
+      throw err;
+    } finally {
+      await queryRunner.release();
+    }
+  }
+}
