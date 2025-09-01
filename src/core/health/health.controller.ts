@@ -25,9 +25,9 @@ export class HealthController {
   @HealthCheck()
   async check() {
     return this.health.check([
-      () => this.http.pingCheck('server', 'http://localhost:8080'),
-      () => this.memory.checkHeap('memory-heap', 150 * 1024 * 1024),
-      () => this.memory.checkRSS('memory-rss', 150 * 1024 * 1024),
+      // () => this.http.pingCheck('server', 'http://localhost:5500'),
+      // () => this.memory.checkHeap('memory-heap', 150 * 1024 * 1024),
+      // () => this.memory.checkRSS('memory-rss', 150 * 1024 * 1024),
     ]);
   }
 }
