@@ -6,6 +6,7 @@ import { UserAdminUpdateRequestDto } from '../dto/req/user-admin-update-request.
 import { BcryptUtils } from '../../../../shared/utils/bcrypt.utils';
 import { CipherUtils } from '../../../../shared/utils/cipher.utils';
 import { SnsTypeEnum } from '../../../../shared/enum/sns-type.enum';
+import { UserGenderEnum } from '../enum/user-gender.enum';
 
 @Entity({
   comment: '유저',
@@ -18,7 +19,7 @@ export class User extends CustomBaseEntity {
     provider: SnsTypeEnum;
     tel: string;
     name: string;
-    gender: string | null;
+    gender: UserGenderEnum;
   }) {
     super();
 
@@ -27,7 +28,9 @@ export class User extends CustomBaseEntity {
       this.password = props.password;
       this.role = props.role;
       this.tel = props.tel;
+      this.provider = props.provider;
       this.name = props.name;
+      this.gender = props.gender;
     }
   }
 
@@ -47,16 +50,16 @@ export class User extends CustomBaseEntity {
   @Column({
     type: 'enum',
     nullable: false,
+    enum: RoleEnum,
     comment: '권한',
-    enum: [RoleEnum],
   })
   role: RoleEnum;
 
   @Column({
     type: 'enum',
     nullable: false,
+    enum: SnsTypeEnum,
     comment: 'SNS 타입',
-    enum: [SnsTypeEnum],
   })
   provider: SnsTypeEnum;
 
@@ -68,16 +71,17 @@ export class User extends CustomBaseEntity {
 
   @Column({
     nullable: false,
-    comment: '실명',
+    comment: '이름',
   })
   name: string;
 
   @Column({
-    type: String,
-    nullable: true,
+    type: 'enum',
+    nullable: false,
+    enum: UserGenderEnum,
     comment: '성별',
   })
-  gender: string | null;
+  gender: UserGenderEnum;
 
   @Column({ nullable: false, default: true, comment: '앱 푸시 여부' })
   isPush: boolean;

@@ -17,6 +17,7 @@ const notification_token_entity_1 = require("../../notification-token/entities/n
 const bcrypt_utils_1 = require("../../../../shared/utils/bcrypt.utils");
 const cipher_utils_1 = require("../../../../shared/utils/cipher.utils");
 const sns_type_enum_1 = require("../../../../shared/enum/sns-type.enum");
+const user_gender_enum_1 = require("../enum/user-gender.enum");
 let User = class User extends custom_base_entity_1.CustomBaseEntity {
     constructor(props) {
         super();
@@ -25,7 +26,9 @@ let User = class User extends custom_base_entity_1.CustomBaseEntity {
             this.password = props.password;
             this.role = props.role;
             this.tel = props.tel;
+            this.provider = props.provider;
             this.name = props.name;
+            this.gender = props.gender;
         }
     }
     async adminUpdate(requestDto) {
@@ -61,8 +64,8 @@ __decorate([
     (0, typeorm_1.Column)({
         type: 'enum',
         nullable: false,
+        enum: role_enum_1.RoleEnum,
         comment: '권한',
-        enum: [role_enum_1.RoleEnum],
     }),
     __metadata("design:type", String)
 ], User.prototype, "role", void 0);
@@ -70,8 +73,8 @@ __decorate([
     (0, typeorm_1.Column)({
         type: 'enum',
         nullable: false,
+        enum: sns_type_enum_1.SnsTypeEnum,
         comment: 'SNS 타입',
-        enum: [sns_type_enum_1.SnsTypeEnum],
     }),
     __metadata("design:type", String)
 ], User.prototype, "provider", void 0);
@@ -85,17 +88,18 @@ __decorate([
 __decorate([
     (0, typeorm_1.Column)({
         nullable: false,
-        comment: '실명',
+        comment: '이름',
     }),
     __metadata("design:type", String)
 ], User.prototype, "name", void 0);
 __decorate([
     (0, typeorm_1.Column)({
-        type: String,
-        nullable: true,
+        type: 'enum',
+        nullable: false,
+        enum: user_gender_enum_1.UserGenderEnum,
         comment: '성별',
     }),
-    __metadata("design:type", Object)
+    __metadata("design:type", String)
 ], User.prototype, "gender", void 0);
 __decorate([
     (0, typeorm_1.Column)({ nullable: false, default: true, comment: '앱 푸시 여부' }),

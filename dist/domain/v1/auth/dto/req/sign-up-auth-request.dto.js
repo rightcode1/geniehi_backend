@@ -17,11 +17,12 @@ const user_entity_1 = require("../../../user/entities/user.entity");
 const bcrypt_utils_1 = require("../../../../../shared/utils/bcrypt.utils");
 const cipher_utils_1 = require("../../../../../shared/utils/cipher.utils");
 const sns_type_enum_1 = require("../../../../../shared/enum/sns-type.enum");
+const user_gender_enum_1 = require("../../../user/enum/user-gender.enum");
 class SignUpAuthRequestDto {
     async toEntity() {
         return new user_entity_1.User({
-            username: this.username,
-            password: await bcrypt_utils_1.BcryptUtils.encrypt(this.password),
+            username: `${this.provider}${this.username}`,
+            password: await bcrypt_utils_1.BcryptUtils.encrypt('rightcode1234!'),
             role: this.role,
             provider: this.provider,
             tel: await cipher_utils_1.CipherUtils.encryptWithAES256CTR(this.tel),
@@ -37,14 +38,6 @@ __decorate([
     (0, class_validator_1.IsNotEmpty)(),
     __metadata("design:type", String)
 ], SignUpAuthRequestDto.prototype, "username", void 0);
-__decorate([
-    (0, swagger_1.ApiProperty)({ description: '패스워드' }),
-    (0, class_validator_1.IsString)(),
-    (0, class_validator_1.IsNotEmpty)(),
-    (0, class_validator_1.MinLength)(8),
-    (0, class_validator_1.MaxLength)(20),
-    __metadata("design:type", String)
-], SignUpAuthRequestDto.prototype, "password", void 0);
 __decorate([
     (0, swagger_1.ApiProperty)({
         description: `권한 (${Object.keys(role_enum_1.RoleEnum)})`,
@@ -75,9 +68,8 @@ __decorate([
     __metadata("design:type", String)
 ], SignUpAuthRequestDto.prototype, "name", void 0);
 __decorate([
-    (0, swagger_1.ApiProperty)({ description: '성별' }),
-    (0, class_validator_1.IsOptional)(),
-    (0, class_validator_1.IsString)(),
-    __metadata("design:type", Object)
+    (0, swagger_1.ApiProperty)({ description: '성별', enum: user_gender_enum_1.UserGenderEnum }),
+    (0, class_validator_1.IsEnum)(user_gender_enum_1.UserGenderEnum),
+    __metadata("design:type", String)
 ], SignUpAuthRequestDto.prototype, "gender", void 0);
 //# sourceMappingURL=sign-up-auth-request.dto.js.map

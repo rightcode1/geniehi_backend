@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { RoleEnum } from '../../../../../shared/enum/role.enum';
 import { Expose } from 'class-transformer';
+import { SnsTypeEnum } from '../../../../../shared/enum/sns-type.enum';
 
 export class SignUpAuthResponseDto {
   @ApiProperty({ description: '고유키' })
@@ -15,6 +16,10 @@ export class SignUpAuthResponseDto {
   @Expose()
   role: RoleEnum;
 
+  @ApiProperty({ description: 'SNS 타입' })
+  @Expose()
+  provider: SnsTypeEnum;
+
   @ApiProperty({ description: '연락처' })
   @Expose()
   tel: string;
@@ -23,7 +28,7 @@ export class SignUpAuthResponseDto {
   @Expose()
   name: string;
 
-  @ApiProperty({ description: '생년월일' })
+  @ApiProperty({ description: '성별' })
   @Expose()
   birth: string;
 

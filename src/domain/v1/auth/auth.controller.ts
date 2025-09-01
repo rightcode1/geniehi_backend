@@ -95,13 +95,13 @@ export class AuthController {
   }
 
   @ApiOperation({
-    summary: '[ALL] 일반 회원가입',
-    description: '일반 회원가입을 수행한다.',
+    summary: '[ALL] SNS 회원가입',
+    description: 'SNS 회원가입을 수행한다.',
   })
   @CustomApiCreatedResponse(SignUpAuthResponseDto)
   @ApiBadRequestResponse({ description: '인증실패 / 기존재 유저' })
   @AuthPublic()
-  @Post('sign-up/common')
+  @Post('sign-up/sns')
   async signUp(
     @Body() requestDto: SignUpAuthRequestDto,
     @Req() request: CustomRequest,

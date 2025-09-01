@@ -129,13 +129,13 @@ __decorate([
 ], AuthController.prototype, "checkUsername", null);
 __decorate([
     (0, swagger_1.ApiOperation)({
-        summary: '[ALL] 일반 회원가입',
-        description: '일반 회원가입을 수행한다.',
+        summary: '[ALL] SNS 회원가입',
+        description: 'SNS 회원가입을 수행한다.',
     }),
     (0, custom_api_created_response_decorator_1.CustomApiCreatedResponse)(sign_up_auth_response_dto_1.SignUpAuthResponseDto),
     (0, swagger_1.ApiBadRequestResponse)({ description: '인증실패 / 기존재 유저' }),
     (0, auth_decorator_1.AuthPublic)(),
-    (0, common_1.Post)('sign-up/common'),
+    (0, common_1.Post)('sign-up/sns'),
     __param(0, (0, common_1.Body)()),
     __param(1, (0, common_1.Req)()),
     __metadata("design:type", Function),

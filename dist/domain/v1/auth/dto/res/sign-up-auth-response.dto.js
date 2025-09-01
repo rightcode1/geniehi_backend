@@ -13,6 +13,7 @@ exports.SignUpAuthResponseDto = void 0;
 const swagger_1 = require("@nestjs/swagger");
 const role_enum_1 = require("../../../../../shared/enum/role.enum");
 const class_transformer_1 = require("class-transformer");
+const sns_type_enum_1 = require("../../../../../shared/enum/sns-type.enum");
 class SignUpAuthResponseDto {
 }
 exports.SignUpAuthResponseDto = SignUpAuthResponseDto;
@@ -32,6 +33,11 @@ __decorate([
     __metadata("design:type", String)
 ], SignUpAuthResponseDto.prototype, "role", void 0);
 __decorate([
+    (0, swagger_1.ApiProperty)({ description: 'SNS 타입' }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", String)
+], SignUpAuthResponseDto.prototype, "provider", void 0);
+__decorate([
     (0, swagger_1.ApiProperty)({ description: '연락처' }),
     (0, class_transformer_1.Expose)(),
     __metadata("design:type", String)
@@ -42,7 +48,7 @@ __decorate([
     __metadata("design:type", String)
 ], SignUpAuthResponseDto.prototype, "name", void 0);
 __decorate([
-    (0, swagger_1.ApiProperty)({ description: '생년월일' }),
+    (0, swagger_1.ApiProperty)({ description: '성별' }),
     (0, class_transformer_1.Expose)(),
     __metadata("design:type", String)
 ], SignUpAuthResponseDto.prototype, "birth", void 0);

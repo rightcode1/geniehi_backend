@@ -3,6 +3,7 @@ import { RoleEnum } from '../../../../shared/enum/role.enum';
 import { NotificationToken } from '../../notification-token/entities/notification-token.entity';
 import { UserAdminUpdateRequestDto } from '../dto/req/user-admin-update-request.dto';
 import { SnsTypeEnum } from '../../../../shared/enum/sns-type.enum';
+import { UserGenderEnum } from '../enum/user-gender.enum';
 export declare class User extends CustomBaseEntity {
     constructor(props?: {
         username: string;
@@ -11,7 +12,7 @@ export declare class User extends CustomBaseEntity {
         provider: SnsTypeEnum;
         tel: string;
         name: string;
-        gender: string | null;
+        gender: UserGenderEnum;
     });
     username: string;
     password: string;
@@ -19,7 +20,7 @@ export declare class User extends CustomBaseEntity {
     provider: SnsTypeEnum;
     tel: string;
     name: string;
-    gender: string | null;
+    gender: UserGenderEnum;
     isPush: boolean;
     isActive: boolean;
     isBlacked: boolean;

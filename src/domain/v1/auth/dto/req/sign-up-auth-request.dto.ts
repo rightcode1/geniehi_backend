@@ -1,20 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { RoleEnum } from '../../../../../shared/enum/role.enum';
-import {
-  IsBoolean,
-  IsEnum,
-  IsNotEmpty,
-  IsNumber,
-  IsOptional,
-  IsString,
-  Matches,
-  MaxLength,
-  MinLength,
-} from 'class-validator';
+import { IsEnum, IsNotEmpty, IsString, Matches } from 'class-validator';
 import { User } from '../../../user/entities/user.entity';
 import { BcryptUtils } from '../../../../../shared/utils/bcrypt.utils';
 import { CipherUtils } from '../../../../../shared/utils/cipher.utils';
 import { SnsTypeEnum } from '../../../../../shared/enum/sns-type.enum';
+import { UserGenderEnum } from '../../../user/enum/user-gender.enum';
 
 export class SignUpAuthRequestDto {
   @ApiProperty({ description: '계정' })
@@ -22,12 +13,12 @@ export class SignUpAuthRequestDto {
   @IsNotEmpty()
   readonly username: string;
 
-  @ApiProperty({ description: '패스워드' })
-  @IsString()
-  @IsNotEmpty()
-  @MinLength(8)
-  @MaxLength(20)
-  readonly password: string;
+  // @ApiProperty({ description: '패스워드' })
+  // @IsString()
+  // @IsNotEmpty()
+  // @MinLength(8)
+  // @MaxLength(20)
+  // readonly password: string;
 
   @ApiProperty({
     description: `권한 (${Object.keys(RoleEnum) as any})`,
@@ -54,15 +45,14 @@ export class SignUpAuthRequestDto {
   @IsString()
   readonly name: string;
 
-  @ApiProperty({ description: '성별' })
-  @IsOptional()
-  @IsString()
-  readonly gender: string | null;
+  @ApiProperty({ description: '성별', enum: UserGenderEnum })
+  @IsEnum(UserGenderEnum)
+  readonly gender: UserGenderEnum;
 
   async toEntity() {
     return new User({
-      username: this.username,
-      password: await BcryptUtils.encrypt(this.password),
+      username: `${this.provider}${this.username}`,
+      password: await BcryptUtils.encrypt('rightcode1234!'),
       role: this.role,
       provider: this.provider,
       tel: await CipherUtils.encryptWithAES256CTR(this.tel),
