@@ -134,21 +134,6 @@ let AuthService = class AuthService {
         await queryRunner.startTransaction();
         const isAdmin = user?.role === role_enum_1.RoleEnum.ADMIN;
         try {
-            if (!isAdmin && requestDto.tel !== process.env.TEST_TEL) {
-                const foundCertEntity = await queryRunner.manager.findOneBy(auth_cert_code_entity_1.AuthCertCode, {
-                    tel: await cipher_utils_1.CipherUtils.encryptWithAES256CTR(requestDto.tel),
-                    used: true,
-                    type: auth_cert_code_enum_1.AuthCertCodeEnum.JOIN,
-                });
-                if (!foundCertEntity) {
-                    throw new common_1.BadRequestException('인증정보가 없습니다.');
-                }
-                const diff = (0, dayjs_1.default)().diff((0, dayjs_1.default)(foundCertEntity.createdAt), 'minute');
-                if (diff > 10) {
-                    throw new common_1.BadRequestException('인증시간이 만료되었습니다.');
-                }
-                await queryRunner.manager.softRemove(foundCertEntity);
-            }
             const foundUserEntity = await queryRunner.manager.findOneBy(user_entity_1.User, {
                 username: requestDto.username,
             });

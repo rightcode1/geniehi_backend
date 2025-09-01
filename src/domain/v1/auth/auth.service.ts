@@ -208,32 +208,32 @@ export class AuthService {
 
     try {
       // 인증된 유저인지 체크한다. 단, 테스트 휴대번호일 경우 체크를 생략한다.
-      if (!isAdmin && requestDto.tel !== process.env.TEST_TEL) {
-        // 인증정보에서 가입하려는 유저의 가장 마지막 인증 정보를 가져온다.
-        // 만일, 존재하지 않을 경우 예외를 발생시킨다.
-        const foundCertEntity = await queryRunner.manager.findOneBy(
-          AuthCertCode,
-          {
-            tel: await CipherUtils.encryptWithAES256CTR(requestDto.tel),
-            used: true,
-            type: AuthCertCodeEnum.JOIN,
-          },
-        );
-
-        if (!foundCertEntity) {
-          throw new BadRequestException('인증정보가 없습니다.');
-        }
-
-        /* 인증 정보가 10분이 지났을 경우 예외를 발생시킨다. */
-        const diff = dayjs().diff(dayjs(foundCertEntity.createdAt), 'minute');
-
-        if (diff > 10) {
-          throw new BadRequestException('인증시간이 만료되었습니다.');
-        }
-
-        /* 인증 성공 시, 인증 정보를 제거한다. */
-        await queryRunner.manager.softRemove(foundCertEntity);
-      }
+      // if (!isAdmin && requestDto.tel !== process.env.TEST_TEL) {
+      //   // 인증정보에서 가입하려는 유저의 가장 마지막 인증 정보를 가져온다.
+      //   // 만일, 존재하지 않을 경우 예외를 발생시킨다.
+      //   const foundCertEntity = await queryRunner.manager.findOneBy(
+      //     AuthCertCode,
+      //     {
+      //       tel: await CipherUtils.encryptWithAES256CTR(requestDto.tel),
+      //       used: true,
+      //       type: AuthCertCodeEnum.JOIN,
+      //     },
+      //   );
+      //
+      //   if (!foundCertEntity) {
+      //     throw new BadRequestException('인증정보가 없습니다.');
+      //   }
+      //
+      //   /* 인증 정보가 10분이 지났을 경우 예외를 발생시킨다. */
+      //   const diff = dayjs().diff(dayjs(foundCertEntity.createdAt), 'minute');
+      //
+      //   if (diff > 10) {
+      //     throw new BadRequestException('인증시간이 만료되었습니다.');
+      //   }
+      //
+      //   /* 인증 성공 시, 인증 정보를 제거한다. */
+      //   await queryRunner.manager.softRemove(foundCertEntity);
+      // }
 
       /* 유저 등록 로직 */
 
