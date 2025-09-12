@@ -135,7 +135,7 @@ let AuthService = class AuthService {
         const isAdmin = user?.role === role_enum_1.RoleEnum.ADMIN;
         try {
             const foundUserEntity = await queryRunner.manager.findOneBy(user_entity_1.User, {
-                username: requestDto.username,
+                username: `${requestDto.provider}${requestDto.username}`,
             });
             if (foundUserEntity) {
                 throw new common_1.BadRequestException('이미 존재하는 유저입니다.');

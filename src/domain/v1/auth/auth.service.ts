@@ -239,7 +239,7 @@ export class AuthService {
 
       // 동일한 유저가 존재하는지 체크한다.
       const foundUserEntity = await queryRunner.manager.findOneBy(User, {
-        username: requestDto.username,
+        username: `${requestDto.provider}${requestDto.username}`,
       });
 
       if (foundUserEntity) {
