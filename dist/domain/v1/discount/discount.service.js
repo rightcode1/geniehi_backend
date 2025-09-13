@@ -1,0 +1,100 @@
+"use strict";
+var __decorate = (this && this.__decorate) || function (decorators, target, key, desc) {
+    var c = arguments.length, r = c < 3 ? target : desc === null ? desc = Object.getOwnPropertyDescriptor(target, key) : desc, d;
+    if (typeof Reflect === "object" && typeof Reflect.decorate === "function") r = Reflect.decorate(decorators, target, key, desc);
+    else for (var i = decorators.length - 1; i >= 0; i--) if (d = decorators[i]) r = (c < 3 ? d(r) : c > 3 ? d(target, key, r) : d(target, key)) || r;
+    return c > 3 && r && Object.defineProperty(target, key, r), r;
+};
+var __metadata = (this && this.__metadata) || function (k, v) {
+    if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
+};
+var __param = (this && this.__param) || function (paramIndex, decorator) {
+    return function (target, key) { decorator(target, key, paramIndex); }
+};
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.DiscountService = void 0;
+const common_1 = require("@nestjs/common");
+const typeorm_1 = require("@nestjs/typeorm");
+const discount_entity_1 = require("./entities/discount.entity");
+const typeorm_2 = require("typeorm");
+const company_entity_1 = require("../company/entities/company.entity");
+const response_dto_1 = require("../../../shared/dto/response.dto");
+const class_transformer_1 = require("class-transformer");
+const discount_response_dto_1 = require("./dto/res/discount-response.dto");
+const dayjs_1 = __importDefault(require("dayjs"));
+let DiscountService = class DiscountService {
+    constructor(discountRepository, companyRepository) {
+        this.discountRepository = discountRepository;
+        this.companyRepository = companyRepository;
+    }
+    async create(requestDto) {
+        const companyEntity = await this.companyRepository.findOneBy({
+            id: requestDto.companyId,
+        });
+        if (!companyEntity) {
+            throw new common_1.NotFoundException('해당하는 회사 정보가 없습니다. companyId=' + requestDto.companyId);
+        }
+        const savedEntity = await this.discountRepository.save(requestDto.toEntity());
+        const exEntity = await this.discountRepository.findOne({
+            where: { id: savedEntity.id },
+            relations: { company: true },
+        });
+        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(discount_response_dto_1.DiscountResponseDto, exEntity, {
+            excludeExtraneousValues: true,
+        }));
+    }
+    async findAll(queries) {
+        const queryBuilder = this.discountRepository
+            .createQueryBuilder('discount')
+            .innerJoin(company_entity_1.Company, 'company', 'discount.companyId = company.id')
+            .skip(queries.getPagingProps().skip)
+            .take(queries.getPagingProps().take)
+            .orderBy('discount.id', 'DESC');
+        if (queries.companyId) {
+            queryBuilder.andWhere('company.id = :companyId', {
+                companyId: queries.companyId,
+            });
+        }
+        if (queries.startDate && !queries.endDate) {
+            queryBuilder.andWhere('discount.startDate >= :startDate', {
+                startDate: queries.startDate,
+            });
+        }
+        else if (!queries.startDate && queries.endDate) {
+            queryBuilder.andWhere('discount.endDate <= :endDate', {
+                endDate: (0, dayjs_1.default)(queries.endDate).endOf('day').toDate(),
+            });
+        }
+        else if (queries.startDate && queries.endDate) {
+            queryBuilder.andWhere('discount.startDate BETWEEN :startDate AND :endDate', {
+                startDate: queries.startDate,
+                endDate: (0, dayjs_1.default)(queries.endDate).endOf('day').toDate(),
+            });
+        }
+        const [entities, totalCount] = await queryBuilder.getManyAndCount();
+        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(discount_response_dto_1.DiscountResponseDto, entities, {
+            excludeExtraneousValues: true,
+        }), queries.getMeta(totalCount));
+    }
+    async findOne(id) {
+        return `This action returns a #${id} discount`;
+    }
+    async update(id, updateDiscountDto) {
+        return `This action updates a #${id} discount`;
+    }
+    async remove(id) {
+        return `This action removes a #${id} discount`;
+    }
+};
+exports.DiscountService = DiscountService;
+exports.DiscountService = DiscountService = __decorate([
+    (0, common_1.Injectable)(),
+    __param(0, (0, typeorm_1.InjectRepository)(discount_entity_1.Discount)),
+    __param(1, (0, typeorm_1.InjectRepository)(company_entity_1.Company)),
+    __metadata("design:paramtypes", [typeorm_2.Repository,
+        typeorm_2.Repository])
+], DiscountService);
+//# sourceMappingURL=discount.service.js.map
