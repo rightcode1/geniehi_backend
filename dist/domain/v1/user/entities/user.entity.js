@@ -18,6 +18,7 @@ const bcrypt_utils_1 = require("../../../../shared/utils/bcrypt.utils");
 const cipher_utils_1 = require("../../../../shared/utils/cipher.utils");
 const sns_type_enum_1 = require("../../../../shared/enum/sns-type.enum");
 const user_gender_enum_1 = require("../enum/user-gender.enum");
+const company_entity_1 = require("../../company/entities/company.entity");
 let User = class User extends custom_base_entity_1.CustomBaseEntity {
     constructor(props) {
         super();
@@ -127,6 +128,10 @@ __decorate([
     (0, typeorm_1.OneToMany)(() => notification_token_entity_1.NotificationToken, (notificationToken) => notificationToken.user, { cascade: true }),
     __metadata("design:type", Array)
 ], User.prototype, "notificationTokens", void 0);
+__decorate([
+    (0, typeorm_1.OneToMany)(() => company_entity_1.Company, (company) => company.user, { cascade: true }),
+    __metadata("design:type", Array)
+], User.prototype, "companies", void 0);
 exports.User = User = __decorate([
     (0, typeorm_1.Entity)({
         comment: '유저',

@@ -18,6 +18,8 @@ import { NotificationTokenModule } from './domain/v1/notification-token/notifica
 import { VersionModule } from './domain/v1/version/version.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { TaskModule } from './shared/scheduler/task.module';
+import { CompanyModule } from './domain/v1/company/company.module';
+import { DiscountModule } from './domain/v1/discount/discount.module';
 
 @Module({
   imports: [
@@ -72,6 +74,8 @@ import { TaskModule } from './shared/scheduler/task.module';
     NoticeModule,
     NotificationTokenModule,
     VersionModule,
+    CompanyModule,
+    DiscountModule,
   ],
   controllers: [],
   providers: [

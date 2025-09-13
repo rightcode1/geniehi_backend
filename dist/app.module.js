@@ -60,6 +60,8 @@ const notification_token_module_1 = require("./domain/v1/notification-token/noti
 const version_module_1 = require("./domain/v1/version/version.module");
 const schedule_1 = require("@nestjs/schedule");
 const task_module_1 = require("./shared/scheduler/task.module");
+const company_module_1 = require("./domain/v1/company/company.module");
+const discount_module_1 = require("./domain/v1/discount/discount.module");
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
@@ -112,6 +114,8 @@ exports.AppModule = AppModule = __decorate([
             notice_module_1.NoticeModule,
             notification_token_module_1.NotificationTokenModule,
             version_module_1.VersionModule,
+            company_module_1.CompanyModule,
+            discount_module_1.DiscountModule,
         ],
         controllers: [],
         providers: [

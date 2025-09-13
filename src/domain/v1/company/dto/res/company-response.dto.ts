@@ -1,0 +1,45 @@
+import { BaseResponseDto } from '../../../../../shared/dto/base-response.dto';
+import { ApiProperty } from '@nestjs/swagger';
+import { Expose } from 'class-transformer';
+
+export class CompanyResponseDto extends BaseResponseDto {
+  @ApiProperty({ description: '고유키' })
+  @Expose()
+  id: number;
+
+  @ApiProperty({ description: '유저 고유키' })
+  @Expose()
+  userId: number;
+
+  @ApiProperty({ description: '카테고리' })
+  @Expose()
+  category: string;
+
+  @ApiProperty({ description: '업체명' })
+  @Expose()
+  name: string;
+
+  @ApiProperty({ description: '업체 설명' })
+  @Expose()
+  description: string;
+
+  @ApiProperty({ description: '업체 주소' })
+  @Expose()
+  address: string;
+
+  @ApiProperty({ description: '업체 상세 주소' })
+  @Expose()
+  addressDetail: string;
+
+  @ApiProperty({ description: '위도' })
+  @Expose()
+  latitude: number;
+
+  @ApiProperty({ description: '경도' })
+  @Expose()
+  longitude: number;
+
+  @ApiProperty({ description: '전화번호' })
+  @Expose()
+  tel: string;
+}

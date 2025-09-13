@@ -7,6 +7,7 @@ import { BcryptUtils } from '../../../../shared/utils/bcrypt.utils';
 import { CipherUtils } from '../../../../shared/utils/cipher.utils';
 import { SnsTypeEnum } from '../../../../shared/enum/sns-type.enum';
 import { UserGenderEnum } from '../enum/user-gender.enum';
+import { Company } from '../../company/entities/company.entity';
 
 @Entity({
   comment: '유저',
@@ -108,6 +109,9 @@ export class User extends CustomBaseEntity {
     { cascade: true },
   )
   notificationTokens: NotificationToken[];
+
+  @OneToMany(() => Company, (company) => company.user, { cascade: true })
+  companies: Company[];
 
   async adminUpdate(requestDto: UserAdminUpdateRequestDto) {
     this.username = requestDto.username ?? this.username;

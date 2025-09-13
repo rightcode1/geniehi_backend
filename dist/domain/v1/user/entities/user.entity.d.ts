@@ -4,6 +4,7 @@ import { NotificationToken } from '../../notification-token/entities/notificatio
 import { UserAdminUpdateRequestDto } from '../dto/req/user-admin-update-request.dto';
 import { SnsTypeEnum } from '../../../../shared/enum/sns-type.enum';
 import { UserGenderEnum } from '../enum/user-gender.enum';
+import { Company } from '../../company/entities/company.entity';
 export declare class User extends CustomBaseEntity {
     constructor(props?: {
         username: string;
@@ -25,5 +26,6 @@ export declare class User extends CustomBaseEntity {
     isActive: boolean;
     isBlacked: boolean;
     notificationTokens: NotificationToken[];
+    companies: Company[];
     adminUpdate(requestDto: UserAdminUpdateRequestDto): Promise<void>;
 }
