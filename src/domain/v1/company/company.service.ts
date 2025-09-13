@@ -3,22 +3,13 @@ import { CreateCompanyRequestDto } from './dto/req/create-company-request.dto';
 import { UpdateCompanyRequestDto } from './dto/req/update-company-request.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Company } from './entities/company.entity';
-import {
-  Between,
-  Brackets,
-  FindOptionsWhere,
-  LessThanOrEqual,
-  MoreThan,
-  MoreThanOrEqual,
-  Repository,
-} from 'typeorm';
+import { Brackets, Repository } from 'typeorm';
 import { User } from '../user/entities/user.entity';
 import { ResponseDto } from '../../../shared/dto/response.dto';
 import { plainToInstance } from 'class-transformer';
 import { CompanyResponseDto } from './dto/res/company-response.dto';
 import { QueryFindAllCompanyRequestDto } from './dto/req/query-find-all-company-request.dto';
 import dayjs from 'dayjs';
-import { Braket } from 'aws-sdk';
 
 @Injectable()
 export class CompanyService {

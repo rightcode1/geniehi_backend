@@ -1,20 +1,52 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { DiscountService } from './discount.service';
-import { CreateDiscountDto } from './dto/create-discount.dto';
-import { UpdateDiscountDto } from './dto/update-discount.dto';
+import { CreateDiscountRequestDto } from './dto/req/create-discount-request.dto';
+import { UpdateDiscountRequestDto } from './dto/req/update-discount-request.dto';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { DiscountResponseDto } from './dto/res/discount-response.dto';
+import { CustomApiCreatedResponse } from '../../../shared/decorator/custom-api-created-response.decorator';
+import {
+  AuthPublic,
+  AuthRoles,
+} from '../../../shared/decorator/auth.decorator';
+import { RoleEnum } from '../../../shared/enum/role.enum';
+import { CustomApiOkResponse } from '../../../shared/decorator/custom-api-ok-response.decorator';
+import { QueryFindAllDiscountRequestDto } from './dto/req/query-find-all-discount-request.dto';
 
+@ApiTags('Discount - 할인 정보')
 @Controller('discount')
 export class DiscountController {
   constructor(private readonly discountService: DiscountService) {}
 
+  @ApiOperation({
+    summary: '[ADMIN, BUSINESS] 할인 정보 생성',
+    description: '할인 정보를 생성한다. 관리자 및 업체만 등록 가능하다.',
+  })
+  @CustomApiCreatedResponse(DiscountResponseDto)
+  @AuthRoles(RoleEnum.ADMIN, RoleEnum.BUSINESS)
   @Post()
-  create(@Body() createDiscountDto: CreateDiscountDto) {
-    return this.discountService.create(createDiscountDto);
+  create(@Body() requestDto: CreateDiscountRequestDto) {
+    return this.discountService.create(requestDto);
   }
 
+  @ApiOperation({
+    summary: '[NONE] 할인 정보 전체 조회',
+    description: '할인 정보를 전체 조회한다.',
+  })
+  @CustomApiOkResponse(DiscountResponseDto, true)
+  @AuthPublic()
   @Get()
-  findAll() {
-    return this.discountService.findAll();
+  findAll(@Query() queries: QueryFindAllDiscountRequestDto) {
+    return this.discountService.findAll(queries);
   }
 
   @Get(':id')
@@ -23,7 +55,10 @@ export class DiscountController {
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateDiscountDto: UpdateDiscountDto) {
+  update(
+    @Param('id') id: string,
+    @Body() updateDiscountDto: UpdateDiscountRequestDto,
+  ) {
     return this.discountService.update(+id, updateDiscountDto);
   }
 
