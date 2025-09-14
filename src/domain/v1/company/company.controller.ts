@@ -7,6 +7,8 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFiles,
+  UseInterceptors,
 } from '@nestjs/common';
 import { CompanyService } from './company.service';
 import { CreateCompanyRequestDto } from './dto/req/create-company-request.dto';
@@ -21,6 +23,10 @@ import {
 import { RoleEnum } from '../../../shared/enum/role.enum';
 import { CustomApiOkResponse } from '../../../shared/decorator/custom-api-ok-response.decorator';
 import { QueryFindAllCompanyRequestDto } from './dto/req/query-find-all-company-request.dto';
+import { CustomApiFileRequest } from '../../../shared/decorator/custom-api-file-request.decorator';
+import { ResponseDto } from '../../../shared/dto/response.dto';
+import { FilesInterceptor } from '@nestjs/platform-express';
+import { S3Utils } from '../../../shared/utils/s3.utils';
 
 @ApiTags('Company - 업체')
 @Controller('company')
@@ -69,6 +75,36 @@ export class CompanyController {
   @Patch(':id')
   update(@Param('id') id: string, @Body() requestDto: UpdateCompanyRequestDto) {
     return this.companyService.update(+id, requestDto);
+  }
+
+  @ApiOperation({
+    summary: '[ADMIN, USER] 업체 이미지 등록 (최대 10장)',
+    description:
+      '업체 고유키를 전달받아 해당 내역에 대한 이미지를 등록한다.\n\n배열로 전달받아 여러 장의 이미지를 등록할 수 있다.',
+  })
+  @CustomApiFileRequest({ isArray: true })
+  @CustomApiCreatedResponse(ResponseDto)
+  @AuthRoles(RoleEnum.ADMIN)
+  @Post('files')
+  @UseInterceptors(
+    FilesInterceptor('image', 10, S3Utils.multerConfig('company/')),
+  )
+  async registerFiles(
+    @UploadedFiles() files: Express.MulterS3.File[],
+    @Query('companyId') companyId: number,
+  ) {
+    return this.companyService.registerFiles(companyId, files);
+  }
+
+  @ApiOperation({
+    summary: '[ADMIN, USER] 업체 이미지 삭제',
+    description: '업체 이미지 고유키를 전달받아 해당하는 이미지를 삭제한다.',
+  })
+  @CustomApiOkResponse(ResponseDto)
+  @AuthRoles(RoleEnum.ADMIN)
+  @Delete('file/:id')
+  async removeFiles(@Param('id') id: string) {
+    return this.companyService.removeFile(+id);
   }
 
   @ApiOperation({

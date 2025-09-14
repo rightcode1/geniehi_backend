@@ -1,6 +1,7 @@
 import { CustomBaseEntity } from '../../../../shared/entity/custom-base.entity';
 import { User } from '../../user/entities/user.entity';
 import { Discount } from '../../discount/entities/discount.entity';
+import { CompanyImage } from './company-image.entity';
 export declare class Company extends CustomBaseEntity {
     userId: number;
     category: string;
@@ -13,4 +14,5 @@ export declare class Company extends CustomBaseEntity {
     tel: string;
     user: User;
     discounts: Discount[];
+    images: CompanyImage[];
 }

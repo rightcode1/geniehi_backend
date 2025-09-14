@@ -25,10 +25,12 @@ const response_dto_1 = require("../../../shared/dto/response.dto");
 const class_transformer_1 = require("class-transformer");
 const company_response_dto_1 = require("./dto/res/company-response.dto");
 const dayjs_1 = __importDefault(require("dayjs"));
+const company_image_entity_1 = require("./entities/company-image.entity");
 let CompanyService = class CompanyService {
-    constructor(userRepository, companyRepository) {
+    constructor(userRepository, companyRepository, companyImageRepository) {
         this.userRepository = userRepository;
         this.companyRepository = companyRepository;
+        this.companyImageRepository = companyImageRepository;
     }
     async create(requestDto) {
         const userEntity = await this.userRepository.findOne({
@@ -111,6 +113,43 @@ let CompanyService = class CompanyService {
             excludeExtraneousValues: true,
         }));
     }
+    async registerFiles(companyId, files) {
+        const companyEntity = await this.companyRepository.findOneBy({
+            id: companyId,
+        });
+        if (!companyEntity) {
+            throw new common_1.NotFoundException(`해당하는 관리내역을 찾을 수 없습니다. companyId=${companyId}`);
+        }
+        if (files.length === 0) {
+            throw new common_1.BadRequestException('파일을 등록해주세요.');
+        }
+        const fileEntities = files.map((file) => {
+            const imageEntity = new company_image_entity_1.CompanyImage();
+            imageEntity.companyId = companyId;
+            imageEntity.url = file.location;
+            imageEntity.name = file.originalname;
+            imageEntity.size = file.size;
+            imageEntity.type = file.contentType;
+            return imageEntity;
+        });
+        await this.companyImageRepository
+            .createQueryBuilder()
+            .insert()
+            .into(company_image_entity_1.CompanyImage)
+            .values(fileEntities)
+            .execute();
+        return new response_dto_1.ResponseDto();
+    }
+    async removeFile(id) {
+        const entity = await this.companyImageRepository.findOne({
+            where: { id },
+        });
+        if (!entity) {
+            throw new common_1.NotFoundException(`해당하는 게시글 이미지를 찾을 수 없습니다. Id=${id}`);
+        }
+        await this.companyImageRepository.softRemove(entity);
+        return new response_dto_1.ResponseDto();
+    }
     async remove(id) {
         const entity = await this.companyRepository.findOneBy({ id });
         if (!entity) {
@@ -127,7 +166,9 @@ exports.CompanyService = CompanyService = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, typeorm_1.InjectRepository)(user_entity_1.User)),
     __param(1, (0, typeorm_1.InjectRepository)(company_entity_1.Company)),
+    __param(2, (0, typeorm_1.InjectRepository)(company_image_entity_1.CompanyImage)),
     __metadata("design:paramtypes", [typeorm_2.Repository,
+        typeorm_2.Repository,
         typeorm_2.Repository])
 ], CompanyService);
 //# sourceMappingURL=company.service.js.map

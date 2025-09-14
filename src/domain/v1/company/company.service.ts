@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CreateCompanyRequestDto } from './dto/req/create-company-request.dto';
 import { UpdateCompanyRequestDto } from './dto/req/update-company-request.dto';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -10,6 +14,7 @@ import { plainToInstance } from 'class-transformer';
 import { CompanyResponseDto } from './dto/res/company-response.dto';
 import { QueryFindAllCompanyRequestDto } from './dto/req/query-find-all-company-request.dto';
 import dayjs from 'dayjs';
+import { CompanyImage } from './entities/company-image.entity';
 
 @Injectable()
 export class CompanyService {
@@ -18,6 +23,8 @@ export class CompanyService {
     private readonly userRepository: Repository<User>,
     @InjectRepository(Company)
     private readonly companyRepository: Repository<Company>,
+    @InjectRepository(CompanyImage)
+    private readonly companyImageRepository: Repository<CompanyImage>,
   ) {}
 
   async create(requestDto: CreateCompanyRequestDto) {
@@ -131,6 +138,59 @@ export class CompanyService {
         excludeExtraneousValues: true,
       }),
     );
+  }
+
+  async registerFiles(companyId: number, files: Express.MulterS3.File[]) {
+    const companyEntity = await this.companyRepository.findOneBy({
+      id: companyId,
+    });
+
+    if (!companyEntity) {
+      throw new NotFoundException(
+        `해당하는 관리내역을 찾을 수 없습니다. companyId=${companyId}`,
+      );
+    }
+
+    if (files.length === 0) {
+      throw new BadRequestException('파일을 등록해주세요.');
+    }
+
+    /* 파일의 개수만큼의 이미지를 테이블에 등록한다. */
+    const fileEntities = files.map((file) => {
+      const imageEntity = new CompanyImage();
+      imageEntity.companyId = companyId;
+      imageEntity.url = file.location;
+      imageEntity.name = file.originalname;
+      imageEntity.size = file.size;
+      imageEntity.type = file.contentType;
+
+      return imageEntity;
+    });
+
+    await this.companyImageRepository
+      .createQueryBuilder()
+      .insert()
+      .into(CompanyImage)
+      .values(fileEntities)
+      .execute();
+
+    return new ResponseDto();
+  }
+
+  async removeFile(id: number) {
+    const entity = await this.companyImageRepository.findOne({
+      where: { id },
+    });
+
+    if (!entity) {
+      throw new NotFoundException(
+        `해당하는 게시글 이미지를 찾을 수 없습니다. Id=${id}`,
+      );
+    }
+
+    await this.companyImageRepository.softRemove(entity);
+
+    return new ResponseDto();
   }
 
   async remove(id: number) {

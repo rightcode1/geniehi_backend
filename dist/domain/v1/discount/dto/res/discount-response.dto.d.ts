@@ -2,7 +2,12 @@ import { BaseResponseDto } from '../../../../../shared/dto/base-response.dto';
 import { CompanyResponseDto } from '../../../company/dto/res/company-response.dto';
 export declare class DiscountResponseDto extends BaseResponseDto {
     id: number;
-    company: CompanyResponseDto;
+    company?: CompanyResponseDto;
     category1: string[];
     category2: string[];
+    name: string;
+    description: string;
+    price: number;
+    discountPrice: number;
+    url: string;
 }

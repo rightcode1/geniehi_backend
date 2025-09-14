@@ -1,11 +1,13 @@
 import { PageRequestDto } from '../../../../../shared/dto/page-request.dto';
 import { ApiProperty } from '@nestjs/swagger';
 import { IsDateString, IsNumber, IsOptional, IsString } from 'class-validator';
+import { Transform } from 'class-transformer';
 
 export class QueryFindAllDiscountRequestDto extends PageRequestDto {
   @ApiProperty({ description: '업체 고유키', required: false })
   @IsOptional()
   @IsNumber()
+  @Transform((params) => Number(params.value))
   readonly companyId?: number;
 
   @ApiProperty({ description: '등록 시작날짜', required: false })

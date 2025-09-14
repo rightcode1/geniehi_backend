@@ -8,7 +8,7 @@ export declare class DiscountController {
     constructor(discountService: DiscountService);
     create(requestDto: CreateDiscountRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<DiscountResponseDto>>;
     findAll(queries: QueryFindAllDiscountRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<DiscountResponseDto[]>>;
-    findOne(id: string): Promise<string>;
-    update(id: string, updateDiscountDto: UpdateDiscountRequestDto): Promise<string>;
-    remove(id: string): Promise<string>;
+    findOne(id: string): Promise<import("../../../shared/dto/response.dto").ResponseDto<DiscountResponseDto>>;
+    update(id: string, requestDto: UpdateDiscountRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<DiscountResponseDto>>;
+    remove(id: string): Promise<import("../../../shared/dto/response.dto").ResponseDto<DiscountResponseDto>>;
 }

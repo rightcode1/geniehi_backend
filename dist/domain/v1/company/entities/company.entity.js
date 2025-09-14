@@ -14,6 +14,7 @@ const custom_base_entity_1 = require("../../../../shared/entity/custom-base.enti
 const typeorm_1 = require("typeorm");
 const user_entity_1 = require("../../user/entities/user.entity");
 const discount_entity_1 = require("../../discount/entities/discount.entity");
+const company_image_entity_1 = require("./company-image.entity");
 let Company = class Company extends custom_base_entity_1.CustomBaseEntity {
 };
 exports.Company = Company;
@@ -65,6 +66,10 @@ __decorate([
     (0, typeorm_1.OneToMany)(() => discount_entity_1.Discount, (discount) => discount.company, { cascade: true }),
     __metadata("design:type", Array)
 ], Company.prototype, "discounts", void 0);
+__decorate([
+    (0, typeorm_1.OneToMany)(() => company_image_entity_1.CompanyImage, (image) => image.company, { cascade: true }),
+    __metadata("design:type", Array)
+], Company.prototype, "images", void 0);
 exports.Company = Company = __decorate([
     (0, typeorm_1.Entity)({
         comment: '회사 정보',

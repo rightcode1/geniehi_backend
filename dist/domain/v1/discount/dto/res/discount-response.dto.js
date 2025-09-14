@@ -26,6 +26,7 @@ __decorate([
     (0, swagger_1.ApiProperty)({ description: '업체 정보' }),
     (0, class_transformer_1.Expose)(),
     (0, class_transformer_1.Type)(() => company_response_dto_1.CompanyResponseDto),
+    (0, class_transformer_1.Transform)(({ value }) => !value ? null : value),
     __metadata("design:type", company_response_dto_1.CompanyResponseDto)
 ], DiscountResponseDto.prototype, "company", void 0);
 __decorate([
@@ -38,4 +39,29 @@ __decorate([
     (0, class_transformer_1.Expose)(),
     __metadata("design:type", Array)
 ], DiscountResponseDto.prototype, "category2", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '할인명' }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", String)
+], DiscountResponseDto.prototype, "name", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '할인 설명' }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", String)
+], DiscountResponseDto.prototype, "description", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '정가' }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", Number)
+], DiscountResponseDto.prototype, "price", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '할인가' }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", Number)
+], DiscountResponseDto.prototype, "discountPrice", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: 'URL' }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", String)
+], DiscountResponseDto.prototype, "url", void 0);
 //# sourceMappingURL=discount-response.dto.js.map

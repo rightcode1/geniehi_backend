@@ -49,7 +49,7 @@ export class DiscountService {
   async findAll(queries: QueryFindAllDiscountRequestDto) {
     const queryBuilder = this.discountRepository
       .createQueryBuilder('discount')
-      .innerJoin(Company, 'company', 'discount.companyId = company.id')
+      .innerJoinAndSelect('discount.company', 'company')
       .skip(queries.getPagingProps().skip)
       .take(queries.getPagingProps().take)
       .orderBy('discount.id', 'DESC');
@@ -78,14 +78,33 @@ export class DiscountService {
       );
     }
 
-    // if (queries.category1) {
-    //   const category1List = queries.category1
-    //     .split(',')
-    //     .map((item) => item.trim());
-    //   queryBuilder.andWhere('discount.category1 IN (:...category1List)', {
-    //     category1List,
-    //   });
-    // }
+    if (queries.category1) {
+      queryBuilder.andWhere('discount.category1 LIKE :category1', {
+        category1: `%${queries.category1}%`,
+      });
+    }
+
+    if (queries.category2) {
+      queryBuilder.andWhere('discount.category2 LIKE :category2', {
+        category2: `%${queries.category2}%`,
+      });
+    }
+
+    if (queries.search) {
+      queryBuilder.andWhere(
+        new Brackets((qb) => {
+          qb.where('discount.name LIKE :search', {
+            search: `%${queries.search}%`,
+          })
+            .orWhere('discount.description LIKE :search', {
+              search: `%${queries.search}%`,
+            })
+            .orWhere('company.name LIKE :search', {
+              search: `%${queries.search}%`,
+            });
+        }),
+      );
+    }
 
     const [entities, totalCount] = await queryBuilder.getManyAndCount();
 
@@ -98,14 +117,68 @@ export class DiscountService {
   }
 
   async findOne(id: number) {
-    return `This action returns a #${id} discount`;
+    const entity = await this.discountRepository.findOne({
+      where: { id },
+      relations: { company: true },
+    });
+
+    if (!entity) {
+      throw new NotFoundException(
+        '해당하는 할인 정보를 찾을 수 없습니다. id=' + id,
+      );
+    }
+
+    return new ResponseDto(
+      plainToInstance(DiscountResponseDto, entity, {
+        excludeExtraneousValues: true,
+      }),
+    );
   }
 
-  async update(id: number, updateDiscountDto: UpdateDiscountRequestDto) {
-    return `This action updates a #${id} discount`;
+  async update(id: number, requestDto: UpdateDiscountRequestDto) {
+    const entity = await this.discountRepository.findOne({
+      where: { id },
+      relations: { company: true },
+    });
+
+    if (!entity) {
+      throw new NotFoundException(
+        '해당하는 할인 정보를 찾을 수 없습니다. id=' + id,
+      );
+    }
+
+    await this.discountRepository.update(id, requestDto);
+
+    const exEntity = await this.discountRepository.findOne({
+      where: { id },
+      relations: { company: true },
+    });
+
+    return new ResponseDto(
+      plainToInstance(DiscountResponseDto, exEntity, {
+        excludeExtraneousValues: true,
+      }),
+    );
   }
 
   async remove(id: number) {
-    return `This action removes a #${id} discount`;
+    const entity = await this.discountRepository.findOne({
+      where: { id },
+      relations: { company: true },
+    });
+
+    if (!entity) {
+      throw new NotFoundException(
+        '해당하는 할인 정보를 찾을 수 없습니다. id=' + id,
+      );
+    }
+
+    await this.discountRepository.softRemove(entity);
+
+    return new ResponseDto(
+      plainToInstance(DiscountResponseDto, entity, {
+        excludeExtraneousValues: true,
+      }),
+    );
   }
 }

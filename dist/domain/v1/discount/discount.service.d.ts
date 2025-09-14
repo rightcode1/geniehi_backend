@@ -12,7 +12,7 @@ export declare class DiscountService {
     constructor(discountRepository: Repository<Discount>, companyRepository: Repository<Company>);
     create(requestDto: CreateDiscountRequestDto): Promise<ResponseDto<DiscountResponseDto>>;
     findAll(queries: QueryFindAllDiscountRequestDto): Promise<ResponseDto<DiscountResponseDto[]>>;
-    findOne(id: number): Promise<string>;
-    update(id: number, updateDiscountDto: UpdateDiscountRequestDto): Promise<string>;
-    remove(id: number): Promise<string>;
+    findOne(id: number): Promise<ResponseDto<DiscountResponseDto>>;
+    update(id: number, requestDto: UpdateDiscountRequestDto): Promise<ResponseDto<DiscountResponseDto>>;
+    remove(id: number): Promise<ResponseDto<DiscountResponseDto>>;
 }

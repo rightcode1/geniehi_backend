@@ -37,8 +37,8 @@ let DiscountController = class DiscountController {
     findOne(id) {
         return this.discountService.findOne(+id);
     }
-    update(id, updateDiscountDto) {
-        return this.discountService.update(+id, updateDiscountDto);
+    update(id, requestDto) {
+        return this.discountService.update(+id, requestDto);
     }
     remove(id) {
         return this.discountService.remove(+id);
@@ -72,6 +72,12 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], DiscountController.prototype, "findAll", null);
 __decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[NONE] 할인 정보 단건 조회',
+        description: '할인 정보를 단건 조회한다.',
+    }),
+    (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(discount_response_dto_1.DiscountResponseDto),
+    (0, auth_decorator_1.AuthPublic)(),
     (0, common_1.Get)(':id'),
     __param(0, (0, common_1.Param)('id')),
     __metadata("design:type", Function),
@@ -79,6 +85,12 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], DiscountController.prototype, "findOne", null);
 __decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[ADMIN, BUSINESS] 할인 정보 수정',
+        description: '할인 정보를 수정한다. 관리자 및 업체만 수정 가능하다.',
+    }),
+    (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(discount_response_dto_1.DiscountResponseDto),
+    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.ADMIN, role_enum_1.RoleEnum.BUSINESS),
     (0, common_1.Patch)(':id'),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, common_1.Body)()),
@@ -87,6 +99,12 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], DiscountController.prototype, "update", null);
 __decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[ADMIN, BUSINESS] 할인 정보 삭제',
+        description: '할인 정보를 삭제한다. 관리자 및 업체만 삭제 가능하다.',
+    }),
+    (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(discount_response_dto_1.DiscountResponseDto),
+    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.ADMIN, role_enum_1.RoleEnum.BUSINESS),
     (0, common_1.Delete)(':id'),
     __param(0, (0, common_1.Param)('id')),
     __metadata("design:type", Function),

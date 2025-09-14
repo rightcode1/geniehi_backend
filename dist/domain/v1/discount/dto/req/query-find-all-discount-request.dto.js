@@ -13,6 +13,7 @@ exports.QueryFindAllDiscountRequestDto = void 0;
 const page_request_dto_1 = require("../../../../../shared/dto/page-request.dto");
 const swagger_1 = require("@nestjs/swagger");
 const class_validator_1 = require("class-validator");
+const class_transformer_1 = require("class-transformer");
 class QueryFindAllDiscountRequestDto extends page_request_dto_1.PageRequestDto {
 }
 exports.QueryFindAllDiscountRequestDto = QueryFindAllDiscountRequestDto;
@@ -20,6 +21,7 @@ __decorate([
     (0, swagger_1.ApiProperty)({ description: '업체 고유키', required: false }),
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsNumber)(),
+    (0, class_transformer_1.Transform)((params) => Number(params.value)),
     __metadata("design:type", Number)
 ], QueryFindAllDiscountRequestDto.prototype, "companyId", void 0);
 __decorate([

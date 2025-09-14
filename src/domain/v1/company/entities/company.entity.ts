@@ -9,6 +9,7 @@ import {
 } from 'typeorm';
 import { User } from '../../user/entities/user.entity';
 import { Discount } from '../../discount/entities/discount.entity';
+import { CompanyImage } from './company-image.entity';
 
 @Entity({
   comment: '회사 정보',
@@ -50,4 +51,7 @@ export class Company extends CustomBaseEntity {
 
   @OneToMany(() => Discount, (discount) => discount.company, { cascade: true })
   discounts: Discount[];
+
+  @OneToMany(() => CompanyImage, (image) => image.company, { cascade: true })
+  images: CompanyImage[];
 }
