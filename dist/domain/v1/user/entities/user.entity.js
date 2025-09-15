@@ -49,7 +49,6 @@ exports.User = User;
 __decorate([
     (0, typeorm_1.Column)({
         nullable: false,
-        unique: true,
         comment: '계정',
     }),
     __metadata("design:type", String)

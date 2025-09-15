@@ -37,7 +37,6 @@ export class User extends CustomBaseEntity {
 
   @Column({
     nullable: false,
-    unique: true,
     comment: '계정',
   })
   username: string;
