@@ -1,6 +1,7 @@
 import { BaseResponseDto } from '../../../../../shared/dto/base-response.dto';
 import { ApiProperty } from '@nestjs/swagger';
-import { Expose } from 'class-transformer';
+import { Expose, Type } from 'class-transformer';
+import { CommonImageResponseDto } from '../../../../../shared/dto/common-image-response.dto';
 
 export class CompanyResponseDto extends BaseResponseDto {
   @ApiProperty({ description: '고유키' })
@@ -42,4 +43,9 @@ export class CompanyResponseDto extends BaseResponseDto {
   @ApiProperty({ description: '전화번호' })
   @Expose()
   tel: string;
+
+  @ApiProperty({ description: '이미지 리스트', type: [CommonImageResponseDto] })
+  @Expose()
+  @Type(() => CommonImageResponseDto)
+  images: CommonImageResponseDto[];
 }

@@ -47,6 +47,7 @@ let CompanyService = class CompanyService {
     async findAll(queries) {
         const queryBuilder = this.companyRepository
             .createQueryBuilder('company')
+            .leftJoinAndSelect('company.images', 'images')
             .where(new typeorm_2.Brackets((qb) => {
             if (queries.startDate && !queries.endDate) {
                 qb.where('company.createdAt >= :startDate', {
@@ -85,7 +86,7 @@ let CompanyService = class CompanyService {
                 });
             }
         }))
-            .orderBy('id', 'DESC')
+            .orderBy('company.id', 'DESC')
             .skip(queries.getPagingProps().skip)
             .take(queries.getPagingProps().take);
         const [entities, totalCount] = await queryBuilder.getManyAndCount();
@@ -94,7 +95,10 @@ let CompanyService = class CompanyService {
         }), queries.getMeta(totalCount));
     }
     async findOne(id) {
-        const entity = await this.companyRepository.findOneBy({ id });
+        const entity = await this.companyRepository.findOne({
+            where: { id },
+            relations: { images: true },
+        });
         if (!entity) {
             throw new common_1.NotFoundException(`해당 회사를 찾을 수 없습니다. id=${id}`);
         }

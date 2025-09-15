@@ -1,4 +1,5 @@
 import { BaseResponseDto } from '../../../../../shared/dto/base-response.dto';
+import { CommonImageResponseDto } from '../../../../../shared/dto/common-image-response.dto';
 export declare class CompanyResponseDto extends BaseResponseDto {
     id: number;
     userId: number;
@@ -10,4 +11,5 @@ export declare class CompanyResponseDto extends BaseResponseDto {
     latitude: number;
     longitude: number;
     tel: string;
+    images: CommonImageResponseDto[];
 }

@@ -50,6 +50,7 @@ export class CompanyService {
   async findAll(queries: QueryFindAllCompanyRequestDto) {
     const queryBuilder = this.companyRepository
       .createQueryBuilder('company')
+      .leftJoinAndSelect('company.images', 'images')
       // 날짜 필터링
       .where(
         new Brackets((qb) => {
@@ -95,7 +96,7 @@ export class CompanyService {
           }
         }),
       )
-      .orderBy('id', 'DESC')
+      .orderBy('company.id', 'DESC')
       .skip(queries.getPagingProps().skip)
       .take(queries.getPagingProps().take);
 
@@ -110,7 +111,10 @@ export class CompanyService {
   }
 
   async findOne(id: number) {
-    const entity = await this.companyRepository.findOneBy({ id });
+    const entity = await this.companyRepository.findOne({
+      where: { id },
+      relations: { images: true },
+    });
 
     if (!entity) {
       throw new NotFoundException(`해당 회사를 찾을 수 없습니다. id=${id}`);

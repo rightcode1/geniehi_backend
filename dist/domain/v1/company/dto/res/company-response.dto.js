@@ -13,6 +13,7 @@ exports.CompanyResponseDto = void 0;
 const base_response_dto_1 = require("../../../../../shared/dto/base-response.dto");
 const swagger_1 = require("@nestjs/swagger");
 const class_transformer_1 = require("class-transformer");
+const common_image_response_dto_1 = require("../../../../../shared/dto/common-image-response.dto");
 class CompanyResponseDto extends base_response_dto_1.BaseResponseDto {
 }
 exports.CompanyResponseDto = CompanyResponseDto;
@@ -66,4 +67,10 @@ __decorate([
     (0, class_transformer_1.Expose)(),
     __metadata("design:type", String)
 ], CompanyResponseDto.prototype, "tel", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '이미지 리스트', type: [common_image_response_dto_1.CommonImageResponseDto] }),
+    (0, class_transformer_1.Expose)(),
+    (0, class_transformer_1.Type)(() => common_image_response_dto_1.CommonImageResponseDto),
+    __metadata("design:type", Array)
+], CompanyResponseDto.prototype, "images", void 0);
 //# sourceMappingURL=company-response.dto.js.map
