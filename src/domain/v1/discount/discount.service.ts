@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CreateDiscountRequestDto } from './dto/req/create-discount-request.dto';
 import { UpdateDiscountRequestDto } from './dto/req/update-discount-request.dto';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -10,12 +14,16 @@ import { plainToInstance } from 'class-transformer';
 import { DiscountResponseDto } from './dto/res/discount-response.dto';
 import { QueryFindAllDiscountRequestDto } from './dto/req/query-find-all-discount-request.dto';
 import dayjs from 'dayjs';
+import { CompanyImage } from '../company/entities/company-image.entity';
+import { DiscountImage } from './entities/discount-image.entity';
 
 @Injectable()
 export class DiscountService {
   constructor(
     @InjectRepository(Discount)
     private readonly discountRepository: Repository<Discount>,
+    @InjectRepository(DiscountImage)
+    private readonly discountImageRepository: Repository<DiscountImage>,
     @InjectRepository(Company)
     private readonly companyRepository: Repository<Company>,
   ) {}
@@ -50,6 +58,7 @@ export class DiscountService {
     const queryBuilder = this.discountRepository
       .createQueryBuilder('discount')
       .innerJoinAndSelect('discount.company', 'company')
+      .leftJoinAndSelect('discount.images', 'images')
       .skip(queries.getPagingProps().skip)
       .take(queries.getPagingProps().take)
       .orderBy('discount.id', 'DESC');
@@ -119,7 +128,7 @@ export class DiscountService {
   async findOne(id: number) {
     const entity = await this.discountRepository.findOne({
       where: { id },
-      relations: { company: true },
+      relations: { company: true, images: true },
     });
 
     if (!entity) {
@@ -159,6 +168,59 @@ export class DiscountService {
         excludeExtraneousValues: true,
       }),
     );
+  }
+
+  async registerFiles(discountId: number, files: Express.MulterS3.File[]) {
+    const discountEntity = await this.discountRepository.findOneBy({
+      id: discountId,
+    });
+
+    if (!discountEntity) {
+      throw new NotFoundException(
+        `해당하는 할인 정보를 찾을 수 없습니다. discountId=${discountId}`,
+      );
+    }
+
+    if (files.length === 0) {
+      throw new BadRequestException('파일을 등록해주세요.');
+    }
+
+    /* 파일의 개수만큼의 이미지를 테이블에 등록한다. */
+    const fileEntities = files.map((file) => {
+      const imageEntity = new DiscountImage();
+      imageEntity.discountId = discountId;
+      imageEntity.url = file.location;
+      imageEntity.name = file.originalname;
+      imageEntity.size = file.size;
+      imageEntity.type = file.contentType;
+
+      return imageEntity;
+    });
+
+    await this.discountImageRepository
+      .createQueryBuilder()
+      .insert()
+      .into(DiscountImage)
+      .values(fileEntities)
+      .execute();
+
+    return new ResponseDto();
+  }
+
+  async removeFile(id: number) {
+    const entity = await this.discountImageRepository.findOne({
+      where: { id },
+    });
+
+    if (!entity) {
+      throw new NotFoundException(
+        `해당하는 게시글 이미지를 찾을 수 없습니다. Id=${id}`,
+      );
+    }
+
+    await this.discountImageRepository.softRemove(entity);
+
+    return new ResponseDto();
   }
 
   async remove(id: number) {

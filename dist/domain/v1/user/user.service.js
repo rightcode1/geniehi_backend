@@ -35,8 +35,11 @@ let UserService = class UserService {
         if (role === role_enum_1.RoleEnum.ADMIN && !queries.userId) {
             throw new common_1.BadRequestException('관리자는 유저 정보를 조회하기 위해 userId 쿼리파라미터가 필수입니다.');
         }
-        const userEntity = await this.userRepository.findOneBy({
-            id: role === role_enum_1.RoleEnum.ADMIN ? queries.userId : user.sub,
+        const userEntity = await this.userRepository.findOne({
+            where: {
+                id: role === role_enum_1.RoleEnum.ADMIN ? queries.userId : user.sub,
+            },
+            relations: { companies: true },
         });
         if (!userEntity) {
             throw new common_1.NotFoundException(`해당 유저가 존재하지 않습니다. id=${user.sub}`);

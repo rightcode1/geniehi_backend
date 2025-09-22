@@ -25,9 +25,11 @@ const response_dto_1 = require("../../../shared/dto/response.dto");
 const class_transformer_1 = require("class-transformer");
 const discount_response_dto_1 = require("./dto/res/discount-response.dto");
 const dayjs_1 = __importDefault(require("dayjs"));
+const discount_image_entity_1 = require("./entities/discount-image.entity");
 let DiscountService = class DiscountService {
-    constructor(discountRepository, companyRepository) {
+    constructor(discountRepository, discountImageRepository, companyRepository) {
         this.discountRepository = discountRepository;
+        this.discountImageRepository = discountImageRepository;
         this.companyRepository = companyRepository;
     }
     async create(requestDto) {
@@ -50,6 +52,7 @@ let DiscountService = class DiscountService {
         const queryBuilder = this.discountRepository
             .createQueryBuilder('discount')
             .innerJoinAndSelect('discount.company', 'company')
+            .leftJoinAndSelect('discount.images', 'images')
             .skip(queries.getPagingProps().skip)
             .take(queries.getPagingProps().take)
             .orderBy('discount.id', 'DESC');
@@ -105,7 +108,7 @@ let DiscountService = class DiscountService {
     async findOne(id) {
         const entity = await this.discountRepository.findOne({
             where: { id },
-            relations: { company: true },
+            relations: { company: true, images: true },
         });
         if (!entity) {
             throw new common_1.NotFoundException('해당하는 할인 정보를 찾을 수 없습니다. id=' + id);
@@ -131,6 +134,43 @@ let DiscountService = class DiscountService {
             excludeExtraneousValues: true,
         }));
     }
+    async registerFiles(discountId, files) {
+        const discountEntity = await this.discountRepository.findOneBy({
+            id: discountId,
+        });
+        if (!discountEntity) {
+            throw new common_1.NotFoundException(`해당하는 할인 정보를 찾을 수 없습니다. discountId=${discountId}`);
+        }
+        if (files.length === 0) {
+            throw new common_1.BadRequestException('파일을 등록해주세요.');
+        }
+        const fileEntities = files.map((file) => {
+            const imageEntity = new discount_image_entity_1.DiscountImage();
+            imageEntity.discountId = discountId;
+            imageEntity.url = file.location;
+            imageEntity.name = file.originalname;
+            imageEntity.size = file.size;
+            imageEntity.type = file.contentType;
+            return imageEntity;
+        });
+        await this.discountImageRepository
+            .createQueryBuilder()
+            .insert()
+            .into(discount_image_entity_1.DiscountImage)
+            .values(fileEntities)
+            .execute();
+        return new response_dto_1.ResponseDto();
+    }
+    async removeFile(id) {
+        const entity = await this.discountImageRepository.findOne({
+            where: { id },
+        });
+        if (!entity) {
+            throw new common_1.NotFoundException(`해당하는 게시글 이미지를 찾을 수 없습니다. Id=${id}`);
+        }
+        await this.discountImageRepository.softRemove(entity);
+        return new response_dto_1.ResponseDto();
+    }
     async remove(id) {
         const entity = await this.discountRepository.findOne({
             where: { id },
@@ -149,8 +189,10 @@ exports.DiscountService = DiscountService;
 exports.DiscountService = DiscountService = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, typeorm_1.InjectRepository)(discount_entity_1.Discount)),
-    __param(1, (0, typeorm_1.InjectRepository)(company_entity_1.Company)),
+    __param(1, (0, typeorm_1.InjectRepository)(discount_image_entity_1.DiscountImage)),
+    __param(2, (0, typeorm_1.InjectRepository)(company_entity_1.Company)),
     __metadata("design:paramtypes", [typeorm_2.Repository,
+        typeorm_2.Repository,
         typeorm_2.Repository])
 ], DiscountService);
 //# sourceMappingURL=discount.service.js.map

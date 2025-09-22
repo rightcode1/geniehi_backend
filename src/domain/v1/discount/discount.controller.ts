@@ -7,6 +7,8 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFiles,
+  UseInterceptors,
 } from '@nestjs/common';
 import { DiscountService } from './discount.service';
 import { CreateDiscountRequestDto } from './dto/req/create-discount-request.dto';
@@ -21,6 +23,10 @@ import {
 import { RoleEnum } from '../../../shared/enum/role.enum';
 import { CustomApiOkResponse } from '../../../shared/decorator/custom-api-ok-response.decorator';
 import { QueryFindAllDiscountRequestDto } from './dto/req/query-find-all-discount-request.dto';
+import { CustomApiFileRequest } from '../../../shared/decorator/custom-api-file-request.decorator';
+import { ResponseDto } from '../../../shared/dto/response.dto';
+import { FilesInterceptor } from '@nestjs/platform-express';
+import { S3Utils } from '../../../shared/utils/s3.utils';
 
 @ApiTags('Discount - 할인 정보')
 @Controller('discount')
@@ -72,6 +78,37 @@ export class DiscountController {
     @Body() requestDto: UpdateDiscountRequestDto,
   ) {
     return this.discountService.update(+id, requestDto);
+  }
+
+  @ApiOperation({
+    summary: '[ADMIN, USER] 할인 정보 이미지 등록 (최대 10장)',
+    description:
+      '할인 정보 고유키를 전달받아 해당 내역에 대한 이미지를 등록한다.\n\n배열로 전달받아 여러 장의 이미지를 등록할 수 있다.',
+  })
+  @CustomApiFileRequest({ isArray: true })
+  @CustomApiCreatedResponse(ResponseDto)
+  @AuthRoles(RoleEnum.ADMIN, RoleEnum.BUSINESS)
+  @Post('files')
+  @UseInterceptors(
+    FilesInterceptor('image', 10, S3Utils.multerConfig('discount/')),
+  )
+  async registerFiles(
+    @UploadedFiles() files: Express.MulterS3.File[],
+    @Query('discountId') discountId: number,
+  ) {
+    return this.discountService.registerFiles(discountId, files);
+  }
+
+  @ApiOperation({
+    summary: '[ADMIN, USER] 할인 정보 이미지 삭제',
+    description:
+      '할인 정보 이미지 고유키를 전달받아 해당하는 이미지를 삭제한다.',
+  })
+  @CustomApiOkResponse(ResponseDto)
+  @AuthRoles(RoleEnum.ADMIN, RoleEnum.BUSINESS)
+  @Delete('file/:id')
+  async removeFiles(@Param('id') id: string) {
+    return this.discountService.removeFile(+id);
   }
 
   @ApiOperation({

@@ -13,6 +13,7 @@ exports.Discount = void 0;
 const custom_base_entity_1 = require("../../../../shared/entity/custom-base.entity");
 const typeorm_1 = require("typeorm");
 const company_entity_1 = require("../../company/entities/company.entity");
+const discount_image_entity_1 = require("./discount-image.entity");
 let Discount = class Discount extends custom_base_entity_1.CustomBaseEntity {
 };
 exports.Discount = Discount;
@@ -79,6 +80,10 @@ __decorate([
     (0, typeorm_1.JoinColumn)({ name: 'companyId' }),
     __metadata("design:type", company_entity_1.Company)
 ], Discount.prototype, "company", void 0);
+__decorate([
+    (0, typeorm_1.OneToMany)(() => discount_image_entity_1.DiscountImage, (image) => image.discount, { cascade: true }),
+    __metadata("design:type", Array)
+], Discount.prototype, "images", void 0);
 exports.Discount = Discount = __decorate([
     (0, typeorm_1.Entity)({
         comment: '할인 정보',

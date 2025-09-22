@@ -24,6 +24,10 @@ const auth_decorator_1 = require("../../../shared/decorator/auth.decorator");
 const role_enum_1 = require("../../../shared/enum/role.enum");
 const custom_api_ok_response_decorator_1 = require("../../../shared/decorator/custom-api-ok-response.decorator");
 const query_find_all_discount_request_dto_1 = require("./dto/req/query-find-all-discount-request.dto");
+const custom_api_file_request_decorator_1 = require("../../../shared/decorator/custom-api-file-request.decorator");
+const response_dto_1 = require("../../../shared/dto/response.dto");
+const platform_express_1 = require("@nestjs/platform-express");
+const s3_utils_1 = require("../../../shared/utils/s3.utils");
 let DiscountController = class DiscountController {
     constructor(discountService) {
         this.discountService = discountService;
@@ -39,6 +43,12 @@ let DiscountController = class DiscountController {
     }
     update(id, requestDto) {
         return this.discountService.update(+id, requestDto);
+    }
+    async registerFiles(files, discountId) {
+        return this.discountService.registerFiles(discountId, files);
+    }
+    async removeFiles(id) {
+        return this.discountService.removeFile(+id);
     }
     remove(id) {
         return this.discountService.remove(+id);
@@ -98,6 +108,35 @@ __decorate([
     __metadata("design:paramtypes", [String, update_discount_request_dto_1.UpdateDiscountRequestDto]),
     __metadata("design:returntype", void 0)
 ], DiscountController.prototype, "update", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[ADMIN, USER] 할인 정보 이미지 등록 (최대 10장)',
+        description: '할인 정보 고유키를 전달받아 해당 내역에 대한 이미지를 등록한다.\n\n배열로 전달받아 여러 장의 이미지를 등록할 수 있다.',
+    }),
+    (0, custom_api_file_request_decorator_1.CustomApiFileRequest)({ isArray: true }),
+    (0, custom_api_created_response_decorator_1.CustomApiCreatedResponse)(response_dto_1.ResponseDto),
+    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.ADMIN, role_enum_1.RoleEnum.BUSINESS),
+    (0, common_1.Post)('files'),
+    (0, common_1.UseInterceptors)((0, platform_express_1.FilesInterceptor)('image', 10, s3_utils_1.S3Utils.multerConfig('discount/'))),
+    __param(0, (0, common_1.UploadedFiles)()),
+    __param(1, (0, common_1.Query)('discountId')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Array, Number]),
+    __metadata("design:returntype", Promise)
+], DiscountController.prototype, "registerFiles", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[ADMIN, USER] 할인 정보 이미지 삭제',
+        description: '할인 정보 이미지 고유키를 전달받아 해당하는 이미지를 삭제한다.',
+    }),
+    (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(response_dto_1.ResponseDto),
+    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.ADMIN, role_enum_1.RoleEnum.BUSINESS),
+    (0, common_1.Delete)('file/:id'),
+    __param(0, (0, common_1.Param)('id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", Promise)
+], DiscountController.prototype, "removeFiles", null);
 __decorate([
     (0, swagger_1.ApiOperation)({
         summary: '[ADMIN, BUSINESS] 할인 정보 삭제',

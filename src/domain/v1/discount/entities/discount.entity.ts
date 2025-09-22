@@ -1,6 +1,7 @@
 import { CustomBaseEntity } from '../../../../shared/entity/custom-base.entity';
-import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { Company } from '../../company/entities/company.entity';
+import { DiscountImage } from './discount-image.entity';
 
 @Entity({
   comment: '할인 정보',
@@ -59,4 +60,7 @@ export class Discount extends CustomBaseEntity {
   @ManyToOne(() => Company, (company) => company.discounts)
   @JoinColumn({ name: 'companyId' })
   company: Company;
+
+  @OneToMany(() => DiscountImage, (image) => image.discount, { cascade: true })
+  images: DiscountImage[];
 }

@@ -2,6 +2,7 @@ import { BaseResponseDto } from '../../../../../shared/dto/base-response.dto';
 import { ApiProperty } from '@nestjs/swagger';
 import { CompanyResponseDto } from '../../../company/dto/res/company-response.dto';
 import { Expose, Transform, Type } from 'class-transformer';
+import { CommonImageResponseDto } from '../../../../../shared/dto/common-image-response.dto';
 
 export class DiscountResponseDto extends BaseResponseDto {
   @ApiProperty({ description: '고유키' })
@@ -43,4 +44,9 @@ export class DiscountResponseDto extends BaseResponseDto {
   @ApiProperty({ description: 'URL' })
   @Expose()
   url: string;
+
+  @ApiProperty({ description: '이미지 리스트', type: [CommonImageResponseDto] })
+  @Expose()
+  @Type(() => CommonImageResponseDto)
+  images: CommonImageResponseDto[];
 }
