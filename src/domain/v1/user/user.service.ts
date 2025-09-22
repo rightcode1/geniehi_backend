@@ -41,8 +41,11 @@ export class UserService {
       );
     }
 
-    const userEntity = await this.userRepository.findOneBy({
-      id: role === RoleEnum.ADMIN ? queries.userId : user.sub,
+    const userEntity = await this.userRepository.findOne({
+      where: {
+        id: role === RoleEnum.ADMIN ? queries.userId : user.sub,
+      },
+      relations: { companies: true },
     });
 
     if (!userEntity) {

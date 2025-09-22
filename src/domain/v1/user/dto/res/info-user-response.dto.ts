@@ -1,12 +1,19 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Expose } from 'class-transformer';
+import { Expose, Transform, Type } from 'class-transformer';
 import { RoleEnum } from '../../../../../shared/enum/role.enum';
 import { LocalTimeTransform } from '../../../../../shared/decorator/local-time-transform.decorator';
+import { UserGenderEnum } from '../../enum/user-gender.enum';
+import { CompanyResponseDto } from '../../../company/dto/res/company-response.dto';
+import { Company } from '../../../company/entities/company.entity';
 
 export class InfoUserResponseDto {
   @ApiProperty({ description: '유저 고유키' })
   @Expose()
   id: number;
+
+  @ApiProperty({ description: 'SNS 타입' })
+  @Expose()
+  provider: string;
 
   @ApiProperty({ description: '계정' })
   @Expose()
@@ -24,37 +31,25 @@ export class InfoUserResponseDto {
   @Expose()
   name: string;
 
-  @ApiProperty({ description: '일 급여' })
+  @ApiProperty({ description: '성별', enum: UserGenderEnum })
   @Expose()
-  pay: number;
+  gender: UserGenderEnum;
 
-  @ApiProperty({ description: '출고관리 권한' })
+  @ApiProperty({ description: '업체 정보', required: false })
   @Expose()
-  isPermissionRelease: boolean;
-
-  @ApiProperty({ description: '반품관리 권한' })
-  @Expose()
-  isPermissionReturn: boolean;
-
-  @ApiProperty({ description: '지출관리 권한' })
-  @Expose()
-  isPermissionOutcome: boolean;
-
-  @ApiProperty({ description: '전달사항 권한' })
-  @Expose()
-  isPermissionReport: boolean;
-
-  @ApiProperty({ description: '회사 지출관리 권한' })
-  @Expose()
-  isPermissionCompanyOutcome: boolean;
-
-  @ApiProperty({ description: '메모', required: false })
-  @Expose()
-  memo: string | null;
+  @Type(() => CompanyResponseDto)
+  @Transform(({ value }: { value: CompanyResponseDto[] }) =>
+    !value ? [] : value,
+  )
+  companies: CompanyResponseDto[];
 
   @ApiProperty({ description: '활성화 여부' })
   @Expose()
-  active: boolean;
+  isActive: boolean;
+
+  @ApiProperty({ description: '블랙 여부' })
+  @Expose()
+  isBlacked: boolean;
 
   @ApiProperty({ description: '푸시 여부' })
   @Expose()
