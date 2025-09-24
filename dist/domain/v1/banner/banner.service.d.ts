@@ -10,11 +10,14 @@ export declare class BannerService {
     private readonly bannerRepository;
     private readonly bannerImageRepository;
     constructor(bannerRepository: Repository<Banner>, bannerImageRepository: Repository<BannerImage>);
-    create(requestDto: CreateBannerRequestDto): Promise<ResponseDto<BannerResponseDto>>;
+    create(dto: CreateBannerRequestDto): Promise<ResponseDto<BannerResponseDto>>;
     findAll(queries: QueryFindAllBannerRequestDto): Promise<ResponseDto<BannerResponseDto[]>>;
     findOne(id: number): Promise<ResponseDto<BannerResponseDto>>;
-    update(id: number, requestDto: UpdateBannerRequestDto): Promise<ResponseDto<BannerResponseDto>>;
+    update(id: number, dto: UpdateBannerRequestDto): Promise<ResponseDto<BannerResponseDto>>;
     registerFiles(bannerId: number, files: Express.MulterS3.File[]): Promise<ResponseDto<unknown>>;
-    removeFile(id: number): Promise<ResponseDto<unknown>>;
+    registerThumbnail(bannerId: number, file: Express.MulterS3.File): Promise<ResponseDto<unknown>>;
+    setThumbnail(bannerId: number, imageId: number): Promise<ResponseDto<unknown>>;
+    clearThumbnail(bannerId: number): Promise<ResponseDto<unknown>>;
+    removeFile(imageId: number): Promise<ResponseDto<unknown>>;
     remove(id: number): Promise<ResponseDto<BannerResponseDto>>;
 }

@@ -26,11 +26,11 @@ let BannerService = class BannerService {
         this.bannerRepository = bannerRepository;
         this.bannerImageRepository = bannerImageRepository;
     }
-    async create(requestDto) {
-        const saved = await this.bannerRepository.save(requestDto.toEntity());
+    async create(dto) {
+        const saved = await this.bannerRepository.save(dto.toEntity());
         const entity = await this.bannerRepository.findOne({
             where: { id: saved.id },
-            relations: { images: true },
+            relations: { images: true, thumbnail: true },
         });
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(banner_response_dto_1.BannerResponseDto, entity, {
             excludeExtraneousValues: true,
@@ -40,17 +40,26 @@ let BannerService = class BannerService {
         const qb = this.bannerRepository
             .createQueryBuilder('banner')
             .leftJoinAndSelect('banner.images', 'images')
+            .leftJoinAndSelect('banner.thumbnail', 'thumbnail')
             .skip(queries.getPagingProps().skip)
             .take(queries.getPagingProps().take)
             .orderBy('banner.id', 'DESC');
-        if (typeof queries.active !== 'undefined') {
-            qb.andWhere('banner.active = :active', { active: queries.active });
+        const hasActive = queries.active !== undefined;
+        if (hasActive) {
+            const active = typeof queries.active === 'string'
+                ? queries.active === 'true'
+                : queries.active;
+            qb.andWhere('banner.active = :active', { active });
         }
         if (queries.search) {
             qb.andWhere(new typeorm_2.Brackets((sub) => {
                 sub
-                    .where('banner.name LIKE :search', { search: `%${queries.search}%` })
-                    .orWhere('banner.diff LIKE :search', { search: `%${queries.search}%` });
+                    .where('banner.name LIKE :search', {
+                    search: `%${queries.search}%`,
+                })
+                    .orWhere('banner.diff LIKE :search', {
+                    search: `%${queries.search}%`,
+                });
             }));
         }
         const [entities, totalCount] = await qb.getManyAndCount();
@@ -61,7 +70,7 @@ let BannerService = class BannerService {
     async findOne(id) {
         const entity = await this.bannerRepository.findOne({
             where: { id },
-            relations: { images: true },
+            relations: { images: true, thumbnail: true },
         });
         if (!entity) {
             throw new common_1.NotFoundException('해당하는 광고 배너를 찾을 수 없습니다. id=' + id);
@@ -70,49 +79,103 @@ let BannerService = class BannerService {
             excludeExtraneousValues: true,
         }));
     }
-    async update(id, requestDto) {
+    async update(id, dto) {
         const exists = await this.bannerRepository.findOne({ where: { id } });
         if (!exists) {
             throw new common_1.NotFoundException('해당하는 광고 배너를 찾을 수 없습니다. id=' + id);
         }
-        await this.bannerRepository.update(id, requestDto);
+        await this.bannerRepository.update(id, dto);
         const updated = await this.bannerRepository.findOne({
             where: { id },
-            relations: { images: true },
+            relations: { images: true, thumbnail: true },
         });
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(banner_response_dto_1.BannerResponseDto, updated, {
             excludeExtraneousValues: true,
         }));
     }
     async registerFiles(bannerId, files) {
-        const banner = await this.bannerRepository.findOneBy({ id: bannerId });
+        const banner = await this.bannerRepository.findOne({
+            where: { id: bannerId },
+            relations: { thumbnail: true },
+        });
         if (!banner) {
             throw new common_1.NotFoundException(`해당하는 광고 배너를 찾을 수 없습니다. bannerId=${bannerId}`);
         }
         if (!files || files.length === 0) {
             throw new common_1.BadRequestException('파일을 등록해주세요.');
         }
-        const fileEntities = files.map((file) => {
-            const img = new banner_image_entity_1.BannerImage();
-            img.bannerId = bannerId;
-            img.url = file.location ?? file.key ?? '';
-            img.name = file.originalname;
-            img.size = file.size;
-            img.type = file.mimetype ?? file.contentType ?? null;
-            return img;
-        });
-        await this.bannerImageRepository
-            .createQueryBuilder()
-            .insert()
-            .into(banner_image_entity_1.BannerImage)
-            .values(fileEntities)
-            .execute();
+        const images = files.map((file) => this.bannerImageRepository.create({
+            bannerId,
+            url: file.location ?? file.key ?? '',
+            name: file.originalname,
+            size: file.size,
+            type: file.mimetype ?? file.contentType ?? null,
+        }));
+        const saved = await this.bannerImageRepository.save(images);
+        if (!banner.thumbnail && saved.length > 0) {
+            await this.bannerRepository.update(bannerId, { thumbnail: saved[0] });
+        }
         return new response_dto_1.ResponseDto();
     }
-    async removeFile(id) {
-        const entity = await this.bannerImageRepository.findOne({ where: { id } });
+    async registerThumbnail(bannerId, file) {
+        const banner = await this.bannerRepository.findOne({
+            where: { id: bannerId },
+        });
+        if (!banner) {
+            throw new common_1.NotFoundException(`해당하는 광고 배너를 찾을 수 없습니다. bannerId=${bannerId}`);
+        }
+        if (!file) {
+            throw new common_1.BadRequestException('썸네일 파일을 업로드해주세요.');
+        }
+        const img = await this.bannerImageRepository.save(this.bannerImageRepository.create({
+            bannerId,
+            url: file.location ?? file.key ?? '',
+            name: file.originalname,
+            size: file.size,
+            type: file.mimetype ?? file.contentType ?? null,
+        }));
+        await this.bannerRepository.update(bannerId, { thumbnail: img });
+        return new response_dto_1.ResponseDto();
+    }
+    async setThumbnail(bannerId, imageId) {
+        const [banner, image] = await Promise.all([
+            this.bannerRepository.findOne({ where: { id: bannerId } }),
+            this.bannerImageRepository.findOne({ where: { id: imageId } }),
+        ]);
+        if (!banner) {
+            throw new common_1.NotFoundException(`배너를 찾을 수 없습니다. id=${bannerId}`);
+        }
+        if (!image || image.bannerId !== bannerId) {
+            throw new common_1.BadRequestException('해당 배너의 이미지가 아닙니다.');
+        }
+        await this.bannerRepository.update(bannerId, { thumbnail: image });
+        return new response_dto_1.ResponseDto();
+    }
+    async clearThumbnail(bannerId) {
+        const banner = await this.bannerRepository.findOne({
+            where: { id: bannerId },
+        });
+        if (!banner)
+            throw new common_1.NotFoundException(`배너를 찾을 수 없습니다. id=${bannerId}`);
+        await this.bannerRepository.update(bannerId, { thumbnail: null });
+        return new response_dto_1.ResponseDto();
+    }
+    async removeFile(imageId) {
+        const entity = await this.bannerImageRepository.findOne({
+            where: { id: imageId },
+            relations: { banner: true },
+        });
         if (!entity) {
-            throw new common_1.NotFoundException(`해당하는 배너 이미지를 찾을 수 없습니다. id=${id}`);
+            throw new common_1.NotFoundException(`해당하는 배너 이미지를 찾을 수 없습니다. id=${imageId}`);
+        }
+        const banner = await this.bannerRepository.findOne({
+            where: { id: entity.bannerId },
+            relations: { thumbnail: true },
+        });
+        if (banner?.thumbnail?.id === imageId) {
+            await this.bannerRepository.update(entity.bannerId, {
+                thumbnail: null,
+            });
         }
         await this.bannerImageRepository.softRemove(entity);
         return new response_dto_1.ResponseDto();
@@ -120,7 +183,7 @@ let BannerService = class BannerService {
     async remove(id) {
         const entity = await this.bannerRepository.findOne({
             where: { id },
-            relations: { images: true },
+            relations: { images: true, thumbnail: true },
         });
         if (!entity) {
             throw new common_1.NotFoundException('해당하는 광고 배너를 찾을 수 없습니다. id=' + id);
