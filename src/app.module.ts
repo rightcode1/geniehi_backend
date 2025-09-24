@@ -20,6 +20,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { TaskModule } from './shared/scheduler/task.module';
 import { CompanyModule } from './domain/v1/company/company.module';
 import { DiscountModule } from './domain/v1/discount/discount.module';
+import { BannerModule } from './domain/v1/banner/banner.module';
 
 @Module({
   imports: [
@@ -76,6 +77,7 @@ import { DiscountModule } from './domain/v1/discount/discount.module';
     VersionModule,
     CompanyModule,
     DiscountModule,
+    BannerModule,
   ],
   controllers: [],
   providers: [

@@ -62,6 +62,7 @@ const schedule_1 = require("@nestjs/schedule");
 const task_module_1 = require("./shared/scheduler/task.module");
 const company_module_1 = require("./domain/v1/company/company.module");
 const discount_module_1 = require("./domain/v1/discount/discount.module");
+const banner_module_1 = require("./domain/v1/banner/banner.module");
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
@@ -116,6 +117,7 @@ exports.AppModule = AppModule = __decorate([
             version_module_1.VersionModule,
             company_module_1.CompanyModule,
             discount_module_1.DiscountModule,
+            banner_module_1.BannerModule,
         ],
         controllers: [],
         providers: [
