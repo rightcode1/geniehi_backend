@@ -13,13 +13,12 @@ const banner_service_1 = require("./banner.service");
 const banner_controller_1 = require("./banner.controller");
 const banner_entity_1 = require("./entities/banner.entity");
 const banner_image_entity_1 = require("./entities/banner-image.entity");
-const company_entity_1 = require("../company/entities/company.entity");
 let BannerModule = class BannerModule {
 };
 exports.BannerModule = BannerModule;
 exports.BannerModule = BannerModule = __decorate([
     (0, common_1.Module)({
-        imports: [typeorm_1.TypeOrmModule.forFeature([banner_entity_1.Banner, banner_image_entity_1.BannerImage, company_entity_1.Company])],
+        imports: [typeorm_1.TypeOrmModule.forFeature([banner_entity_1.Banner, banner_image_entity_1.BannerImage])],
         controllers: [banner_controller_1.BannerController],
         providers: [banner_service_1.BannerService],
     })

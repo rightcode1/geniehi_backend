@@ -12,20 +12,10 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.Banner = void 0;
 const custom_base_entity_1 = require("../../../../shared/entity/custom-base.entity");
 const typeorm_1 = require("typeorm");
-const company_entity_1 = require("../../company/entities/company.entity");
 const banner_image_entity_1 = require("./banner-image.entity");
 let Banner = class Banner extends custom_base_entity_1.CustomBaseEntity {
 };
 exports.Banner = Banner;
-__decorate([
-    (0, typeorm_1.Column)({ nullable: false, comment: '업체 고유키' }),
-    __metadata("design:type", Number)
-], Banner.prototype, "companyId", void 0);
-__decorate([
-    (0, typeorm_1.ManyToOne)(() => company_entity_1.Company, (company) => company.discounts),
-    (0, typeorm_1.JoinColumn)({ name: 'companyId' }),
-    __metadata("design:type", company_entity_1.Company)
-], Banner.prototype, "company", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'varchar', length: 255, nullable: false, comment: '광고명' }),
     __metadata("design:type", String)

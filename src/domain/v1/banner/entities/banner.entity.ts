@@ -1,6 +1,5 @@
 import { CustomBaseEntity } from '../../../../shared/entity/custom-base.entity';
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
-import { Company } from '../../company/entities/company.entity';
 import { BannerImage } from './banner-image.entity'; // 기존 DiscountImage 사용중이면 타입만 교체하세요.
 
 @Entity({
@@ -8,16 +7,6 @@ import { BannerImage } from './banner-image.entity'; // 기존 DiscountImage 사
   comment: '광고 배너',
 })
 export class Banner extends CustomBaseEntity {
-  @Column({ nullable: false, comment: '업체 고유키' })
-  companyId: number;
-
-  @ManyToOne(
-    () => Company,
-    (company) => company.discounts /* or company.banners */,
-  )
-  @JoinColumn({ name: 'companyId' })
-  company: Company;
-
   @Column({ type: 'varchar', length: 255, nullable: false, comment: '광고명' })
   name: string;
 
