@@ -24,18 +24,24 @@ export class TemplateService {
   ): Promise<ResponseDto<TemplateResponseDto>> {
     const saved = await this.templateRepository.save(dto.toEntity());
 
-    // ✅ 선택된 할인들을 조인 테이블에 추가
+    // 선택 할인 연결
     if (dto.discountIds?.length) {
       await this.templateRepository
         .createQueryBuilder()
         .relation(Template, 'discounts')
         .of(saved.id)
-        .add(dto.discountIds); // 생성 직후라 add 사용 (set도 가능)
+        .add(dto.discountIds);
     }
 
+    // ✅ discounts.images(+ company)까지 로드
     const entity = await this.templateRepository.findOne({
       where: { id: saved.id },
-      relations: { discounts: true },
+      relations: {
+        discounts: {
+          images: true,
+          company: true, // 필요 없으면 제거
+        },
+      },
     });
 
     return new ResponseDto(
@@ -54,11 +60,15 @@ export class TemplateService {
     const qb = this.templateRepository
       .createQueryBuilder('template')
       .leftJoinAndSelect('template.discounts', 'discounts')
+      // ✅ 할인 이미지/회사까지 조인
+      .leftJoinAndSelect('discounts.images', 'discountImages')
+      .leftJoinAndSelect('discounts.company', 'discountCompany')
       .skip(skip)
       .take(take)
       .orderBy('template.priority', 'DESC')
       .addOrderBy('template.id', 'DESC')
-      .addOrderBy('discounts.priority', 'DESC'); // (옵션) 할인 우선순위
+      // .addOrderBy('discounts.priority', 'DESC') // 컬럼 있으면 사용
+      .distinct(true); // ✅ 다중 조인으로 인한 중복 템플릿 방지
 
     if (queries.search) {
       qb.andWhere(
@@ -67,7 +77,7 @@ export class TemplateService {
             .where('template.title LIKE :search', {
               search: `%${queries.search}%`,
             })
-            .orWhere('template.diff  LIKE :search', {
+            .orWhere('template.diff LIKE :search', {
               search: `%${queries.search}%`,
             });
         }),
@@ -88,7 +98,12 @@ export class TemplateService {
   async findOne(id: number): Promise<ResponseDto<TemplateResponseDto>> {
     const entity = await this.templateRepository.findOne({
       where: { id },
-      relations: { discounts: true },
+      relations: {
+        discounts: {
+          images: true,
+          company: true, // 필요 없으면 제거
+        },
+      },
     });
     if (!entity)
       throw new NotFoundException(`해당 템플릿을 찾을 수 없습니다. id=${id}`);
@@ -111,18 +126,23 @@ export class TemplateService {
 
     await this.templateRepository.update(id, dto);
 
-    // ✅ discountIds가 온 경우 전체를 교체(set) — 기존/신규 자동 처리
     if (dto.discountIds) {
       await this.templateRepository
         .createQueryBuilder()
         .relation(Template, 'discounts')
         .of(id)
-        .set(dto.discountIds); // undefined면 skip, []면 모두 해제
+        .set(dto.discountIds); // [] 이면 전부 해제
     }
 
+    // ✅ 수정 후에도 이미지/회사 포함 로드
     const updated = await this.templateRepository.findOne({
       where: { id },
-      relations: { discounts: true },
+      relations: {
+        discounts: {
+          images: true,
+          company: true, // 필요 없으면 제거
+        },
+      },
     });
 
     return new ResponseDto(
@@ -136,17 +156,15 @@ export class TemplateService {
   async remove(id: number): Promise<ResponseDto<TemplateResponseDto>> {
     const entity = await this.templateRepository.findOne({
       where: { id },
-      relations: { discounts: true },
+      relations: {
+        discounts: {
+          images: true,   // (선택)
+          company: true,  // (선택)
+        },
+      },
     });
     if (!entity)
       throw new NotFoundException(`해당 템플릿을 찾을 수 없습니다. id=${id}`);
-
-    // (선택) 연결 해제 후 삭제하고 싶다면:
-    // await this.templateRepository
-    //   .createQueryBuilder()
-    //   .relation(Template, 'discounts')
-    //   .of(id)
-    //   .set([]);
 
     await this.templateRepository.softRemove(entity);
 

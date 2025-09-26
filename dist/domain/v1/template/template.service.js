@@ -35,7 +35,12 @@ let TemplateService = class TemplateService {
         }
         const entity = await this.templateRepository.findOne({
             where: { id: saved.id },
-            relations: { discounts: true },
+            relations: {
+                discounts: {
+                    images: true,
+                    company: true,
+                },
+            },
         });
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(template_response_dto_1.TemplateResponseDto, entity, {
             excludeExtraneousValues: true,
@@ -46,18 +51,20 @@ let TemplateService = class TemplateService {
         const qb = this.templateRepository
             .createQueryBuilder('template')
             .leftJoinAndSelect('template.discounts', 'discounts')
+            .leftJoinAndSelect('discounts.images', 'discountImages')
+            .leftJoinAndSelect('discounts.company', 'discountCompany')
             .skip(skip)
             .take(take)
             .orderBy('template.priority', 'DESC')
             .addOrderBy('template.id', 'DESC')
-            .addOrderBy('discounts.priority', 'DESC');
+            .distinct(true);
         if (queries.search) {
             qb.andWhere(new typeorm_2.Brackets((sub) => {
                 sub
                     .where('template.title LIKE :search', {
                     search: `%${queries.search}%`,
                 })
-                    .orWhere('template.diff  LIKE :search', {
+                    .orWhere('template.diff LIKE :search', {
                     search: `%${queries.search}%`,
                 });
             }));
@@ -70,7 +77,12 @@ let TemplateService = class TemplateService {
     async findOne(id) {
         const entity = await this.templateRepository.findOne({
             where: { id },
-            relations: { discounts: true },
+            relations: {
+                discounts: {
+                    images: true,
+                    company: true,
+                },
+            },
         });
         if (!entity)
             throw new common_1.NotFoundException(`해당 템플릿을 찾을 수 없습니다. id=${id}`);
@@ -92,7 +104,12 @@ let TemplateService = class TemplateService {
         }
         const updated = await this.templateRepository.findOne({
             where: { id },
-            relations: { discounts: true },
+            relations: {
+                discounts: {
+                    images: true,
+                    company: true,
+                },
+            },
         });
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(template_response_dto_1.TemplateResponseDto, updated, {
             excludeExtraneousValues: true,
@@ -101,7 +118,12 @@ let TemplateService = class TemplateService {
     async remove(id) {
         const entity = await this.templateRepository.findOne({
             where: { id },
-            relations: { discounts: true },
+            relations: {
+                discounts: {
+                    images: true,
+                    company: true,
+                },
+            },
         });
         if (!entity)
             throw new common_1.NotFoundException(`해당 템플릿을 찾을 수 없습니다. id=${id}`);
