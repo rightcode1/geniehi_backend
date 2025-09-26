@@ -1,6 +1,7 @@
 import { CustomBaseEntity } from '../../../../shared/entity/custom-base.entity';
 import { Company } from '../../company/entities/company.entity';
 import { DiscountImage } from './discount-image.entity';
+import { Template } from '../../template/entities/template.entity';
 export declare class Discount extends CustomBaseEntity {
     companyId: number;
     category1: string[];
@@ -10,6 +11,8 @@ export declare class Discount extends CustomBaseEntity {
     price: number;
     discountPrice: number;
     url: string;
+    priority: number;
     company: Company;
     images: DiscountImage[];
+    templates: Template[];
 }

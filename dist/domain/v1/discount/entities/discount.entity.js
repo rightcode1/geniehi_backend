@@ -14,14 +14,12 @@ const custom_base_entity_1 = require("../../../../shared/entity/custom-base.enti
 const typeorm_1 = require("typeorm");
 const company_entity_1 = require("../../company/entities/company.entity");
 const discount_image_entity_1 = require("./discount-image.entity");
+const template_entity_1 = require("../../template/entities/template.entity");
 let Discount = class Discount extends custom_base_entity_1.CustomBaseEntity {
 };
 exports.Discount = Discount;
 __decorate([
-    (0, typeorm_1.Column)({
-        nullable: false,
-        comment: '업체 고유키',
-    }),
+    (0, typeorm_1.Column)({ nullable: false, comment: '업체 고유키' }),
     __metadata("design:type", Number)
 ], Discount.prototype, "companyId", void 0);
 __decorate([
@@ -41,40 +39,29 @@ __decorate([
     __metadata("design:type", Array)
 ], Discount.prototype, "category2", void 0);
 __decorate([
-    (0, typeorm_1.Column)({
-        nullable: false,
-        comment: '할인명',
-    }),
+    (0, typeorm_1.Column)({ nullable: false, comment: '할인명' }),
     __metadata("design:type", String)
 ], Discount.prototype, "name", void 0);
 __decorate([
-    (0, typeorm_1.Column)({
-        nullable: false,
-        comment: '할인 설명',
-    }),
+    (0, typeorm_1.Column)({ nullable: false, comment: '할인 설명' }),
     __metadata("design:type", String)
 ], Discount.prototype, "description", void 0);
 __decorate([
-    (0, typeorm_1.Column)({
-        nullable: false,
-        comment: '정가',
-    }),
+    (0, typeorm_1.Column)({ nullable: false, comment: '정가' }),
     __metadata("design:type", Number)
 ], Discount.prototype, "price", void 0);
 __decorate([
-    (0, typeorm_1.Column)({
-        nullable: false,
-        comment: '할인가',
-    }),
+    (0, typeorm_1.Column)({ nullable: false, comment: '할인가' }),
     __metadata("design:type", Number)
 ], Discount.prototype, "discountPrice", void 0);
 __decorate([
-    (0, typeorm_1.Column)({
-        nullable: false,
-        comment: 'URL',
-    }),
+    (0, typeorm_1.Column)({ nullable: false, comment: 'URL' }),
     __metadata("design:type", String)
 ], Discount.prototype, "url", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'int', default: 0, nullable: false, comment: '우선순위' }),
+    __metadata("design:type", Number)
+], Discount.prototype, "priority", void 0);
 __decorate([
     (0, typeorm_1.ManyToOne)(() => company_entity_1.Company, (company) => company.discounts),
     (0, typeorm_1.JoinColumn)({ name: 'companyId' }),
@@ -84,9 +71,11 @@ __decorate([
     (0, typeorm_1.OneToMany)(() => discount_image_entity_1.DiscountImage, (image) => image.discount, { cascade: true }),
     __metadata("design:type", Array)
 ], Discount.prototype, "images", void 0);
+__decorate([
+    (0, typeorm_1.ManyToMany)(() => template_entity_1.Template, (t) => t.discounts),
+    __metadata("design:type", Array)
+], Discount.prototype, "templates", void 0);
 exports.Discount = Discount = __decorate([
-    (0, typeorm_1.Entity)({
-        comment: '할인 정보',
-    })
+    (0, typeorm_1.Entity)({ comment: '할인 정보' })
 ], Discount);
 //# sourceMappingURL=discount.entity.js.map

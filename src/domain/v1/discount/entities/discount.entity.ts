@@ -1,16 +1,19 @@
 import { CustomBaseEntity } from '../../../../shared/entity/custom-base.entity';
-import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
+import {
+  Column,
+  Entity,
+  JoinColumn,
+  ManyToMany,
+  ManyToOne,
+  OneToMany,
+} from 'typeorm';
 import { Company } from '../../company/entities/company.entity';
 import { DiscountImage } from './discount-image.entity';
+import { Template } from '../../template/entities/template.entity';
 
-@Entity({
-  comment: '할인 정보',
-})
+@Entity({ comment: '할인 정보' })
 export class Discount extends CustomBaseEntity {
-  @Column({
-    nullable: false,
-    comment: '업체 고유키',
-  })
+  @Column({ nullable: false, comment: '업체 고유키' })
   companyId: number;
 
   @Column({
@@ -27,35 +30,24 @@ export class Discount extends CustomBaseEntity {
   })
   category2: string[];
 
-  @Column({
-    nullable: false,
-    comment: '할인명',
-  })
+  @Column({ nullable: false, comment: '할인명' })
   name: string;
 
-  @Column({
-    nullable: false,
-    comment: '할인 설명',
-  })
+  @Column({ nullable: false, comment: '할인 설명' })
   description: string;
 
-  @Column({
-    nullable: false,
-    comment: '정가',
-  })
+  @Column({ nullable: false, comment: '정가' })
   price: number;
 
-  @Column({
-    nullable: false,
-    comment: '할인가',
-  })
+  @Column({ nullable: false, comment: '할인가' })
   discountPrice: number;
 
-  @Column({
-    nullable: false,
-    comment: 'URL',
-  })
+  @Column({ nullable: false, comment: 'URL' })
   url: string;
+
+  // (선택) 할인 자체의 전역 우선순위
+  @Column({ type: 'int', default: 0, nullable: false, comment: '우선순위' })
+  priority: number;
 
   @ManyToOne(() => Company, (company) => company.discounts)
   @JoinColumn({ name: 'companyId' })
@@ -63,4 +55,8 @@ export class Discount extends CustomBaseEntity {
 
   @OneToMany(() => DiscountImage, (image) => image.discount, { cascade: true })
   images: DiscountImage[];
+
+  /** ✅ N:M 역방향 (FK 컬럼 없음) */
+  @ManyToMany(() => Template, (t) => t.discounts)
+  templates: Template[];
 }
