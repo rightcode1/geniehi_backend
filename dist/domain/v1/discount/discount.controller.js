@@ -35,11 +35,11 @@ let DiscountController = class DiscountController {
     create(requestDto) {
         return this.discountService.create(requestDto);
     }
-    findAll(queries) {
-        return this.discountService.findAll(queries);
+    findAll(queries, user) {
+        return this.discountService.findAll(queries, user?.id);
     }
-    findOne(id) {
-        return this.discountService.findOne(+id);
+    findOne(id, user) {
+        return this.discountService.findOne(+id, user?.id);
     }
     update(id, requestDto) {
         return this.discountService.update(+id, requestDto);
@@ -83,8 +83,9 @@ __decorate([
     (0, auth_decorator_1.AuthPublic)(),
     (0, common_1.Get)(),
     __param(0, (0, common_1.Query)()),
+    __param(1, (0, auth_decorator_1.AuthUser)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [query_find_all_discount_request_dto_1.QueryFindAllDiscountRequestDto]),
+    __metadata("design:paramtypes", [query_find_all_discount_request_dto_1.QueryFindAllDiscountRequestDto, Object]),
     __metadata("design:returntype", void 0)
 ], DiscountController.prototype, "findAll", null);
 __decorate([
@@ -96,8 +97,9 @@ __decorate([
     (0, auth_decorator_1.AuthPublic)(),
     (0, common_1.Get)(':id'),
     __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, auth_decorator_1.AuthUser)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String]),
+    __metadata("design:paramtypes", [String, Object]),
     __metadata("design:returntype", void 0)
 ], DiscountController.prototype, "findOne", null);
 __decorate([
@@ -158,7 +160,7 @@ __decorate([
 ], DiscountController.prototype, "remove", null);
 __decorate([
     (0, swagger_1.ApiOperation)({ summary: '[USER] 할인 찜 토글' }),
-    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.USER),
+    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.USER, role_enum_1.RoleEnum.BUSINESS),
     (0, common_1.Post)(':id/bookmark'),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, auth_decorator_1.AuthUser)()),

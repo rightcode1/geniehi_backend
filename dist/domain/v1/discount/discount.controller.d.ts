@@ -8,7 +8,7 @@ export declare class DiscountController {
     private readonly discountService;
     constructor(discountService: DiscountService);
     create(requestDto: CreateDiscountRequestDto): Promise<ResponseDto<DiscountResponseDto>>;
-    findAll(queries: QueryFindAllDiscountRequestDto): Promise<ResponseDto<{
+    findAll(queries: QueryFindAllDiscountRequestDto, user?: any): Promise<ResponseDto<{
         bookmarkCount: number;
         isBookmarked: boolean | undefined;
         id: number;
@@ -24,7 +24,7 @@ export declare class DiscountController {
         createdAt: string;
         updatedAt: string;
     }[]>>;
-    findOne(id: string): Promise<ResponseDto<DiscountResponseDto>>;
+    findOne(id: string, user?: any): Promise<ResponseDto<DiscountResponseDto>>;
     update(id: string, requestDto: UpdateDiscountRequestDto): Promise<ResponseDto<DiscountResponseDto>>;
     registerFiles(files: Express.MulterS3.File[], discountId: number): Promise<ResponseDto<unknown>>;
     removeFiles(id: string): Promise<ResponseDto<unknown>>;

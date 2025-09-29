@@ -18,7 +18,8 @@ import { DiscountResponseDto } from './dto/res/discount-response.dto';
 import { CustomApiCreatedResponse } from '../../../shared/decorator/custom-api-created-response.decorator';
 import {
   AuthPublic,
-  AuthRoles, AuthUser,
+  AuthRoles,
+  AuthUser,
 } from '../../../shared/decorator/auth.decorator';
 import { RoleEnum } from '../../../shared/enum/role.enum';
 import { CustomApiOkResponse } from '../../../shared/decorator/custom-api-ok-response.decorator';
@@ -51,8 +52,11 @@ export class DiscountController {
   @CustomApiOkResponse(DiscountResponseDto, true)
   @AuthPublic()
   @Get()
-  findAll(@Query() queries: QueryFindAllDiscountRequestDto) {
-    return this.discountService.findAll(queries);
+  findAll(
+    @Query() queries: QueryFindAllDiscountRequestDto,
+    @AuthUser() user?: any, // ✅ 선택적
+  ) {
+    return this.discountService.findAll(queries, user?.id); // ✅ 전달
   }
 
   @ApiOperation({
@@ -62,8 +66,8 @@ export class DiscountController {
   @CustomApiOkResponse(DiscountResponseDto)
   @AuthPublic()
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.discountService.findOne(+id);
+  findOne(@Param('id') id: string, @AuthUser() user?: any) {
+    return this.discountService.findOne(+id, user?.id); // ✅ 전달
   }
 
   @ApiOperation({
@@ -123,7 +127,7 @@ export class DiscountController {
   }
 
   @ApiOperation({ summary: '[USER] 할인 찜 토글' })
-  @AuthRoles(RoleEnum.USER)
+  @AuthRoles(RoleEnum.USER, RoleEnum.BUSINESS)
   @Post(':id/bookmark')
   toggleBookmark(@Param('id') id: string, @AuthUser() user: any) {
     return this.discountService.toggleBookmark(user.id, +id);
