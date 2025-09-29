@@ -33,7 +33,11 @@ export declare class DiscountController {
     toggleBookmark(id: string, user: any): Promise<ResponseDto<{
         removed: boolean;
     }> | ResponseDto<{
+        recovered: boolean;
+        id: number;
+    }> | ResponseDto<{
         created: boolean;
+        id: number;
     }>>;
     findMyBookmarks(queries: QueryFindAllDiscountRequestDto, user: any): Promise<ResponseDto<{
         isBookmarked: boolean;

@@ -290,24 +290,33 @@ export class DiscountService {
 
   /** [USER] 찜 토글 (있으면 삭제, 없으면 생성) */
   async toggleBookmark(userId: number, discountId: number) {
-    const discount = await this.discountRepository.findOne({
-      where: { id: discountId },
-    });
-    if (!discount) throw new NotFoundException('존재하지 않는 할인입니다.');
+    console.log('[BMK] toggle userId=', userId, 'discountId=', discountId);
 
     const existed = await this.bookmarkRepo.findOne({
       where: { userId, discountId },
+      withDeleted: true,          // ✅ 소프트삭제 여부까지 같이 확인
     });
+    console.log('[BMK] existed=', !!existed, 'deletedAt=', existed?.deletedAt);
 
-    if (existed) {
-      await this.bookmarkRepo.softRemove(existed); // soft delete 사용 시
+    if (existed && !existed.deletedAt) {
+      await this.bookmarkRepo.softRemove(existed);
+      console.log('[BMK] removed');
       return new ResponseDto({ removed: true });
-    } else {
-      const created = this.bookmarkRepo.create({ userId, discountId });
-      await this.bookmarkRepo.save(created);
-      return new ResponseDto({ created: true });
     }
+
+    // 소프트삭제 되어 있던 건이면 "복구"
+    if (existed && existed.deletedAt) {
+      await this.bookmarkRepo.recover(existed);
+      console.log('[BMK] recovered');
+      return new ResponseDto({ recovered: true, id: existed.id });
+    }
+
+    const created = this.bookmarkRepo.create({ userId, discountId });
+    const saved = await this.bookmarkRepo.save(created);
+    console.log('[BMK] created id=', saved.id);
+    return new ResponseDto({ created: true, id: saved.id });
   }
+
 
   /** [USER] 내가 찜한 할인 리스트 */
   async findMyBookmarks(

@@ -61,6 +61,7 @@ let DiscountController = class DiscountController {
         return this.discountService.remove(+id);
     }
     toggleBookmark(id, user) {
+        console.log('[DISCOUNT][BMK] userId=', user?.id, 'discountId=', id);
         const userId = this.extractUserId(user);
         if (!userId)
             throw new common_1.UnauthorizedException('토큰에 사용자 ID가 없습니다.');

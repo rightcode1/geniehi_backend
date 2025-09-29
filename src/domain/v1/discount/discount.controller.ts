@@ -152,6 +152,7 @@ export class DiscountController {
   @AuthRoles(RoleEnum.USER, RoleEnum.BUSINESS)
   @Post(':id/bookmark')
   toggleBookmark(@Param('id') id: string, @AuthUser() user: any) {
+    console.log('[DISCOUNT][BMK] userId=', user?.id, 'discountId=', id);
     const userId = this.extractUserId(user);
     if (!userId) throw new UnauthorizedException('토큰에 사용자 ID가 없습니다.');
     return this.discountService.toggleBookmark(userId, +id);

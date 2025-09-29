@@ -212,23 +212,26 @@ let DiscountService = class DiscountService {
         }));
     }
     async toggleBookmark(userId, discountId) {
-        const discount = await this.discountRepository.findOne({
-            where: { id: discountId },
-        });
-        if (!discount)
-            throw new common_1.NotFoundException('존재하지 않는 할인입니다.');
+        console.log('[BMK] toggle userId=', userId, 'discountId=', discountId);
         const existed = await this.bookmarkRepo.findOne({
             where: { userId, discountId },
+            withDeleted: true,
         });
-        if (existed) {
+        console.log('[BMK] existed=', !!existed, 'deletedAt=', existed?.deletedAt);
+        if (existed && !existed.deletedAt) {
             await this.bookmarkRepo.softRemove(existed);
+            console.log('[BMK] removed');
             return new response_dto_1.ResponseDto({ removed: true });
         }
-        else {
-            const created = this.bookmarkRepo.create({ userId, discountId });
-            await this.bookmarkRepo.save(created);
-            return new response_dto_1.ResponseDto({ created: true });
+        if (existed && existed.deletedAt) {
+            await this.bookmarkRepo.recover(existed);
+            console.log('[BMK] recovered');
+            return new response_dto_1.ResponseDto({ recovered: true, id: existed.id });
         }
+        const created = this.bookmarkRepo.create({ userId, discountId });
+        const saved = await this.bookmarkRepo.save(created);
+        console.log('[BMK] created id=', saved.id);
+        return new response_dto_1.ResponseDto({ created: true, id: saved.id });
     }
     async findMyBookmarks(userId, queries) {
         const qb = this.discountRepository
