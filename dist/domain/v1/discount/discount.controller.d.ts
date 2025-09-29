@@ -7,6 +7,7 @@ import { ResponseDto } from '../../../shared/dto/response.dto';
 export declare class DiscountController {
     private readonly discountService;
     constructor(discountService: DiscountService);
+    private extractUserId;
     create(requestDto: CreateDiscountRequestDto): Promise<ResponseDto<DiscountResponseDto>>;
     findAll(queries: QueryFindAllDiscountRequestDto, user?: any): Promise<ResponseDto<{
         bookmarkCount: number;

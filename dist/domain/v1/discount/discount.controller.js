@@ -14,32 +14,39 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DiscountController = void 0;
 const common_1 = require("@nestjs/common");
+const swagger_1 = require("@nestjs/swagger");
+const platform_express_1 = require("@nestjs/platform-express");
 const discount_service_1 = require("./discount.service");
 const create_discount_request_dto_1 = require("./dto/req/create-discount-request.dto");
 const update_discount_request_dto_1 = require("./dto/req/update-discount-request.dto");
-const swagger_1 = require("@nestjs/swagger");
 const discount_response_dto_1 = require("./dto/res/discount-response.dto");
+const query_find_all_discount_request_dto_1 = require("./dto/req/query-find-all-discount-request.dto");
 const custom_api_created_response_decorator_1 = require("../../../shared/decorator/custom-api-created-response.decorator");
+const custom_api_ok_response_decorator_1 = require("../../../shared/decorator/custom-api-ok-response.decorator");
 const auth_decorator_1 = require("../../../shared/decorator/auth.decorator");
 const role_enum_1 = require("../../../shared/enum/role.enum");
-const custom_api_ok_response_decorator_1 = require("../../../shared/decorator/custom-api-ok-response.decorator");
-const query_find_all_discount_request_dto_1 = require("./dto/req/query-find-all-discount-request.dto");
-const custom_api_file_request_decorator_1 = require("../../../shared/decorator/custom-api-file-request.decorator");
 const response_dto_1 = require("../../../shared/dto/response.dto");
-const platform_express_1 = require("@nestjs/platform-express");
+const custom_api_file_request_decorator_1 = require("../../../shared/decorator/custom-api-file-request.decorator");
 const s3_utils_1 = require("../../../shared/utils/s3.utils");
 let DiscountController = class DiscountController {
     constructor(discountService) {
         this.discountService = discountService;
     }
+    extractUserId(user) {
+        const raw = user?.id ?? user?.userId ?? user?.sub;
+        const n = raw !== undefined ? Number(raw) : undefined;
+        return Number.isFinite(n) ? n : undefined;
+    }
     create(requestDto) {
         return this.discountService.create(requestDto);
     }
     findAll(queries, user) {
-        return this.discountService.findAll(queries, user?.id);
+        const userId = this.extractUserId(user);
+        return this.discountService.findAll(queries, userId);
     }
     findOne(id, user) {
-        return this.discountService.findOne(+id, user?.id);
+        const userId = this.extractUserId(user);
+        return this.discountService.findOne(+id, userId);
     }
     update(id, requestDto) {
         return this.discountService.update(+id, requestDto);
@@ -54,10 +61,16 @@ let DiscountController = class DiscountController {
         return this.discountService.remove(+id);
     }
     toggleBookmark(id, user) {
-        return this.discountService.toggleBookmark(user.id, +id);
+        const userId = this.extractUserId(user);
+        if (!userId)
+            throw new common_1.UnauthorizedException('토큰에 사용자 ID가 없습니다.');
+        return this.discountService.toggleBookmark(userId, +id);
     }
     findMyBookmarks(queries, user) {
-        return this.discountService.findMyBookmarks(user.id, queries);
+        const userId = this.extractUserId(user);
+        if (!userId)
+            throw new common_1.UnauthorizedException('토큰에 사용자 ID가 없습니다.');
+        return this.discountService.findMyBookmarks(userId, queries);
     }
 };
 exports.DiscountController = DiscountController;
@@ -77,7 +90,7 @@ __decorate([
 __decorate([
     (0, swagger_1.ApiOperation)({
         summary: '[NONE] 할인 정보 전체 조회',
-        description: '할인 정보를 전체 조회한다.',
+        description: '할인 정보를 전체 조회한다. (로그인 상태라면 isBookmarked/bookmarkCount가 포함됩니다)',
     }),
     (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(discount_response_dto_1.DiscountResponseDto, true),
     (0, auth_decorator_1.AuthPublic)(),
@@ -91,7 +104,7 @@ __decorate([
 __decorate([
     (0, swagger_1.ApiOperation)({
         summary: '[NONE] 할인 정보 단건 조회',
-        description: '할인 정보를 단건 조회한다.',
+        description: '할인 정보를 단건 조회한다. (로그인 상태라면 isBookmarked/bookmarkCount가 포함됩니다)',
     }),
     (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(discount_response_dto_1.DiscountResponseDto),
     (0, auth_decorator_1.AuthPublic)(),
@@ -118,8 +131,8 @@ __decorate([
 ], DiscountController.prototype, "update", null);
 __decorate([
     (0, swagger_1.ApiOperation)({
-        summary: '[ADMIN, USER] 할인 정보 이미지 등록 (최대 10장)',
-        description: '할인 정보 고유키를 전달받아 해당 내역에 대한 이미지를 등록한다.\n\n배열로 전달받아 여러 장의 이미지를 등록할 수 있다.',
+        summary: '[ADMIN, BUSINESS] 할인 정보 이미지 등록 (최대 10장)',
+        description: '할인 정보 고유키를 전달받아 해당 내역에 대한 이미지를 등록한다. 배열로 여러 장 등록 가능.',
     }),
     (0, custom_api_file_request_decorator_1.CustomApiFileRequest)({ isArray: true }),
     (0, custom_api_created_response_decorator_1.CustomApiCreatedResponse)(response_dto_1.ResponseDto),
@@ -134,7 +147,7 @@ __decorate([
 ], DiscountController.prototype, "registerFiles", null);
 __decorate([
     (0, swagger_1.ApiOperation)({
-        summary: '[ADMIN, USER] 할인 정보 이미지 삭제',
+        summary: '[ADMIN, BUSINESS] 할인 정보 이미지 삭제',
         description: '할인 정보 이미지 고유키를 전달받아 해당하는 이미지를 삭제한다.',
     }),
     (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(response_dto_1.ResponseDto),
@@ -159,7 +172,7 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], DiscountController.prototype, "remove", null);
 __decorate([
-    (0, swagger_1.ApiOperation)({ summary: '[USER] 할인 찜 토글' }),
+    (0, swagger_1.ApiOperation)({ summary: '[USER|BUSINESS] 할인 찜 토글' }),
     (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.USER, role_enum_1.RoleEnum.BUSINESS),
     (0, common_1.Post)(':id/bookmark'),
     __param(0, (0, common_1.Param)('id')),
@@ -169,8 +182,8 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], DiscountController.prototype, "toggleBookmark", null);
 __decorate([
-    (0, swagger_1.ApiOperation)({ summary: '[USER] 내가 찜한 할인 리스트' }),
-    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.USER),
+    (0, swagger_1.ApiOperation)({ summary: '[USER|BUSINESS] 내가 찜한 할인 리스트' }),
+    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.USER, role_enum_1.RoleEnum.BUSINESS),
     (0, common_1.Get)('bookmarks/me'),
     __param(0, (0, common_1.Query)()),
     __param(1, (0, auth_decorator_1.AuthUser)()),

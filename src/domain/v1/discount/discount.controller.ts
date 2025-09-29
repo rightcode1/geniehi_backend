@@ -1,3 +1,4 @@
+// src/modules/discount/discount.controller.ts
 import {
   Body,
   Controller,
@@ -9,30 +10,44 @@ import {
   Query,
   UploadedFiles,
   UseInterceptors,
+  UnauthorizedException,
 } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { FilesInterceptor } from '@nestjs/platform-express';
+
 import { DiscountService } from './discount.service';
 import { CreateDiscountRequestDto } from './dto/req/create-discount-request.dto';
 import { UpdateDiscountRequestDto } from './dto/req/update-discount-request.dto';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { DiscountResponseDto } from './dto/res/discount-response.dto';
+import { QueryFindAllDiscountRequestDto } from './dto/req/query-find-all-discount-request.dto';
+
 import { CustomApiCreatedResponse } from '../../../shared/decorator/custom-api-created-response.decorator';
+import { CustomApiOkResponse } from '../../../shared/decorator/custom-api-ok-response.decorator';
 import {
   AuthPublic,
   AuthRoles,
   AuthUser,
 } from '../../../shared/decorator/auth.decorator';
 import { RoleEnum } from '../../../shared/enum/role.enum';
-import { CustomApiOkResponse } from '../../../shared/decorator/custom-api-ok-response.decorator';
-import { QueryFindAllDiscountRequestDto } from './dto/req/query-find-all-discount-request.dto';
-import { CustomApiFileRequest } from '../../../shared/decorator/custom-api-file-request.decorator';
 import { ResponseDto } from '../../../shared/dto/response.dto';
-import { FilesInterceptor } from '@nestjs/platform-express';
+import { CustomApiFileRequest } from '../../../shared/decorator/custom-api-file-request.decorator';
 import { S3Utils } from '../../../shared/utils/s3.utils';
 
 @ApiTags('Discount - 할인 정보')
 @Controller('discount')
 export class DiscountController {
   constructor(private readonly discountService: DiscountService) {}
+
+  /** JWT payload에서 userId 추출(id | userId | sub 모두 지원) */
+  private extractUserId(user?: any): number | undefined {
+    const raw = user?.id ?? user?.userId ?? user?.sub;
+    const n = raw !== undefined ? Number(raw) : undefined;
+    return Number.isFinite(n as number) ? (n as number) : undefined;
+  }
+
+  // =====================
+  // CRUD
+  // =====================
 
   @ApiOperation({
     summary: '[ADMIN, BUSINESS] 할인 정보 생성',
@@ -47,27 +62,31 @@ export class DiscountController {
 
   @ApiOperation({
     summary: '[NONE] 할인 정보 전체 조회',
-    description: '할인 정보를 전체 조회한다.',
+    description:
+      '할인 정보를 전체 조회한다. (로그인 상태라면 isBookmarked/bookmarkCount가 포함됩니다)',
   })
   @CustomApiOkResponse(DiscountResponseDto, true)
   @AuthPublic()
   @Get()
   findAll(
     @Query() queries: QueryFindAllDiscountRequestDto,
-    @AuthUser() user?: any, // ✅ 선택적
+    @AuthUser() user?: any,
   ) {
-    return this.discountService.findAll(queries, user?.id); // ✅ 전달
+    const userId = this.extractUserId(user);
+    return this.discountService.findAll(queries, userId);
   }
 
   @ApiOperation({
     summary: '[NONE] 할인 정보 단건 조회',
-    description: '할인 정보를 단건 조회한다.',
+    description:
+      '할인 정보를 단건 조회한다. (로그인 상태라면 isBookmarked/bookmarkCount가 포함됩니다)',
   })
   @CustomApiOkResponse(DiscountResponseDto)
   @AuthPublic()
   @Get(':id')
   findOne(@Param('id') id: string, @AuthUser() user?: any) {
-    return this.discountService.findOne(+id, user?.id); // ✅ 전달
+    const userId = this.extractUserId(user);
+    return this.discountService.findOne(+id, userId);
   }
 
   @ApiOperation({
@@ -85,9 +104,9 @@ export class DiscountController {
   }
 
   @ApiOperation({
-    summary: '[ADMIN, USER] 할인 정보 이미지 등록 (최대 10장)',
+    summary: '[ADMIN, BUSINESS] 할인 정보 이미지 등록 (최대 10장)',
     description:
-      '할인 정보 고유키를 전달받아 해당 내역에 대한 이미지를 등록한다.\n\n배열로 전달받아 여러 장의 이미지를 등록할 수 있다.',
+      '할인 정보 고유키를 전달받아 해당 내역에 대한 이미지를 등록한다. 배열로 여러 장 등록 가능.',
   })
   @CustomApiFileRequest({ isArray: true })
   @CustomApiCreatedResponse(ResponseDto)
@@ -104,9 +123,8 @@ export class DiscountController {
   }
 
   @ApiOperation({
-    summary: '[ADMIN, USER] 할인 정보 이미지 삭제',
-    description:
-      '할인 정보 이미지 고유키를 전달받아 해당하는 이미지를 삭제한다.',
+    summary: '[ADMIN, BUSINESS] 할인 정보 이미지 삭제',
+    description: '할인 정보 이미지 고유키를 전달받아 해당하는 이미지를 삭제한다.',
   })
   @CustomApiOkResponse(ResponseDto)
   @AuthRoles(RoleEnum.ADMIN, RoleEnum.BUSINESS)
@@ -126,20 +144,28 @@ export class DiscountController {
     return this.discountService.remove(+id);
   }
 
-  @ApiOperation({ summary: '[USER] 할인 찜 토글' })
+  // =====================
+  // 북마크
+  // =====================
+
+  @ApiOperation({ summary: '[USER|BUSINESS] 할인 찜 토글' })
   @AuthRoles(RoleEnum.USER, RoleEnum.BUSINESS)
   @Post(':id/bookmark')
   toggleBookmark(@Param('id') id: string, @AuthUser() user: any) {
-    return this.discountService.toggleBookmark(user.id, +id);
+    const userId = this.extractUserId(user);
+    if (!userId) throw new UnauthorizedException('토큰에 사용자 ID가 없습니다.');
+    return this.discountService.toggleBookmark(userId, +id);
   }
 
-  @ApiOperation({ summary: '[USER] 내가 찜한 할인 리스트' })
-  @AuthRoles(RoleEnum.USER)
+  @ApiOperation({ summary: '[USER|BUSINESS] 내가 찜한 할인 리스트' })
+  @AuthRoles(RoleEnum.USER, RoleEnum.BUSINESS)
   @Get('bookmarks/me')
   findMyBookmarks(
     @Query() queries: QueryFindAllDiscountRequestDto,
     @AuthUser() user: any,
   ) {
-    return this.discountService.findMyBookmarks(user.id, queries);
+    const userId = this.extractUserId(user);
+    if (!userId) throw new UnauthorizedException('토큰에 사용자 ID가 없습니다.');
+    return this.discountService.findMyBookmarks(userId, queries);
   }
 }
