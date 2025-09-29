@@ -73,6 +73,7 @@ export class DiscountController {
     @AuthUser() user?: any,
   ) {
     const userId = this.extractUserId(user);
+    console.log('[DISCOUNT][LIST] userId=', user?.id);
     return this.discountService.findAll(queries, userId);
   }
 
