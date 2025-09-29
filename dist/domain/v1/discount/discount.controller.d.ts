@@ -8,10 +8,46 @@ export declare class DiscountController {
     private readonly discountService;
     constructor(discountService: DiscountService);
     create(requestDto: CreateDiscountRequestDto): Promise<ResponseDto<DiscountResponseDto>>;
-    findAll(queries: QueryFindAllDiscountRequestDto): Promise<ResponseDto<DiscountResponseDto[]>>;
+    findAll(queries: QueryFindAllDiscountRequestDto): Promise<ResponseDto<{
+        bookmarkCount: number;
+        isBookmarked: boolean | undefined;
+        id: number;
+        company?: import("../company/dto/res/company-response.dto").CompanyResponseDto;
+        category1: string[];
+        category2: string[];
+        name: string;
+        description: string;
+        price: number;
+        discountPrice: number;
+        url: string;
+        images: import("../../../shared/dto/common-image-response.dto").CommonImageResponseDto[];
+        createdAt: string;
+        updatedAt: string;
+    }[]>>;
     findOne(id: string): Promise<ResponseDto<DiscountResponseDto>>;
     update(id: string, requestDto: UpdateDiscountRequestDto): Promise<ResponseDto<DiscountResponseDto>>;
     registerFiles(files: Express.MulterS3.File[], discountId: number): Promise<ResponseDto<unknown>>;
     removeFiles(id: string): Promise<ResponseDto<unknown>>;
     remove(id: string): Promise<ResponseDto<DiscountResponseDto>>;
+    toggleBookmark(id: string, user: any): Promise<ResponseDto<{
+        removed: boolean;
+    }> | ResponseDto<{
+        created: boolean;
+    }>>;
+    findMyBookmarks(queries: QueryFindAllDiscountRequestDto, user: any): Promise<ResponseDto<{
+        isBookmarked: boolean;
+        bookmarkCount: number;
+        id: number;
+        company?: import("../company/dto/res/company-response.dto").CompanyResponseDto;
+        category1: string[];
+        category2: string[];
+        name: string;
+        description: string;
+        price: number;
+        discountPrice: number;
+        url: string;
+        images: import("../../../shared/dto/common-image-response.dto").CommonImageResponseDto[];
+        createdAt: string;
+        updatedAt: string;
+    }[]>>;
 }

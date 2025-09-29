@@ -1,22 +1,61 @@
+import { Repository } from 'typeorm';
 import { CreateDiscountRequestDto } from './dto/req/create-discount-request.dto';
 import { UpdateDiscountRequestDto } from './dto/req/update-discount-request.dto';
-import { Discount } from './entities/discount.entity';
-import { Repository } from 'typeorm';
-import { Company } from '../company/entities/company.entity';
-import { ResponseDto } from '../../../shared/dto/response.dto';
-import { DiscountResponseDto } from './dto/res/discount-response.dto';
 import { QueryFindAllDiscountRequestDto } from './dto/req/query-find-all-discount-request.dto';
+import { Discount } from './entities/discount.entity';
 import { DiscountImage } from './entities/discount-image.entity';
+import { Company } from '../company/entities/company.entity';
+import { DiscountResponseDto } from './dto/res/discount-response.dto';
+import { ResponseDto } from '../../../shared/dto/response.dto';
+import { DiscountBookmark } from './entities/discount-bookmark.entity';
 export declare class DiscountService {
     private readonly discountRepository;
     private readonly discountImageRepository;
     private readonly companyRepository;
-    constructor(discountRepository: Repository<Discount>, discountImageRepository: Repository<DiscountImage>, companyRepository: Repository<Company>);
+    private readonly bookmarkRepo;
+    constructor(discountRepository: Repository<Discount>, discountImageRepository: Repository<DiscountImage>, companyRepository: Repository<Company>, bookmarkRepo: Repository<DiscountBookmark>);
     create(requestDto: CreateDiscountRequestDto): Promise<ResponseDto<DiscountResponseDto>>;
-    findAll(queries: QueryFindAllDiscountRequestDto): Promise<ResponseDto<DiscountResponseDto[]>>;
-    findOne(id: number): Promise<ResponseDto<DiscountResponseDto>>;
+    findAll(queries: QueryFindAllDiscountRequestDto, userId?: number): Promise<ResponseDto<{
+        bookmarkCount: number;
+        isBookmarked: boolean | undefined;
+        id: number;
+        company?: import("../company/dto/res/company-response.dto").CompanyResponseDto;
+        category1: string[];
+        category2: string[];
+        name: string;
+        description: string;
+        price: number;
+        discountPrice: number;
+        url: string;
+        images: import("../../../shared/dto/common-image-response.dto").CommonImageResponseDto[];
+        createdAt: string;
+        updatedAt: string;
+    }[]>>;
+    findOne(id: number, userId?: number): Promise<ResponseDto<DiscountResponseDto>>;
     update(id: number, requestDto: UpdateDiscountRequestDto): Promise<ResponseDto<DiscountResponseDto>>;
     registerFiles(discountId: number, files: Express.MulterS3.File[]): Promise<ResponseDto<unknown>>;
     removeFile(id: number): Promise<ResponseDto<unknown>>;
     remove(id: number): Promise<ResponseDto<DiscountResponseDto>>;
+    toggleBookmark(userId: number, discountId: number): Promise<ResponseDto<{
+        removed: boolean;
+    }> | ResponseDto<{
+        created: boolean;
+    }>>;
+    findMyBookmarks(userId: number, queries: QueryFindAllDiscountRequestDto): Promise<ResponseDto<{
+        isBookmarked: boolean;
+        bookmarkCount: number;
+        id: number;
+        company?: import("../company/dto/res/company-response.dto").CompanyResponseDto;
+        category1: string[];
+        category2: string[];
+        name: string;
+        description: string;
+        price: number;
+        discountPrice: number;
+        url: string;
+        images: import("../../../shared/dto/common-image-response.dto").CommonImageResponseDto[];
+        createdAt: string;
+        updatedAt: string;
+    }[]>>;
+    private getBookmarkCountMap;
 }

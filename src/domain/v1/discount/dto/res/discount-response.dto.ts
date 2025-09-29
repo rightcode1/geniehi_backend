@@ -49,4 +49,12 @@ export class DiscountResponseDto extends BaseResponseDto {
   @Expose()
   @Type(() => CommonImageResponseDto)
   images: CommonImageResponseDto[];
+
+  @ApiProperty({ description: '내가 찜했는지', required: false })
+  @Expose()
+  isBookmarked?: boolean;
+
+  @ApiProperty({ description: '총 찜 개수', required: false })
+  @Expose()
+  bookmarkCount?: number;
 }

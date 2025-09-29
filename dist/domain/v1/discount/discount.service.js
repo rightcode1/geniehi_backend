@@ -18,19 +18,21 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.DiscountService = void 0;
 const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
-const discount_entity_1 = require("./entities/discount.entity");
 const typeorm_2 = require("typeorm");
-const company_entity_1 = require("../company/entities/company.entity");
-const response_dto_1 = require("../../../shared/dto/response.dto");
-const class_transformer_1 = require("class-transformer");
-const discount_response_dto_1 = require("./dto/res/discount-response.dto");
 const dayjs_1 = __importDefault(require("dayjs"));
+const class_transformer_1 = require("class-transformer");
+const discount_entity_1 = require("./entities/discount.entity");
 const discount_image_entity_1 = require("./entities/discount-image.entity");
+const company_entity_1 = require("../company/entities/company.entity");
+const discount_response_dto_1 = require("./dto/res/discount-response.dto");
+const response_dto_1 = require("../../../shared/dto/response.dto");
+const discount_bookmark_entity_1 = require("./entities/discount-bookmark.entity");
 let DiscountService = class DiscountService {
-    constructor(discountRepository, discountImageRepository, companyRepository) {
+    constructor(discountRepository, discountImageRepository, companyRepository, bookmarkRepo) {
         this.discountRepository = discountRepository;
         this.discountImageRepository = discountImageRepository;
         this.companyRepository = companyRepository;
+        this.bookmarkRepo = bookmarkRepo;
     }
     async create(requestDto) {
         const companyEntity = await this.companyRepository.findOneBy({
@@ -48,8 +50,8 @@ let DiscountService = class DiscountService {
             excludeExtraneousValues: true,
         }));
     }
-    async findAll(queries) {
-        const queryBuilder = this.discountRepository
+    async findAll(queries, userId) {
+        const qb = this.discountRepository
             .createQueryBuilder('discount')
             .innerJoinAndSelect('discount.company', 'company')
             .leftJoinAndSelect('discount.images', 'images')
@@ -57,39 +59,40 @@ let DiscountService = class DiscountService {
             .take(queries.getPagingProps().take)
             .orderBy('discount.id', 'DESC');
         if (queries.companyId) {
-            queryBuilder.andWhere('company.id = :companyId', {
+            qb.andWhere('company.id = :companyId', {
                 companyId: queries.companyId,
             });
         }
         if (queries.startDate && !queries.endDate) {
-            queryBuilder.andWhere('discount.startDate >= :startDate', {
+            qb.andWhere('discount.startDate >= :startDate', {
                 startDate: queries.startDate,
             });
         }
         else if (!queries.startDate && queries.endDate) {
-            queryBuilder.andWhere('discount.endDate <= :endDate', {
+            qb.andWhere('discount.endDate <= :endDate', {
                 endDate: (0, dayjs_1.default)(queries.endDate).endOf('day').toDate(),
             });
         }
         else if (queries.startDate && queries.endDate) {
-            queryBuilder.andWhere('discount.startDate BETWEEN :startDate AND :endDate', {
+            qb.andWhere('discount.startDate BETWEEN :startDate AND :endDate', {
                 startDate: queries.startDate,
                 endDate: (0, dayjs_1.default)(queries.endDate).endOf('day').toDate(),
             });
         }
         if (queries.category1) {
-            queryBuilder.andWhere('discount.category1 LIKE :category1', {
+            qb.andWhere('discount.category1 LIKE :category1', {
                 category1: `%${queries.category1}%`,
             });
         }
         if (queries.category2) {
-            queryBuilder.andWhere('discount.category2 LIKE :category2', {
+            qb.andWhere('discount.category2 LIKE :category2', {
                 category2: `%${queries.category2}%`,
             });
         }
         if (queries.search) {
-            queryBuilder.andWhere(new typeorm_2.Brackets((qb) => {
-                qb.where('discount.name LIKE :search', {
+            qb.andWhere(new typeorm_2.Brackets((qb2) => {
+                qb2
+                    .where('discount.name LIKE :search', {
                     search: `%${queries.search}%`,
                 })
                     .orWhere('discount.description LIKE :search', {
@@ -100,12 +103,26 @@ let DiscountService = class DiscountService {
                 });
             }));
         }
-        const [entities, totalCount] = await queryBuilder.getManyAndCount();
-        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(discount_response_dto_1.DiscountResponseDto, entities, {
+        const [entities, totalCount] = await qb.getManyAndCount();
+        const discountIds = entities.map((e) => e.id);
+        const countMap = await this.getBookmarkCountMap(discountIds);
+        let mySet = new Set();
+        if (userId && discountIds.length > 0) {
+            const mine = await this.bookmarkRepo.find({
+                where: { userId, discountId: (0, typeorm_2.In)(discountIds) },
+            });
+            mySet = new Set(mine.map((m) => m.discountId));
+        }
+        const dto = (0, class_transformer_1.plainToInstance)(discount_response_dto_1.DiscountResponseDto, entities, {
             excludeExtraneousValues: true,
-        }), queries.getMeta(totalCount));
+        }).map((d) => ({
+            ...d,
+            bookmarkCount: countMap.get(d.id) ?? 0,
+            isBookmarked: userId ? mySet.has(d.id) : undefined,
+        }));
+        return new response_dto_1.ResponseDto(dto, queries.getMeta(totalCount));
     }
-    async findOne(id) {
+    async findOne(id, userId) {
         const entity = await this.discountRepository.findOne({
             where: { id },
             relations: { company: true, images: true },
@@ -113,9 +130,19 @@ let DiscountService = class DiscountService {
         if (!entity) {
             throw new common_1.NotFoundException('해당하는 할인 정보를 찾을 수 없습니다. id=' + id);
         }
-        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(discount_response_dto_1.DiscountResponseDto, entity, {
+        const [count, mine] = await Promise.all([
+            this.bookmarkRepo.count({ where: { discountId: id } }),
+            userId
+                ? this.bookmarkRepo.findOne({ where: { discountId: id, userId } })
+                : Promise.resolve(null),
+        ]);
+        const dto = (0, class_transformer_1.plainToInstance)(discount_response_dto_1.DiscountResponseDto, entity, {
             excludeExtraneousValues: true,
-        }));
+        });
+        dto.bookmarkCount = count;
+        if (userId)
+            dto.isBookmarked = !!mine;
+        return new response_dto_1.ResponseDto(dto);
     }
     async update(id, requestDto) {
         const entity = await this.discountRepository.findOne({
@@ -141,7 +168,7 @@ let DiscountService = class DiscountService {
         if (!discountEntity) {
             throw new common_1.NotFoundException(`해당하는 할인 정보를 찾을 수 없습니다. discountId=${discountId}`);
         }
-        if (files.length === 0) {
+        if (!files || files.length === 0) {
             throw new common_1.BadRequestException('파일을 등록해주세요.');
         }
         const fileEntities = files.map((file) => {
@@ -150,7 +177,7 @@ let DiscountService = class DiscountService {
             imageEntity.url = file.location;
             imageEntity.name = file.originalname;
             imageEntity.size = file.size;
-            imageEntity.type = file.contentType;
+            imageEntity.type = file.contentType ?? file.mimetype;
             return imageEntity;
         });
         await this.discountImageRepository
@@ -184,6 +211,86 @@ let DiscountService = class DiscountService {
             excludeExtraneousValues: true,
         }));
     }
+    async toggleBookmark(userId, discountId) {
+        const discount = await this.discountRepository.findOne({
+            where: { id: discountId },
+        });
+        if (!discount)
+            throw new common_1.NotFoundException('존재하지 않는 할인입니다.');
+        const existed = await this.bookmarkRepo.findOne({
+            where: { userId, discountId },
+        });
+        if (existed) {
+            await this.bookmarkRepo.softRemove(existed);
+            return new response_dto_1.ResponseDto({ removed: true });
+        }
+        else {
+            const created = this.bookmarkRepo.create({ userId, discountId });
+            await this.bookmarkRepo.save(created);
+            return new response_dto_1.ResponseDto({ created: true });
+        }
+    }
+    async findMyBookmarks(userId, queries) {
+        const qb = this.discountRepository
+            .createQueryBuilder('discount')
+            .innerJoin('discount_bookmark', 'db', 'db.discountId = discount.id AND db.userId = :userId AND db.deletedAt IS NULL', { userId })
+            .innerJoinAndSelect('discount.company', 'company')
+            .leftJoinAndSelect('discount.images', 'images')
+            .skip(queries.getPagingProps().skip)
+            .take(queries.getPagingProps().take)
+            .orderBy('db.createdAt', 'DESC');
+        if (queries.companyId) {
+            qb.andWhere('company.id = :companyId', { companyId: queries.companyId });
+        }
+        if (queries.category1) {
+            qb.andWhere('discount.category1 LIKE :category1', {
+                category1: `%${queries.category1}%`,
+            });
+        }
+        if (queries.category2) {
+            qb.andWhere('discount.category2 LIKE :category2', {
+                category2: `%${queries.category2}%`,
+            });
+        }
+        if (queries.search) {
+            qb.andWhere(new typeorm_2.Brackets((qb2) => {
+                qb2
+                    .where('discount.name LIKE :search', {
+                    search: `%${queries.search}%`,
+                })
+                    .orWhere('discount.description LIKE :search', {
+                    search: `%${queries.search}%`,
+                })
+                    .orWhere('company.name LIKE :search', {
+                    search: `%${queries.search}%`,
+                });
+            }));
+        }
+        const [entities, totalCount] = await qb.getManyAndCount();
+        const discountIds = entities.map((e) => e.id);
+        const countMap = await this.getBookmarkCountMap(discountIds);
+        const dto = (0, class_transformer_1.plainToInstance)(discount_response_dto_1.DiscountResponseDto, entities, {
+            excludeExtraneousValues: true,
+        }).map((d) => ({
+            ...d,
+            isBookmarked: true,
+            bookmarkCount: countMap.get(d.id) ?? 0,
+        }));
+        return new response_dto_1.ResponseDto(dto, queries.getMeta(totalCount));
+    }
+    async getBookmarkCountMap(ids) {
+        if (!ids.length)
+            return new Map();
+        const rows = await this.bookmarkRepo
+            .createQueryBuilder('db')
+            .select('db.discountId', 'discountId')
+            .addSelect('COUNT(1)', 'cnt')
+            .where('db.discountId IN (:...ids)', { ids })
+            .andWhere('db.deletedAt IS NULL')
+            .groupBy('db.discountId')
+            .getRawMany();
+        return new Map(rows.map((r) => [Number(r.discountId), Number(r.cnt)]));
+    }
 };
 exports.DiscountService = DiscountService;
 exports.DiscountService = DiscountService = __decorate([
@@ -191,7 +298,9 @@ exports.DiscountService = DiscountService = __decorate([
     __param(0, (0, typeorm_1.InjectRepository)(discount_entity_1.Discount)),
     __param(1, (0, typeorm_1.InjectRepository)(discount_image_entity_1.DiscountImage)),
     __param(2, (0, typeorm_1.InjectRepository)(company_entity_1.Company)),
+    __param(3, (0, typeorm_1.InjectRepository)(discount_bookmark_entity_1.DiscountBookmark)),
     __metadata("design:paramtypes", [typeorm_2.Repository,
+        typeorm_2.Repository,
         typeorm_2.Repository,
         typeorm_2.Repository])
 ], DiscountService);

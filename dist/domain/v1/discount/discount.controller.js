@@ -53,6 +53,12 @@ let DiscountController = class DiscountController {
     remove(id) {
         return this.discountService.remove(+id);
     }
+    toggleBookmark(id, user) {
+        return this.discountService.toggleBookmark(user.id, +id);
+    }
+    findMyBookmarks(queries, user) {
+        return this.discountService.findMyBookmarks(user.id, queries);
+    }
 };
 exports.DiscountController = DiscountController;
 __decorate([
@@ -150,6 +156,26 @@ __decorate([
     __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", void 0)
 ], DiscountController.prototype, "remove", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({ summary: '[USER] 할인 찜 토글' }),
+    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.USER),
+    (0, common_1.Post)(':id/bookmark'),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, auth_decorator_1.AuthUser)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", void 0)
+], DiscountController.prototype, "toggleBookmark", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({ summary: '[USER] 내가 찜한 할인 리스트' }),
+    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.USER),
+    (0, common_1.Get)('bookmarks/me'),
+    __param(0, (0, common_1.Query)()),
+    __param(1, (0, auth_decorator_1.AuthUser)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [query_find_all_discount_request_dto_1.QueryFindAllDiscountRequestDto, Object]),
+    __metadata("design:returntype", void 0)
+], DiscountController.prototype, "findMyBookmarks", null);
 exports.DiscountController = DiscountController = __decorate([
     (0, swagger_1.ApiTags)('Discount - 할인 정보'),
     (0, common_1.Controller)('discount'),

@@ -18,7 +18,7 @@ import { DiscountResponseDto } from './dto/res/discount-response.dto';
 import { CustomApiCreatedResponse } from '../../../shared/decorator/custom-api-created-response.decorator';
 import {
   AuthPublic,
-  AuthRoles,
+  AuthRoles, AuthUser,
 } from '../../../shared/decorator/auth.decorator';
 import { RoleEnum } from '../../../shared/enum/role.enum';
 import { CustomApiOkResponse } from '../../../shared/decorator/custom-api-ok-response.decorator';
@@ -120,5 +120,22 @@ export class DiscountController {
   @Delete(':id')
   remove(@Param('id') id: string) {
     return this.discountService.remove(+id);
+  }
+
+  @ApiOperation({ summary: '[USER] 할인 찜 토글' })
+  @AuthRoles(RoleEnum.USER)
+  @Post(':id/bookmark')
+  toggleBookmark(@Param('id') id: string, @AuthUser() user: any) {
+    return this.discountService.toggleBookmark(user.id, +id);
+  }
+
+  @ApiOperation({ summary: '[USER] 내가 찜한 할인 리스트' })
+  @AuthRoles(RoleEnum.USER)
+  @Get('bookmarks/me')
+  findMyBookmarks(
+    @Query() queries: QueryFindAllDiscountRequestDto,
+    @AuthUser() user: any,
+  ) {
+    return this.discountService.findMyBookmarks(user.id, queries);
   }
 }

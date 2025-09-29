@@ -71,4 +71,14 @@ __decorate([
     (0, class_transformer_1.Type)(() => common_image_response_dto_1.CommonImageResponseDto),
     __metadata("design:type", Array)
 ], DiscountResponseDto.prototype, "images", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '내가 찜했는지', required: false }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", Boolean)
+], DiscountResponseDto.prototype, "isBookmarked", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '총 찜 개수', required: false }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", Number)
+], DiscountResponseDto.prototype, "bookmarkCount", void 0);
 //# sourceMappingURL=discount-response.dto.js.map

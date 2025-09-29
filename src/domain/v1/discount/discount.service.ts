@@ -3,19 +3,23 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Brackets, In, Repository } from 'typeorm';
+import dayjs from 'dayjs';
+import { plainToInstance } from 'class-transformer';
+
 import { CreateDiscountRequestDto } from './dto/req/create-discount-request.dto';
 import { UpdateDiscountRequestDto } from './dto/req/update-discount-request.dto';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Discount } from './entities/discount.entity';
-import { Brackets, Repository } from 'typeorm';
-import { Company } from '../company/entities/company.entity';
-import { ResponseDto } from '../../../shared/dto/response.dto';
-import { plainToInstance } from 'class-transformer';
-import { DiscountResponseDto } from './dto/res/discount-response.dto';
 import { QueryFindAllDiscountRequestDto } from './dto/req/query-find-all-discount-request.dto';
-import dayjs from 'dayjs';
-import { CompanyImage } from '../company/entities/company-image.entity';
+
+import { Discount } from './entities/discount.entity';
 import { DiscountImage } from './entities/discount-image.entity';
+import { Company } from '../company/entities/company.entity';
+import { DiscountResponseDto } from './dto/res/discount-response.dto';
+import { ResponseDto } from '../../../shared/dto/response.dto';
+
+import { CompanyImage } from '../company/entities/company-image.entity'; // (프로젝트 종속 사용 시)
+import { DiscountBookmark } from './entities/discount-bookmark.entity'; // ✅ 새로 추가된 엔티티
 
 @Injectable()
 export class DiscountService {
@@ -26,7 +30,11 @@ export class DiscountService {
     private readonly discountImageRepository: Repository<DiscountImage>,
     @InjectRepository(Company)
     private readonly companyRepository: Repository<Company>,
+    @InjectRepository(DiscountBookmark)
+    private readonly bookmarkRepo: Repository<DiscountBookmark>,
   ) {}
+
+  /** [ADMIN, BUSINESS] 할인 생성 */
   async create(requestDto: CreateDiscountRequestDto) {
     const companyEntity = await this.companyRepository.findOneBy({
       id: requestDto.companyId,
@@ -54,8 +62,12 @@ export class DiscountService {
     );
   }
 
-  async findAll(queries: QueryFindAllDiscountRequestDto) {
-    const queryBuilder = this.discountRepository
+  /**
+   * [NONE] 할인 전체 조회
+   * - 선택적으로 userId 를 받아 isBookmarked, bookmarkCount 주입
+   */
+  async findAll(queries: QueryFindAllDiscountRequestDto, userId?: number) {
+    const qb = this.discountRepository
       .createQueryBuilder('discount')
       .innerJoinAndSelect('discount.company', 'company')
       .leftJoinAndSelect('discount.images', 'images')
@@ -64,47 +76,46 @@ export class DiscountService {
       .orderBy('discount.id', 'DESC');
 
     if (queries.companyId) {
-      queryBuilder.andWhere('company.id = :companyId', {
+      qb.andWhere('company.id = :companyId', {
         companyId: queries.companyId,
       });
     }
 
+    // ⛔️ 주의: discount 엔티티에 startDate/endDate 컬럼이 없다면 아래 필터는 제거하세요.
     if (queries.startDate && !queries.endDate) {
-      queryBuilder.andWhere('discount.startDate >= :startDate', {
+      qb.andWhere('discount.startDate >= :startDate', {
         startDate: queries.startDate,
       });
     } else if (!queries.startDate && queries.endDate) {
-      queryBuilder.andWhere('discount.endDate <= :endDate', {
+      qb.andWhere('discount.endDate <= :endDate', {
         endDate: dayjs(queries.endDate).endOf('day').toDate(),
       });
     } else if (queries.startDate && queries.endDate) {
-      queryBuilder.andWhere(
-        'discount.startDate BETWEEN :startDate AND :endDate',
-        {
-          startDate: queries.startDate,
-          endDate: dayjs(queries.endDate).endOf('day').toDate(),
-        },
-      );
+      qb.andWhere('discount.startDate BETWEEN :startDate AND :endDate', {
+        startDate: queries.startDate,
+        endDate: dayjs(queries.endDate).endOf('day').toDate(),
+      });
     }
 
     if (queries.category1) {
-      queryBuilder.andWhere('discount.category1 LIKE :category1', {
+      qb.andWhere('discount.category1 LIKE :category1', {
         category1: `%${queries.category1}%`,
       });
     }
 
     if (queries.category2) {
-      queryBuilder.andWhere('discount.category2 LIKE :category2', {
+      qb.andWhere('discount.category2 LIKE :category2', {
         category2: `%${queries.category2}%`,
       });
     }
 
     if (queries.search) {
-      queryBuilder.andWhere(
-        new Brackets((qb) => {
-          qb.where('discount.name LIKE :search', {
-            search: `%${queries.search}%`,
-          })
+      qb.andWhere(
+        new Brackets((qb2) => {
+          qb2
+            .where('discount.name LIKE :search', {
+              search: `%${queries.search}%`,
+            })
             .orWhere('discount.description LIKE :search', {
               search: `%${queries.search}%`,
             })
@@ -115,17 +126,36 @@ export class DiscountService {
       );
     }
 
-    const [entities, totalCount] = await queryBuilder.getManyAndCount();
+    const [entities, totalCount] = await qb.getManyAndCount();
 
-    return new ResponseDto(
-      plainToInstance(DiscountResponseDto, entities, {
-        excludeExtraneousValues: true,
-      }),
-      queries.getMeta(totalCount),
-    );
+    // ====== 북마크 정보 주입 ======
+    const discountIds = entities.map((e) => e.id);
+    const countMap = await this.getBookmarkCountMap(discountIds);
+
+    let mySet = new Set<number>();
+    if (userId && discountIds.length > 0) {
+      const mine = await this.bookmarkRepo.find({
+        where: { userId, discountId: In(discountIds) },
+      });
+      mySet = new Set(mine.map((m) => m.discountId));
+    }
+
+    const dto = plainToInstance(DiscountResponseDto, entities, {
+      excludeExtraneousValues: true,
+    }).map((d) => ({
+      ...d,
+      bookmarkCount: countMap.get(d.id) ?? 0,
+      isBookmarked: userId ? mySet.has(d.id) : undefined,
+    }));
+
+    return new ResponseDto(dto, queries.getMeta(totalCount));
   }
 
-  async findOne(id: number) {
+  /**
+   * [NONE] 할인 단건 조회
+   * - 선택적으로 userId 를 받아 isBookmarked, bookmarkCount 주입
+   */
+  async findOne(id: number, userId?: number) {
     const entity = await this.discountRepository.findOne({
       where: { id },
       relations: { company: true, images: true },
@@ -137,13 +167,23 @@ export class DiscountService {
       );
     }
 
-    return new ResponseDto(
-      plainToInstance(DiscountResponseDto, entity, {
-        excludeExtraneousValues: true,
-      }),
-    );
+    const [count, mine] = await Promise.all([
+      this.bookmarkRepo.count({ where: { discountId: id } }),
+      userId
+        ? this.bookmarkRepo.findOne({ where: { discountId: id, userId } })
+        : Promise.resolve(null),
+    ]);
+
+    const dto = plainToInstance(DiscountResponseDto, entity, {
+      excludeExtraneousValues: true,
+    });
+    dto.bookmarkCount = count;
+    if (userId) dto.isBookmarked = !!mine;
+
+    return new ResponseDto(dto);
   }
 
+  /** [ADMIN, BUSINESS] 할인 수정 */
   async update(id: number, requestDto: UpdateDiscountRequestDto) {
     const entity = await this.discountRepository.findOne({
       where: { id },
@@ -170,6 +210,7 @@ export class DiscountService {
     );
   }
 
+  /** [ADMIN, BUSINESS] 이미지 등록 */
   async registerFiles(discountId: number, files: Express.MulterS3.File[]) {
     const discountEntity = await this.discountRepository.findOneBy({
       id: discountId,
@@ -181,19 +222,17 @@ export class DiscountService {
       );
     }
 
-    if (files.length === 0) {
+    if (!files || files.length === 0) {
       throw new BadRequestException('파일을 등록해주세요.');
     }
 
-    /* 파일의 개수만큼의 이미지를 테이블에 등록한다. */
     const fileEntities = files.map((file) => {
       const imageEntity = new DiscountImage();
       imageEntity.discountId = discountId;
       imageEntity.url = file.location;
       imageEntity.name = file.originalname;
       imageEntity.size = file.size;
-      imageEntity.type = file.contentType;
-
+      imageEntity.type = (file as any).contentType ?? file.mimetype;
       return imageEntity;
     });
 
@@ -207,6 +246,7 @@ export class DiscountService {
     return new ResponseDto();
   }
 
+  /** [ADMIN, BUSINESS] 이미지 삭제 */
   async removeFile(id: number) {
     const entity = await this.discountImageRepository.findOne({
       where: { id },
@@ -219,10 +259,10 @@ export class DiscountService {
     }
 
     await this.discountImageRepository.softRemove(entity);
-
     return new ResponseDto();
   }
 
+  /** [ADMIN, BUSINESS] 할인 삭제 */
   async remove(id: number) {
     const entity = await this.discountRepository.findOne({
       where: { id },
@@ -241,6 +281,118 @@ export class DiscountService {
       plainToInstance(DiscountResponseDto, entity, {
         excludeExtraneousValues: true,
       }),
+    );
+  }
+
+  // ==========================
+  // ====== 북마크 관련 ========
+  // ==========================
+
+  /** [USER] 찜 토글 (있으면 삭제, 없으면 생성) */
+  async toggleBookmark(userId: number, discountId: number) {
+    const discount = await this.discountRepository.findOne({
+      where: { id: discountId },
+    });
+    if (!discount) throw new NotFoundException('존재하지 않는 할인입니다.');
+
+    const existed = await this.bookmarkRepo.findOne({
+      where: { userId, discountId },
+    });
+
+    if (existed) {
+      await this.bookmarkRepo.softRemove(existed); // soft delete 사용 시
+      return new ResponseDto({ removed: true });
+    } else {
+      const created = this.bookmarkRepo.create({ userId, discountId });
+      await this.bookmarkRepo.save(created);
+      return new ResponseDto({ created: true });
+    }
+  }
+
+  /** [USER] 내가 찜한 할인 리스트 */
+  async findMyBookmarks(
+    userId: number,
+    queries: QueryFindAllDiscountRequestDto,
+  ) {
+    const qb = this.discountRepository
+      .createQueryBuilder('discount')
+      .innerJoin(
+        'discount_bookmark',
+        'db',
+        'db.discountId = discount.id AND db.userId = :userId AND db.deletedAt IS NULL',
+        { userId },
+      )
+      .innerJoinAndSelect('discount.company', 'company')
+      .leftJoinAndSelect('discount.images', 'images')
+      .skip(queries.getPagingProps().skip)
+      .take(queries.getPagingProps().take)
+      .orderBy('db.createdAt', 'DESC'); // 최근 찜순
+
+    // (필요 시 카테고리/검색 필터 재사용)
+    if (queries.companyId) {
+      qb.andWhere('company.id = :companyId', { companyId: queries.companyId });
+    }
+    if (queries.category1) {
+      qb.andWhere('discount.category1 LIKE :category1', {
+        category1: `%${queries.category1}%`,
+      });
+    }
+    if (queries.category2) {
+      qb.andWhere('discount.category2 LIKE :category2', {
+        category2: `%${queries.category2}%`,
+      });
+    }
+    if (queries.search) {
+      qb.andWhere(
+        new Brackets((qb2) => {
+          qb2
+            .where('discount.name LIKE :search', {
+              search: `%${queries.search}%`,
+            })
+            .orWhere('discount.description LIKE :search', {
+              search: `%${queries.search}%`,
+            })
+            .orWhere('company.name LIKE :search', {
+              search: `%${queries.search}%`,
+            });
+        }),
+      );
+    }
+
+    const [entities, totalCount] = await qb.getManyAndCount();
+
+    const discountIds = entities.map((e) => e.id);
+    const countMap = await this.getBookmarkCountMap(discountIds);
+
+    const dto = plainToInstance(DiscountResponseDto, entities, {
+      excludeExtraneousValues: true,
+    }).map((d) => ({
+      ...d,
+      isBookmarked: true,
+      bookmarkCount: countMap.get(d.id) ?? 0,
+    }));
+
+    return new ResponseDto(dto, queries.getMeta(totalCount));
+  }
+
+  // ==========================
+  // ====== 유틸 메서드 ========
+  // ==========================
+
+  /** 북마크 개수 맵 (discountId -> count) */
+  private async getBookmarkCountMap(ids: number[]) {
+    if (!ids.length) return new Map<number, number>();
+    const rows = await this.bookmarkRepo
+      .createQueryBuilder('db')
+      .select('db.discountId', 'discountId')
+      .addSelect('COUNT(1)', 'cnt')
+      .where('db.discountId IN (:...ids)', { ids })
+      .andWhere('db.deletedAt IS NULL') // soft delete 제외
+      .groupBy('db.discountId')
+      .getRawMany<{ discountId: string; cnt: string }>();
+
+    return new Map<number, number>(
+      rows.map((r) => [Number(r.discountId), Number(r.cnt)]),
     );
   }
 }

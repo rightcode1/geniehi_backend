@@ -12,4 +12,6 @@ export declare class DiscountResponseDto extends BaseResponseDto {
     discountPrice: number;
     url: string;
     images: CommonImageResponseDto[];
+    isBookmarked?: boolean;
+    bookmarkCount?: number;
 }
