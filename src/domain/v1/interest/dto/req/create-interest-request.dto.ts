@@ -4,7 +4,7 @@ import { Interest } from '../../entities/interest.entity';
 
 export class CreateInterestRequestDto {
   @ApiProperty({ description: '유저 토큰' })
-  @IsNumber()
+  @IsString()
   readonly token: string;
 
   @ApiProperty({ description: '선택 여부' })

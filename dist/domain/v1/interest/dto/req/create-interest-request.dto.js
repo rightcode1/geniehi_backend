@@ -26,7 +26,7 @@ class CreateInterestRequestDto {
 exports.CreateInterestRequestDto = CreateInterestRequestDto;
 __decorate([
     (0, swagger_1.ApiProperty)({ description: '유저 토큰' }),
-    (0, class_validator_1.IsNumber)(),
+    (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
 ], CreateInterestRequestDto.prototype, "token", void 0);
 __decorate([
