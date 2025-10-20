@@ -50,6 +50,7 @@ __decorate([
         description: '관심 카테고리와 지역을 등록합니다.',
     }),
     (0, custom_api_created_response_decorator_1.CustomApiCreatedResponse)(interest_response_dto_1.InterestResponseDto),
+    (0, auth_decorator_1.AuthPublic)(),
     (0, common_1.Post)(),
     __param(0, (0, common_1.Body)()),
     __metadata("design:type", Function),

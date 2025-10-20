@@ -28,6 +28,7 @@ export class InterestController {
     description: '관심 카테고리와 지역을 등록합니다.',
   })
   @CustomApiCreatedResponse(InterestResponseDto)
+  @AuthPublic()
   @Post()
   create(@Body() requestDto: CreateInterestRequestDto) {
     return this.interestService.create(requestDto);
