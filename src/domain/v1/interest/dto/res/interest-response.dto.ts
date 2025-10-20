@@ -10,7 +10,7 @@ export class InterestResponseDto extends BaseResponseDto {
 
   @ApiProperty({ description: '유저 토큰' })
   @Expose()
-  token: number;
+  token: string;
 
   @ApiProperty({ description: '카테고리' })
   @Expose()

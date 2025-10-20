@@ -24,7 +24,7 @@ __decorate([
 __decorate([
     (0, swagger_1.ApiProperty)({ description: '유저 토큰' }),
     (0, class_transformer_1.Expose)(),
-    __metadata("design:type", Number)
+    __metadata("design:type", String)
 ], InterestResponseDto.prototype, "token", void 0);
 __decorate([
     (0, swagger_1.ApiProperty)({ description: '카테고리' }),
