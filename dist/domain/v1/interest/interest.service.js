@@ -37,50 +37,50 @@ let InterestService = class InterestService {
         }));
     }
     async findAll(queries) {
-        const queryBuilder = this.interestRepository
-            .createQueryBuilder('company')
-            .where(new typeorm_2.Brackets((qb) => {
+        const qb = this.interestRepository
+            .createQueryBuilder('interest')
+            .where(new typeorm_2.Brackets((and) => {
             if (queries.startDate && !queries.endDate) {
-                qb.where('company.createdAt >= :startDate', {
+                and.where('interest.createdAt >= :startDate', {
                     startDate: (0, dayjs_1.default)(queries.startDate).startOf('day').toDate(),
                 });
             }
             else if (!queries.startDate && queries.endDate) {
-                qb.where('company.createdAt <= :endDate', {
+                and.where('interest.createdAt <= :endDate', {
                     endDate: (0, dayjs_1.default)(queries.endDate).endOf('day').toDate(),
                 });
             }
             else if (queries.startDate && queries.endDate) {
-                qb.where('company.createdAt BETWEEN :startDate AND :endDate', {
+                and.where('interest.createdAt BETWEEN :startDate AND :endDate', {
                     startDate: (0, dayjs_1.default)(queries.startDate).startOf('day').toDate(),
                     endDate: (0, dayjs_1.default)(queries.endDate).endOf('day').toDate(),
                 });
             }
-        }))
-            .andWhere(new typeorm_2.Brackets((qb) => {
-            if (queries.search) {
-                qb.where('company.name LIKE :search', {
+        }));
+        if (queries.token) {
+            qb.andWhere('interest.token = :token', { token: queries.token });
+        }
+        if (queries.category) {
+            qb.andWhere('interest.category = :category', {
+                category: queries.category,
+            });
+        }
+        if (queries.region) {
+            qb.andWhere('interest.region = :region', { region: queries.region });
+        }
+        if (queries.search) {
+            qb.andWhere(new typeorm_2.Brackets((or) => {
+                or.where('interest.category LIKE :search', {
                     search: `%${queries.search}%`,
-                })
-                    .orWhere('company.description LIKE :search', {
-                    search: `%${queries.search}%`,
-                })
-                    .orWhere('company.address LIKE :search', {
+                }).orWhere('interest.region LIKE :search', {
                     search: `%${queries.search}%`,
                 });
-            }
-        }))
-            .andWhere(new typeorm_2.Brackets((qb) => {
-            if (queries.category) {
-                qb.where('company.category = :category', {
-                    category: queries.category,
-                });
-            }
-        }))
-            .orderBy('company.id', 'DESC')
+            }));
+        }
+        qb.orderBy('interest.id', 'DESC')
             .skip(queries.getPagingProps().skip)
             .take(queries.getPagingProps().take);
-        const [entities, totalCount] = await queryBuilder.getManyAndCount();
+        const [entities, totalCount] = await qb.getManyAndCount();
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(interest_response_dto_1.InterestResponseDto, entities, {
             excludeExtraneousValues: true,
         }), queries.getMeta(totalCount));
