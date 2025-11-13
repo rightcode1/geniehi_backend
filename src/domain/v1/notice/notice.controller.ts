@@ -14,7 +14,7 @@ import { UpdateNoticeRequestDto } from './dto/req/update-notice-request.dto';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CustomApiCreatedResponse } from '../../../shared/decorator/custom-api-created-response.decorator';
 import { NoticeResponseDto } from './dto/res/notice-response.dto';
-import { AuthRoles } from '../../../shared/decorator/auth.decorator';
+import { AuthPublic, AuthRoles } from '../../../shared/decorator/auth.decorator';
 import { RoleEnum } from '../../../shared/enum/role.enum';
 import { CustomApiOkResponse } from '../../../shared/decorator/custom-api-ok-response.decorator';
 import { QueryNoticeRequestDto } from './dto/req/query-notice-request.dto';
@@ -37,6 +37,7 @@ export class NoticeController {
 
   @ApiOperation({ summary: '[ADMIN, USER] 공지 전체 조회' })
   @CustomApiOkResponse(NoticeResponseDto)
+  @AuthPublic()
   @Get()
   findAll(@Query() queries: QueryNoticeRequestDto) {
     return this.noticeService.findAll(queries);
@@ -44,6 +45,7 @@ export class NoticeController {
 
   @ApiOperation({ summary: '[ADMIN, USER] 공지 단건 조회' })
   @CustomApiOkResponse(NoticeResponseDto)
+  @AuthPublic()
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.noticeService.findOne(+id);

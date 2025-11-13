@@ -61,6 +61,7 @@ __decorate([
 __decorate([
     (0, swagger_1.ApiOperation)({ summary: '[ADMIN, USER] 공지 전체 조회' }),
     (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(notice_response_dto_1.NoticeResponseDto),
+    (0, auth_decorator_1.AuthPublic)(),
     (0, common_1.Get)(),
     __param(0, (0, common_1.Query)()),
     __metadata("design:type", Function),
@@ -70,6 +71,7 @@ __decorate([
 __decorate([
     (0, swagger_1.ApiOperation)({ summary: '[ADMIN, USER] 공지 단건 조회' }),
     (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(notice_response_dto_1.NoticeResponseDto),
+    (0, auth_decorator_1.AuthPublic)(),
     (0, common_1.Get)(':id'),
     __param(0, (0, common_1.Param)('id')),
     __metadata("design:type", Function),
