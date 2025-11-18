@@ -23,6 +23,7 @@ import { DiscountModule } from './domain/v1/discount/discount.module';
 import { BannerModule } from './domain/v1/banner/banner.module';
 import { TemplateModule } from './domain/v1/template/template.module';
 import { InterestModule } from './domain/v1/interest/interest.module';
+import { InquiryModule } from './domain/v1/inquiry/inquiry.module';
 
 @Module({
   imports: [
@@ -82,6 +83,7 @@ import { InterestModule } from './domain/v1/interest/interest.module';
     BannerModule,
     TemplateModule,
     InterestModule,
+    InquiryModule,
   ],
   controllers: [],
   providers: [

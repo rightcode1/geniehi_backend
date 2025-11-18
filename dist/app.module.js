@@ -65,6 +65,7 @@ const discount_module_1 = require("./domain/v1/discount/discount.module");
 const banner_module_1 = require("./domain/v1/banner/banner.module");
 const template_module_1 = require("./domain/v1/template/template.module");
 const interest_module_1 = require("./domain/v1/interest/interest.module");
+const inquiry_module_1 = require("./domain/v1/inquiry/inquiry.module");
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
@@ -122,6 +123,7 @@ exports.AppModule = AppModule = __decorate([
             banner_module_1.BannerModule,
             template_module_1.TemplateModule,
             interest_module_1.InterestModule,
+            inquiry_module_1.InquiryModule,
         ],
         controllers: [],
         providers: [
