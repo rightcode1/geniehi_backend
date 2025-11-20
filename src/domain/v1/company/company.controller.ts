@@ -38,7 +38,7 @@ export class CompanyController {
     description: '업체를 등록한다. 관리자만 등록할 수 있다.',
   })
   @CustomApiCreatedResponse(CompanyResponseDto)
-  @AuthRoles(RoleEnum.ADMIN)
+  @AuthRoles(RoleEnum.ADMIN, RoleEnum.BUSINESS)
   @Post()
   create(@Body() requestDto: CreateCompanyRequestDto) {
     return this.companyService.create(requestDto);
@@ -71,7 +71,7 @@ export class CompanyController {
     description: '업체를 수정한다. 관리자만 수정가능하다.',
   })
   @CustomApiOkResponse(CompanyResponseDto)
-  @AuthRoles(RoleEnum.ADMIN)
+  @AuthRoles(RoleEnum.ADMIN, RoleEnum.BUSINESS)
   @Patch(':id')
   update(@Param('id') id: string, @Body() requestDto: UpdateCompanyRequestDto) {
     return this.companyService.update(+id, requestDto);
@@ -84,7 +84,7 @@ export class CompanyController {
   })
   @CustomApiFileRequest({ isArray: true })
   @CustomApiCreatedResponse(ResponseDto)
-  @AuthRoles(RoleEnum.ADMIN)
+  @AuthRoles(RoleEnum.ADMIN, RoleEnum.BUSINESS)
   @Post('files')
   @UseInterceptors(
     FilesInterceptor('image', 10, S3Utils.multerConfig('company/')),
@@ -101,7 +101,7 @@ export class CompanyController {
     description: '업체 이미지 고유키를 전달받아 해당하는 이미지를 삭제한다.',
   })
   @CustomApiOkResponse(ResponseDto)
-  @AuthRoles(RoleEnum.ADMIN)
+  @AuthRoles(RoleEnum.ADMIN, RoleEnum.BUSINESS)
   @Delete('file/:id')
   async removeFiles(@Param('id') id: string) {
     return this.companyService.removeFile(+id);
@@ -112,7 +112,7 @@ export class CompanyController {
     description: '업체를 삭제한다. 관리자만 삭제 가능하다.',
   })
   @CustomApiOkResponse(CompanyResponseDto)
-  @AuthRoles(RoleEnum.ADMIN)
+  @AuthRoles(RoleEnum.ADMIN, RoleEnum.BUSINESS)
   @Delete(':id')
   remove(@Param('id') id: string) {
     return this.companyService.remove(+id);
