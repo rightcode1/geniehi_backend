@@ -24,6 +24,7 @@ import { BannerModule } from './domain/v1/banner/banner.module';
 import { TemplateModule } from './domain/v1/template/template.module';
 import { InterestModule } from './domain/v1/interest/interest.module';
 import { InquiryModule } from './domain/v1/inquiry/inquiry.module';
+import { PointModule } from './domain/v1/point/point.module';
 
 @Module({
   imports: [
@@ -84,6 +85,7 @@ import { InquiryModule } from './domain/v1/inquiry/inquiry.module';
     TemplateModule,
     InterestModule,
     InquiryModule,
+    PointModule,
   ],
   controllers: [],
   providers: [
