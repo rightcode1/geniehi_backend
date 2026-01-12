@@ -12,13 +12,29 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.Interest = void 0;
 const custom_base_entity_1 = require("../../../../shared/entity/custom-base.entity");
 const typeorm_1 = require("typeorm");
+const user_entity_1 = require("../../user/entities/user.entity");
 let Interest = class Interest extends custom_base_entity_1.CustomBaseEntity {
 };
 exports.Interest = Interest;
 __decorate([
     (0, typeorm_1.Column)({
-        nullable: false,
-        comment: '유저 토큰',
+        type: 'int',
+        nullable: true,
+        comment: '유저 ID',
+    }),
+    __metadata("design:type", Number)
+], Interest.prototype, "userId", void 0);
+__decorate([
+    (0, typeorm_1.ManyToOne)(() => user_entity_1.User, (user) => user.interests, {
+        onDelete: 'CASCADE',
+    }),
+    (0, typeorm_1.JoinColumn)({ name: 'userId' }),
+    __metadata("design:type", user_entity_1.User)
+], Interest.prototype, "user", void 0);
+__decorate([
+    (0, typeorm_1.Column)({
+        nullable: true,
+        comment: '유저 토큰(레거시)',
     }),
     __metadata("design:type", String)
 ], Interest.prototype, "token", void 0);
@@ -35,8 +51,7 @@ __decorate([
     __metadata("design:type", Boolean)
 ], Interest.prototype, "isChoice", void 0);
 exports.Interest = Interest = __decorate([
-    (0, typeorm_1.Entity)({
-        comment: '관심 정보',
-    })
+    (0, typeorm_1.Entity)({ comment: '관심 정보' }),
+    (0, typeorm_1.Index)(['userId'])
 ], Interest);
 //# sourceMappingURL=interest.entity.js.map

@@ -20,9 +20,10 @@ export class InterestService {
     private readonly interestRepository: Repository<Interest>,
   ) {}
 
-  async create(requestDto: CreateInterestRequestDto) {
-    const entity = await this.interestRepository.save(requestDto.toEntity());
-
+  async create(userId: number, requestDto: CreateInterestRequestDto) {
+    const entity = await this.interestRepository.save(
+      requestDto.toEntity(userId),
+    );
     return new ResponseDto(
       plainToInstance(InterestResponseDto, entity, {
         excludeExtraneousValues: true,

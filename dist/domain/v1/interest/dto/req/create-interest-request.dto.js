@@ -14,8 +14,9 @@ const swagger_1 = require("@nestjs/swagger");
 const class_validator_1 = require("class-validator");
 const interest_entity_1 = require("../../entities/interest.entity");
 class CreateInterestRequestDto {
-    toEntity() {
+    toEntity(userId) {
         const entity = new interest_entity_1.Interest();
+        entity.userId = userId;
         entity.token = this.token;
         entity.category = this.category;
         entity.region = this.region;
@@ -25,7 +26,7 @@ class CreateInterestRequestDto {
 }
 exports.CreateInterestRequestDto = CreateInterestRequestDto;
 __decorate([
-    (0, swagger_1.ApiProperty)({ description: '유저 토큰' }),
+    (0, swagger_1.ApiProperty)({ description: '유저 토큰(레거시)', required: false }),
     (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
 ], CreateInterestRequestDto.prototype, "token", void 0);

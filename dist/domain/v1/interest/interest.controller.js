@@ -14,21 +14,22 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.InterestController = void 0;
 const common_1 = require("@nestjs/common");
+const swagger_1 = require("@nestjs/swagger");
 const interest_service_1 = require("./interest.service");
 const create_interest_request_dto_1 = require("./dto/req/create-interest-request.dto");
 const update_interest_request_dto_1 = require("./dto/req/update-interest-request.dto");
-const swagger_1 = require("@nestjs/swagger");
 const custom_api_created_response_decorator_1 = require("../../../shared/decorator/custom-api-created-response.decorator");
 const interest_response_dto_1 = require("./dto/res/interest-response.dto");
-const auth_decorator_1 = require("../../../shared/decorator/auth.decorator");
 const custom_api_ok_response_decorator_1 = require("../../../shared/decorator/custom-api-ok-response.decorator");
 const query_find_all_interest_request_dto_1 = require("./dto/req/query-find-all-interest-request.dto");
+const auth_decorator_1 = require("../../../shared/decorator/auth.decorator");
+const role_enum_1 = require("../../../shared/enum/role.enum");
 let InterestController = class InterestController {
     constructor(interestService) {
         this.interestService = interestService;
     }
-    create(requestDto) {
-        return this.interestService.create(requestDto);
+    create(req, requestDto) {
+        return this.interestService.create(req.user.sub, requestDto);
     }
     findAll(queries) {
         return this.interestService.findAll(queries);
@@ -50,11 +51,12 @@ __decorate([
         description: '관심 카테고리와 지역을 등록합니다.',
     }),
     (0, custom_api_created_response_decorator_1.CustomApiCreatedResponse)(interest_response_dto_1.InterestResponseDto),
-    (0, auth_decorator_1.AuthPublic)(),
+    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.USER, role_enum_1.RoleEnum.BUSINESS, role_enum_1.RoleEnum.ADMIN),
     (0, common_1.Post)(),
-    __param(0, (0, common_1.Body)()),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [create_interest_request_dto_1.CreateInterestRequestDto]),
+    __metadata("design:paramtypes", [Object, create_interest_request_dto_1.CreateInterestRequestDto]),
     __metadata("design:returntype", void 0)
 ], InterestController.prototype, "create", null);
 __decorate([
@@ -89,6 +91,7 @@ __decorate([
         description: '관심을 수정한다',
     }),
     (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(interest_response_dto_1.InterestResponseDto),
+    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.ADMIN),
     (0, common_1.Patch)(':id'),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, common_1.Body)()),
@@ -102,6 +105,7 @@ __decorate([
         description: '관심을 삭제한다. ',
     }),
     (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(interest_response_dto_1.InterestResponseDto),
+    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.ADMIN),
     (0, common_1.Delete)(':id'),
     __param(0, (0, common_1.Param)('id')),
     __metadata("design:type", Function),

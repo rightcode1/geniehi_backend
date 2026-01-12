@@ -8,6 +8,7 @@ import { CipherUtils } from '../../../../shared/utils/cipher.utils';
 import { SnsTypeEnum } from '../../../../shared/enum/sns-type.enum';
 import { UserGenderEnum } from '../enum/user-gender.enum';
 import { Company } from '../../company/entities/company.entity';
+import { Interest } from '../../interest/entities/interest.entity';
 
 @Entity({
   comment: '유저',
@@ -111,6 +112,9 @@ export class User extends CustomBaseEntity {
 
   @OneToMany(() => Company, (company) => company.user, { cascade: true })
   companies: Company[];
+
+  @OneToMany(() => Interest, (interest) => interest.user, { cascade: true })
+  interests: Interest[];
 
   async adminUpdate(requestDto: UserAdminUpdateRequestDto) {
     this.username = requestDto.username ?? this.username;

@@ -4,7 +4,6 @@ import { RoleEnum } from '../../../../../shared/enum/role.enum';
 import { LocalTimeTransform } from '../../../../../shared/decorator/local-time-transform.decorator';
 import { UserGenderEnum } from '../../enum/user-gender.enum';
 import { CompanyResponseDto } from '../../../company/dto/res/company-response.dto';
-import { Company } from '../../../company/entities/company.entity';
 
 export class InfoUserResponseDto {
   @ApiProperty({ description: '유저 고유키' })
@@ -42,6 +41,38 @@ export class InfoUserResponseDto {
     !value ? [] : value,
   )
   companies: CompanyResponseDto[];
+
+  // ✅ [추가] 관심 지역(상세용 배열)
+  @ApiProperty({
+    description: '관심 지역 목록',
+    required: false,
+    type: [String],
+  })
+  @Expose()
+  @Transform(({ value }: { value: string[] }) => (!value ? [] : value))
+  interestRegions?: string[];
+
+  // ✅ [추가] 관심 지역(리스트용 "서울 강남구 등 2건")
+  @ApiProperty({ description: '관심 지역 요약 라벨', required: false })
+  @Expose()
+  @Transform(({ value }: { value: string }) => value ?? '')
+  interestRegionsLabel?: string;
+
+  // ✅ [추가] 관심 카테고리(상세용 배열)
+  @ApiProperty({
+    description: '관심 카테고리 목록',
+    required: false,
+    type: [String],
+  })
+  @Expose()
+  @Transform(({ value }: { value: string[] }) => (!value ? [] : value))
+  interestCategories?: string[];
+
+  // ✅ [추가] 관심 카테고리(리스트용 "뷰티 등 3건")
+  @ApiProperty({ description: '관심 카테고리 요약 라벨', required: false })
+  @Expose()
+  @Transform(({ value }: { value: string }) => value ?? '')
+  interestCategoriesLabel?: string;
 
   @ApiProperty({ description: '활성화 여부' })
   @Expose()

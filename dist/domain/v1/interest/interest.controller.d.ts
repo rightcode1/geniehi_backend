@@ -3,10 +3,11 @@ import { CreateInterestRequestDto } from './dto/req/create-interest-request.dto'
 import { UpdateInterestRequestDto } from './dto/req/update-interest-request.dto';
 import { InterestResponseDto } from './dto/res/interest-response.dto';
 import { QueryFindAllInterestRequestDto } from './dto/req/query-find-all-interest-request.dto';
+import { CustomRequest } from '../../../shared/interface/custom-request.interface';
 export declare class InterestController {
     private readonly interestService;
     constructor(interestService: InterestService);
-    create(requestDto: CreateInterestRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<InterestResponseDto>>;
+    create(req: CustomRequest, requestDto: CreateInterestRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<InterestResponseDto>>;
     findAll(queries: QueryFindAllInterestRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<InterestResponseDto[]>>;
     findOne(id: string): Promise<import("../../../shared/dto/response.dto").ResponseDto<InterestResponseDto>>;
     update(id: string, requestDto: UpdateInterestRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<InterestResponseDto>>;

@@ -22,9 +22,18 @@ const class_transformer_1 = require("class-transformer");
 const info_user_response_dto_1 = require("./dto/res/info-user-response.dto");
 const cipher_utils_1 = require("../../../shared/utils/cipher.utils");
 const role_enum_1 = require("../../../shared/enum/role.enum");
+const interest_entity_1 = require("../interest/entities/interest.entity");
 let UserService = class UserService {
-    constructor(userRepository) {
+    constructor(userRepository, interestRepository) {
         this.userRepository = userRepository;
+        this.interestRepository = interestRepository;
+    }
+    buildLabel(list) {
+        if (!list || list.length === 0)
+            return '';
+        if (list.length === 1)
+            return list[0];
+        return `${list[0]} 등 ${list.length}건`;
     }
     async info(request, queries) {
         const user = request.user;
@@ -35,21 +44,29 @@ let UserService = class UserService {
         if (role === role_enum_1.RoleEnum.ADMIN && !queries.userId) {
             throw new common_1.BadRequestException('관리자는 유저 정보를 조회하기 위해 userId 쿼리파라미터가 필수입니다.');
         }
+        const userId = role === role_enum_1.RoleEnum.ADMIN ? queries.userId : user.sub;
         const userEntity = await this.userRepository.findOne({
-            where: {
-                id: role === role_enum_1.RoleEnum.ADMIN ? queries.userId : user.sub,
-            },
+            where: { id: userId },
             relations: { companies: true },
         });
         if (!userEntity) {
-            throw new common_1.NotFoundException(`해당 유저가 존재하지 않습니다. id=${user.sub}`);
+            throw new common_1.NotFoundException(`해당 유저가 존재하지 않습니다. id=${userId}`);
         }
+        const interests = await this.interestRepository.find({
+            where: { userId },
+            select: { region: true, category: true },
+            order: { id: 'DESC' },
+        });
+        const interestRegions = Array.from(new Set(interests.map((i) => i.region).filter(Boolean)));
+        const interestCategories = Array.from(new Set(interests.map((i) => i.category).filter(Boolean)));
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(info_user_response_dto_1.InfoUserResponseDto, {
             ...userEntity,
             tel: await cipher_utils_1.CipherUtils.decryptWithAES256CTR(userEntity.tel),
-        }, {
-            excludeExtraneousValues: true,
-        }));
+            interestRegions,
+            interestRegionsLabel: this.buildLabel(interestRegions),
+            interestCategories,
+            interestCategoriesLabel: this.buildLabel(interestCategories),
+        }, { excludeExtraneousValues: true }));
     }
     async findAll(queries) {
         const queryBuilder = this.userRepository
@@ -62,19 +79,52 @@ let UserService = class UserService {
                 search: `%${queries.search ?? ''}%`,
             });
         }))
-            .orderBy('id', 'DESC')
+            .orderBy('user.id', 'DESC')
             .skip(queries.getPagingProps().skip)
             .take(queries.getPagingProps().take);
         const [entities, totalCount] = await queryBuilder.getManyAndCount();
-        console.log(queryBuilder.getParameters());
-        const entitiesWithTelParsed = await Promise.all(entities.map(async (entity) => {
-            const telParsed = await cipher_utils_1.CipherUtils.decryptWithAES256CTR(entity.tel);
+        const userIds = entities.map((u) => u.id);
+        const usersWithCompanies = await this.userRepository.find({
+            where: { id: (0, typeorm_2.In)(userIds) },
+            relations: { companies: true },
+        });
+        const companyMap = new Map(usersWithCompanies.map((u) => [u.id, u.companies ?? []]));
+        const interests = await this.interestRepository.find({
+            where: { userId: (0, typeorm_2.In)(userIds) },
+            select: { userId: true, region: true, category: true },
+            order: { id: 'DESC' },
+        });
+        const agg = new Map();
+        for (const it of interests) {
+            const cur = agg.get(it.userId) ?? {
+                regions: new Set(),
+                categories: new Set(),
+            };
+            if (it.region)
+                cur.regions.add(it.region);
+            if (it.category)
+                cur.categories.add(it.category);
+            agg.set(it.userId, cur);
+        }
+        const entitiesWithExtras = await Promise.all(entities.map(async (entity) => {
+            const tel = await cipher_utils_1.CipherUtils.decryptWithAES256CTR(entity.tel);
+            const a = agg.get(entity.id) ?? {
+                regions: new Set(),
+                categories: new Set(),
+            };
+            const interestRegions = Array.from(a.regions);
+            const interestCategories = Array.from(a.categories);
             return {
                 ...entity,
-                tel: telParsed,
+                tel,
+                companies: companyMap.get(entity.id) ?? [],
+                interestRegions,
+                interestRegionsLabel: this.buildLabel(interestRegions),
+                interestCategories,
+                interestCategoriesLabel: this.buildLabel(interestCategories),
             };
         }));
-        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(info_user_response_dto_1.InfoUserResponseDto, entitiesWithTelParsed, {
+        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(info_user_response_dto_1.InfoUserResponseDto, entitiesWithExtras, {
             excludeExtraneousValues: true,
         }), queries.getMeta(totalCount));
     }
@@ -93,6 +143,8 @@ exports.UserService = UserService;
 exports.UserService = UserService = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, typeorm_1.InjectRepository)(user_entity_1.User)),
-    __metadata("design:paramtypes", [typeorm_2.Repository])
+    __param(1, (0, typeorm_1.InjectRepository)(interest_entity_1.Interest)),
+    __metadata("design:paramtypes", [typeorm_2.Repository,
+        typeorm_2.Repository])
 ], UserService);
 //# sourceMappingURL=user.service.js.map

@@ -30,8 +30,8 @@ let InterestService = class InterestService {
         this.userRepository = userRepository;
         this.interestRepository = interestRepository;
     }
-    async create(requestDto) {
-        const entity = await this.interestRepository.save(requestDto.toEntity());
+    async create(userId, requestDto) {
+        const entity = await this.interestRepository.save(requestDto.toEntity(userId));
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(interest_response_dto_1.InterestResponseDto, entity, {
             excludeExtraneousValues: true,
         }));

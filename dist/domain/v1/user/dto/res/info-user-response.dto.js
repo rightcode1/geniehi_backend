@@ -62,6 +62,38 @@ __decorate([
     __metadata("design:type", Array)
 ], InfoUserResponseDto.prototype, "companies", void 0);
 __decorate([
+    (0, swagger_1.ApiProperty)({
+        description: '관심 지역 목록',
+        required: false,
+        type: [String],
+    }),
+    (0, class_transformer_1.Expose)(),
+    (0, class_transformer_1.Transform)(({ value }) => (!value ? [] : value)),
+    __metadata("design:type", Array)
+], InfoUserResponseDto.prototype, "interestRegions", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '관심 지역 요약 라벨', required: false }),
+    (0, class_transformer_1.Expose)(),
+    (0, class_transformer_1.Transform)(({ value }) => value ?? ''),
+    __metadata("design:type", String)
+], InfoUserResponseDto.prototype, "interestRegionsLabel", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({
+        description: '관심 카테고리 목록',
+        required: false,
+        type: [String],
+    }),
+    (0, class_transformer_1.Expose)(),
+    (0, class_transformer_1.Transform)(({ value }) => (!value ? [] : value)),
+    __metadata("design:type", Array)
+], InfoUserResponseDto.prototype, "interestCategories", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '관심 카테고리 요약 라벨', required: false }),
+    (0, class_transformer_1.Expose)(),
+    (0, class_transformer_1.Transform)(({ value }) => value ?? ''),
+    __metadata("design:type", String)
+], InfoUserResponseDto.prototype, "interestCategoriesLabel", void 0);
+__decorate([
     (0, swagger_1.ApiProperty)({ description: '활성화 여부' }),
     (0, class_transformer_1.Expose)(),
     __metadata("design:type", Boolean)

@@ -1,9 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsBoolean, IsNotEmpty, IsNumber, IsString } from 'class-validator';
+import { IsBoolean, IsNotEmpty, IsString } from 'class-validator';
 import { Interest } from '../../entities/interest.entity';
 
 export class CreateInterestRequestDto {
-  @ApiProperty({ description: '유저 토큰' })
+  @ApiProperty({ description: '유저 토큰(레거시)', required: false })
   @IsString()
   readonly token: string;
 
@@ -22,10 +22,12 @@ export class CreateInterestRequestDto {
   @IsNotEmpty()
   readonly category: string;
 
-  toEntity() {
+  // ✅ userId를 외부에서 주입받아 세팅
+  toEntity(userId: number) {
     const entity = new Interest();
 
-    entity.token = this.token;
+    entity.userId = userId;          // ✅ 핵심
+    entity.token = this.token;       // 레거시 유지 시
     entity.category = this.category;
     entity.region = this.region;
     entity.isChoice = this.isChoice;

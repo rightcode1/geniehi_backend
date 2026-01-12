@@ -10,7 +10,7 @@ export declare class InterestService {
     private readonly userRepository;
     private readonly interestRepository;
     constructor(userRepository: Repository<User>, interestRepository: Repository<Interest>);
-    create(requestDto: CreateInterestRequestDto): Promise<ResponseDto<InterestResponseDto>>;
+    create(userId: number, requestDto: CreateInterestRequestDto): Promise<ResponseDto<InterestResponseDto>>;
     findAll(queries: QueryFindAllInterestRequestDto): Promise<ResponseDto<InterestResponseDto[]>>;
     findOne(id: number): Promise<ResponseDto<InterestResponseDto>>;
     update(id: number, requestDto: UpdateInterestRequestDto): Promise<ResponseDto<InterestResponseDto>>;

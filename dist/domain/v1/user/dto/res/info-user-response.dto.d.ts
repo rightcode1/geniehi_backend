@@ -10,6 +10,10 @@ export declare class InfoUserResponseDto {
     name: string;
     gender: UserGenderEnum;
     companies: CompanyResponseDto[];
+    interestRegions?: string[];
+    interestRegionsLabel?: string;
+    interestCategories?: string[];
+    interestCategoriesLabel?: string;
     isActive: boolean;
     isBlacked: boolean;
     isPush: boolean;
