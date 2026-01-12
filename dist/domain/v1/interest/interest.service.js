@@ -20,26 +20,25 @@ const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
 const interest_entity_1 = require("./entities/interest.entity");
 const typeorm_2 = require("typeorm");
-const user_entity_1 = require("../user/entities/user.entity");
 const response_dto_1 = require("../../../shared/dto/response.dto");
 const class_transformer_1 = require("class-transformer");
 const interest_response_dto_1 = require("./dto/res/interest-response.dto");
 const dayjs_1 = __importDefault(require("dayjs"));
 let InterestService = class InterestService {
-    constructor(userRepository, interestRepository) {
-        this.userRepository = userRepository;
+    constructor(interestRepository) {
         this.interestRepository = interestRepository;
     }
     async create(userId, requestDto) {
+        if (!requestDto.token) {
+            throw new common_1.BadRequestException('token은 필수입니다.');
+        }
         const entity = await this.interestRepository.save(requestDto.toEntity(userId));
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(interest_response_dto_1.InterestResponseDto, entity, {
             excludeExtraneousValues: true,
         }));
     }
     async findAll(queries) {
-        const qb = this.interestRepository
-            .createQueryBuilder('interest')
-            .where(new typeorm_2.Brackets((and) => {
+        const qb = this.interestRepository.createQueryBuilder('interest').where(new typeorm_2.Brackets((and) => {
             if (queries.startDate && !queries.endDate) {
                 and.where('interest.createdAt >= :startDate', {
                     startDate: (0, dayjs_1.default)(queries.startDate).startOf('day').toDate(),
@@ -57,22 +56,23 @@ let InterestService = class InterestService {
                 });
             }
         }));
-        if (queries.token) {
+        if (queries.token)
             qb.andWhere('interest.token = :token', { token: queries.token });
-        }
-        if (queries.category) {
+        if (queries.category)
             qb.andWhere('interest.category = :category', {
                 category: queries.category,
             });
-        }
-        if (queries.region) {
+        if (queries.region)
             qb.andWhere('interest.region = :region', { region: queries.region });
-        }
         if (queries.search) {
             qb.andWhere(new typeorm_2.Brackets((or) => {
                 or.where('interest.category LIKE :search', {
                     search: `%${queries.search}%`,
-                }).orWhere('interest.region LIKE :search', {
+                })
+                    .orWhere('interest.region LIKE :search', {
+                    search: `%${queries.search}%`,
+                })
+                    .orWhere('interest.token LIKE :search', {
                     search: `%${queries.search}%`,
                 });
             }));
@@ -86,21 +86,17 @@ let InterestService = class InterestService {
         }), queries.getMeta(totalCount));
     }
     async findOne(id) {
-        const entity = await this.interestRepository.findOne({
-            where: { id },
-        });
-        if (!entity) {
-            throw new common_1.NotFoundException(`해당 회사를 찾을 수 없습니다. id=${id}`);
-        }
+        const entity = await this.interestRepository.findOne({ where: { id } });
+        if (!entity)
+            throw new common_1.NotFoundException(`해당 관심을 찾을 수 없습니다. id=${id}`);
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(interest_response_dto_1.InterestResponseDto, entity, {
             excludeExtraneousValues: true,
         }));
     }
     async update(id, requestDto) {
         const entity = await this.interestRepository.findOneBy({ id });
-        if (!entity) {
+        if (!entity)
             throw new common_1.NotFoundException(`해당 관심을 찾을 수 없습니다. id=${id}`);
-        }
         await this.interestRepository.update(id, requestDto);
         await entity.reload();
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(interest_response_dto_1.InterestResponseDto, entity, {
@@ -109,9 +105,8 @@ let InterestService = class InterestService {
     }
     async remove(id) {
         const entity = await this.interestRepository.findOneBy({ id });
-        if (!entity) {
-            throw new common_1.NotFoundException(`해당 회사를 찾을 수 없습니다. id=${id}`);
-        }
+        if (!entity)
+            throw new common_1.NotFoundException(`해당 관심을 찾을 수 없습니다. id=${id}`);
         await entity.softRemove({ reload: true });
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(interest_response_dto_1.InterestResponseDto, entity, {
             excludeExtraneousValues: true,
@@ -121,9 +116,7 @@ let InterestService = class InterestService {
 exports.InterestService = InterestService;
 exports.InterestService = InterestService = __decorate([
     (0, common_1.Injectable)(),
-    __param(0, (0, typeorm_1.InjectRepository)(user_entity_1.User)),
-    __param(1, (0, typeorm_1.InjectRepository)(interest_entity_1.Interest)),
-    __metadata("design:paramtypes", [typeorm_2.Repository,
-        typeorm_2.Repository])
+    __param(0, (0, typeorm_1.InjectRepository)(interest_entity_1.Interest)),
+    __metadata("design:paramtypes", [typeorm_2.Repository])
 ], InterestService);
 //# sourceMappingURL=interest.service.js.map

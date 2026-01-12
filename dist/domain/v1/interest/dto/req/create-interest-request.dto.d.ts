@@ -4,5 +4,5 @@ export declare class CreateInterestRequestDto {
     readonly isChoice: boolean;
     readonly region: string;
     readonly category: string;
-    toEntity(userId: number): Interest;
+    toEntity(userId?: number): Interest;
 }

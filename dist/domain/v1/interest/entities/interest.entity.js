@@ -22,19 +22,20 @@ __decorate([
         nullable: true,
         comment: '유저 ID',
     }),
-    __metadata("design:type", Number)
+    __metadata("design:type", Object)
 ], Interest.prototype, "userId", void 0);
 __decorate([
     (0, typeorm_1.ManyToOne)(() => user_entity_1.User, (user) => user.interests, {
         onDelete: 'CASCADE',
+        nullable: true,
     }),
     (0, typeorm_1.JoinColumn)({ name: 'userId' }),
-    __metadata("design:type", user_entity_1.User)
+    __metadata("design:type", Object)
 ], Interest.prototype, "user", void 0);
 __decorate([
     (0, typeorm_1.Column)({
         nullable: true,
-        comment: '유저 토큰(레거시)',
+        comment: '유저 토큰(비회원 식별)',
     }),
     __metadata("design:type", String)
 ], Interest.prototype, "token", void 0);

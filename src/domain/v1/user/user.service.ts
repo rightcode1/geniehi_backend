@@ -134,14 +134,20 @@ export class UserService {
       number,
       { regions: Set<string>; categories: Set<string> }
     >();
+
     for (const it of interests) {
-      const cur = agg.get(it.userId) ?? {
-        regions: new Set(),
-        categories: new Set(),
+      if (it.userId == null) continue; // ✅ 추가: null이면 유저 관심이 아님
+      const uid = it.userId; // ✅ number로 좁혀짐
+
+      const cur = agg.get(uid) ?? {
+        regions: new Set<string>(),
+        categories: new Set<string>(),
       };
+
       if (it.region) cur.regions.add(it.region);
       if (it.category) cur.categories.add(it.category);
-      agg.set(it.userId, cur);
+
+      agg.set(uid, cur);
     }
 
     const entitiesWithExtras = await Promise.all(

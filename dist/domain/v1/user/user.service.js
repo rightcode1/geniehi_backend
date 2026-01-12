@@ -96,7 +96,10 @@ let UserService = class UserService {
         });
         const agg = new Map();
         for (const it of interests) {
-            const cur = agg.get(it.userId) ?? {
+            if (it.userId == null)
+                continue;
+            const uid = it.userId;
+            const cur = agg.get(uid) ?? {
                 regions: new Set(),
                 categories: new Set(),
             };
@@ -104,7 +107,7 @@ let UserService = class UserService {
                 cur.regions.add(it.region);
             if (it.category)
                 cur.categories.add(it.category);
-            agg.set(it.userId, cur);
+            agg.set(uid, cur);
         }
         const entitiesWithExtras = await Promise.all(entities.map(async (entity) => {
             const tel = await cipher_utils_1.CipherUtils.decryptWithAES256CTR(entity.tel);

@@ -29,7 +29,8 @@ let InterestController = class InterestController {
         this.interestService = interestService;
     }
     create(req, requestDto) {
-        return this.interestService.create(req.user.sub, requestDto);
+        const userId = req.user?.sub;
+        return this.interestService.create(userId, requestDto);
     }
     findAll(queries) {
         return this.interestService.findAll(queries);
@@ -48,11 +49,11 @@ exports.InterestController = InterestController;
 __decorate([
     (0, swagger_1.ApiOperation)({
         summary: '관심 등록',
-        description: '관심 카테고리와 지역을 등록합니다.',
+        description: '비회원/회원 모두 관심 카테고리와 지역을 등록합니다.',
     }),
     (0, custom_api_created_response_decorator_1.CustomApiCreatedResponse)(interest_response_dto_1.InterestResponseDto),
-    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.USER, role_enum_1.RoleEnum.BUSINESS, role_enum_1.RoleEnum.ADMIN),
     (0, common_1.Post)(),
+    (0, auth_decorator_1.AuthPublic)(),
     __param(0, (0, common_1.Req)()),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
@@ -62,7 +63,7 @@ __decorate([
 __decorate([
     (0, swagger_1.ApiOperation)({
         summary: '관심 전체 조회',
-        description: '관심 그룹 전체 조회한다.',
+        description: '관심 전체 조회한다.',
     }),
     (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(interest_response_dto_1.InterestResponseDto, true),
     (0, auth_decorator_1.AuthPublic)(),
@@ -101,8 +102,8 @@ __decorate([
 ], InterestController.prototype, "update", null);
 __decorate([
     (0, swagger_1.ApiOperation)({
-        summary: '관심 삭제',
-        description: '관심을 삭제한다. ',
+        summary: '[ADMIN] 관심 삭제',
+        description: '관심을 삭제한다.',
     }),
     (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(interest_response_dto_1.InterestResponseDto),
     (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.ADMIN),

@@ -18,8 +18,8 @@ import { InterestResponseDto } from './dto/res/interest-response.dto';
 import { CustomApiOkResponse } from '../../../shared/decorator/custom-api-ok-response.decorator';
 import { QueryFindAllInterestRequestDto } from './dto/req/query-find-all-interest-request.dto';
 import {
-  AuthRoles,
   AuthPublic,
+  AuthRoles,
 } from '../../../shared/decorator/auth.decorator';
 import { RoleEnum } from '../../../shared/enum/role.enum';
 import { CustomRequest } from '../../../shared/interface/custom-request.interface';
@@ -31,22 +31,22 @@ export class InterestController {
 
   @ApiOperation({
     summary: '관심 등록',
-    description: '관심 카테고리와 지역을 등록합니다.',
+    description: '비회원/회원 모두 관심 카테고리와 지역을 등록합니다.',
   })
   @CustomApiCreatedResponse(InterestResponseDto)
-  @AuthRoles(RoleEnum.USER, RoleEnum.BUSINESS, RoleEnum.ADMIN) // ✅ 로그인 필요
   @Post()
+  @AuthPublic()
   create(
-    @Req() req: CustomRequest,
+    @Req() req: Request & { user?: { sub: number } },
     @Body() requestDto: CreateInterestRequestDto,
   ) {
-    return this.interestService.create(req.user.sub, requestDto); // ✅ userId 전달
+    const userId = req.user?.sub;
+    return this.interestService.create(userId, requestDto);
   }
 
-  // 나머지는 일단 그대로 둬도 됨
   @ApiOperation({
     summary: '관심 전체 조회',
-    description: '관심 그룹 전체 조회한다.',
+    description: '관심 전체 조회한다.',
   })
   @CustomApiOkResponse(InterestResponseDto, true)
   @AuthPublic()
@@ -66,13 +66,13 @@ export class InterestController {
     return this.interestService.findOne(+id);
   }
 
-  // update/remove도 권한 붙이는 걸 추천(아래 참고)
+  // update/remove는 관리자만 유지(권장)
   @ApiOperation({
     summary: '[ADMIN] 관심 수정',
     description: '관심을 수정한다',
   })
   @CustomApiOkResponse(InterestResponseDto)
-  @AuthRoles(RoleEnum.ADMIN) // ✅ 권장
+  @AuthRoles(RoleEnum.ADMIN)
   @Patch(':id')
   update(
     @Param('id') id: string,
@@ -82,11 +82,11 @@ export class InterestController {
   }
 
   @ApiOperation({
-    summary: '관심 삭제',
-    description: '관심을 삭제한다. ',
+    summary: '[ADMIN] 관심 삭제',
+    description: '관심을 삭제한다.',
   })
   @CustomApiOkResponse(InterestResponseDto)
-  @AuthRoles(RoleEnum.ADMIN) // ✅ 권장
+  @AuthRoles(RoleEnum.ADMIN)
   @Delete(':id')
   remove(@Param('id') id: string) {
     return this.interestService.remove(+id);

@@ -1,10 +1,13 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CreateInterestRequestDto } from './dto/req/create-interest-request.dto';
 import { UpdateInterestRequestDto } from './dto/req/update-interest-request.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Interest } from './entities/interest.entity';
 import { Brackets, Repository } from 'typeorm';
-import { User } from '../user/entities/user.entity';
 import { ResponseDto } from '../../../shared/dto/response.dto';
 import { plainToInstance } from 'class-transformer';
 import { InterestResponseDto } from './dto/res/interest-response.dto';
@@ -14,16 +17,22 @@ import dayjs from 'dayjs';
 @Injectable()
 export class InterestService {
   constructor(
-    @InjectRepository(User)
-    private readonly userRepository: Repository<User>,
     @InjectRepository(Interest)
     private readonly interestRepository: Repository<Interest>,
   ) {}
 
-  async create(userId: number, requestDto: CreateInterestRequestDto) {
+  async create(
+    userId: number | undefined,
+    requestDto: CreateInterestRequestDto,
+  ) {
+    if (!requestDto.token) {
+      throw new BadRequestException('token은 필수입니다.');
+    }
+
     const entity = await this.interestRepository.save(
       requestDto.toEntity(userId),
     );
+
     return new ResponseDto(
       plainToInstance(InterestResponseDto, entity, {
         excludeExtraneousValues: true,
@@ -31,55 +40,48 @@ export class InterestService {
     );
   }
 
+  // findAll/findOne/update/remove는 기존 그대로 사용 가능
   async findAll(queries: QueryFindAllInterestRequestDto) {
-    const qb = this.interestRepository
-      .createQueryBuilder('interest')
-      // 날짜 필터
-      .where(
-        new Brackets((and) => {
-          if (queries.startDate && !queries.endDate) {
-            and.where('interest.createdAt >= :startDate', {
-              startDate: dayjs(queries.startDate).startOf('day').toDate(),
-            });
-          } else if (!queries.startDate && queries.endDate) {
-            and.where('interest.createdAt <= :endDate', {
-              endDate: dayjs(queries.endDate).endOf('day').toDate(),
-            });
-          } else if (queries.startDate && queries.endDate) {
-            and.where('interest.createdAt BETWEEN :startDate AND :endDate', {
-              startDate: dayjs(queries.startDate).startOf('day').toDate(),
-              endDate: dayjs(queries.endDate).endOf('day').toDate(),
-            });
-          }
-        }),
-      );
+    const qb = this.interestRepository.createQueryBuilder('interest').where(
+      new Brackets((and) => {
+        if (queries.startDate && !queries.endDate) {
+          and.where('interest.createdAt >= :startDate', {
+            startDate: dayjs(queries.startDate).startOf('day').toDate(),
+          });
+        } else if (!queries.startDate && queries.endDate) {
+          and.where('interest.createdAt <= :endDate', {
+            endDate: dayjs(queries.endDate).endOf('day').toDate(),
+          });
+        } else if (queries.startDate && queries.endDate) {
+          and.where('interest.createdAt BETWEEN :startDate AND :endDate', {
+            startDate: dayjs(queries.startDate).startOf('day').toDate(),
+            endDate: dayjs(queries.endDate).endOf('day').toDate(),
+          });
+        }
+      }),
+    );
 
-    // token 필터 (요청에 token이 오면 해당 토큰의 관심만)
-    if (queries.token) {
+    if (queries.token)
       qb.andWhere('interest.token = :token', { token: queries.token });
-    }
-
-    // category 필터
-    if (queries.category) {
+    if (queries.category)
       qb.andWhere('interest.category = :category', {
         category: queries.category,
       });
-    }
-
-    // region 필터
-    if (queries.region) {
+    if (queries.region)
       qb.andWhere('interest.region = :region', { region: queries.region });
-    }
 
-    // (선택) 검색어: 존재하는 컬럼에만 적용
     if (queries.search) {
       qb.andWhere(
         new Brackets((or) => {
           or.where('interest.category LIKE :search', {
             search: `%${queries.search}%`,
-          }).orWhere('interest.region LIKE :search', {
-            search: `%${queries.search}%`,
-          });
+          })
+            .orWhere('interest.region LIKE :search', {
+              search: `%${queries.search}%`,
+            })
+            .orWhere('interest.token LIKE :search', {
+              search: `%${queries.search}%`,
+            }); // ✅ 비회원 관리 검색에 유용
         }),
       );
     }
@@ -99,14 +101,9 @@ export class InterestService {
   }
 
   async findOne(id: number) {
-    const entity = await this.interestRepository.findOne({
-      where: { id },
-    });
-
-    if (!entity) {
-      throw new NotFoundException(`해당 회사를 찾을 수 없습니다. id=${id}`);
-    }
-
+    const entity = await this.interestRepository.findOne({ where: { id } });
+    if (!entity)
+      throw new NotFoundException(`해당 관심을 찾을 수 없습니다. id=${id}`);
     return new ResponseDto(
       plainToInstance(InterestResponseDto, entity, {
         excludeExtraneousValues: true,
@@ -116,14 +113,10 @@ export class InterestService {
 
   async update(id: number, requestDto: UpdateInterestRequestDto) {
     const entity = await this.interestRepository.findOneBy({ id });
-
-    if (!entity) {
+    if (!entity)
       throw new NotFoundException(`해당 관심을 찾을 수 없습니다. id=${id}`);
-    }
-
     await this.interestRepository.update(id, requestDto);
     await entity.reload();
-
     return new ResponseDto(
       plainToInstance(InterestResponseDto, entity, {
         excludeExtraneousValues: true,
@@ -133,13 +126,9 @@ export class InterestService {
 
   async remove(id: number) {
     const entity = await this.interestRepository.findOneBy({ id });
-
-    if (!entity) {
-      throw new NotFoundException(`해당 회사를 찾을 수 없습니다. id=${id}`);
-    }
-
+    if (!entity)
+      throw new NotFoundException(`해당 관심을 찾을 수 없습니다. id=${id}`);
     await entity.softRemove({ reload: true });
-
     return new ResponseDto(
       plainToInstance(InterestResponseDto, entity, {
         excludeExtraneousValues: true,

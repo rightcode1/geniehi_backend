@@ -4,24 +4,25 @@ import { Column, Entity, ManyToOne, JoinColumn, Index } from 'typeorm';
 import { User } from '../../user/entities/user.entity';
 
 @Entity({ comment: '관심 정보' })
-@Index(['userId']) // 조회 성능
+@Index(['userId'])
 export class Interest extends CustomBaseEntity {
   @Column({
     type: 'int',
-    nullable: true, // 처음부터 user 귀속이 목표면 false
+    nullable: true,
     comment: '유저 ID',
   })
-  userId: number;
+  userId: number | null; // ✅ 여기 핵심
 
   @ManyToOne(() => User, (user) => user.interests, {
     onDelete: 'CASCADE',
+    nullable: true,
   })
   @JoinColumn({ name: 'userId' })
-  user: User;
+  user: User | null; // ✅ 이것도 같이 맞추는 게 좋음
 
   @Column({
-    nullable: true, // ✅ 기존 token 기반을 유지하려면 true 권장
-    comment: '유저 토큰(레거시)',
+    nullable: true,
+    comment: '유저 토큰(비회원 식별)',
   })
   token: string;
 

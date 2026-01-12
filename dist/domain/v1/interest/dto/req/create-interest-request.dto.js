@@ -16,7 +16,7 @@ const interest_entity_1 = require("../../entities/interest.entity");
 class CreateInterestRequestDto {
     toEntity(userId) {
         const entity = new interest_entity_1.Interest();
-        entity.userId = userId;
+        entity.userId = userId ?? null;
         entity.token = this.token;
         entity.category = this.category;
         entity.region = this.region;
@@ -26,8 +26,9 @@ class CreateInterestRequestDto {
 }
 exports.CreateInterestRequestDto = CreateInterestRequestDto;
 __decorate([
-    (0, swagger_1.ApiProperty)({ description: '유저 토큰(레거시)', required: false }),
+    (0, swagger_1.ApiProperty)({ description: '기기/앱 토큰 (비회원 식별 키)' }),
     (0, class_validator_1.IsString)(),
+    (0, class_validator_1.IsNotEmpty)(),
     __metadata("design:type", String)
 ], CreateInterestRequestDto.prototype, "token", void 0);
 __decorate([
