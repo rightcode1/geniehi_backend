@@ -110,17 +110,36 @@ let TemplateService = class TemplateService {
             updateData.distance = dto.distance;
         if (dto.active !== undefined)
             updateData.active = dto.active;
-        await this.templateRepository.update(id, updateData);
+        if (Object.keys(updateData).length > 0) {
+            await this.templateRepository.update(id, updateData);
+        }
         if (dto.discountIds !== undefined) {
-            await this.templateRepository
-                .createQueryBuilder()
-                .relation(template_entity_1.Template, 'discounts')
-                .of(id)
-                .set(dto.discountIds);
+            const nextIds = (dto.discountIds ?? []).map(Number).filter((v) => v > 0);
+            const current = await this.templateRepository.findOne({
+                where: { id },
+                relations: { discounts: true },
+            });
+            const currentIds = (current?.discounts ?? []).map((d) => d.id);
+            if (currentIds.length > 0) {
+                await this.templateRepository
+                    .createQueryBuilder()
+                    .relation(template_entity_1.Template, 'discounts')
+                    .of(id)
+                    .remove(currentIds);
+            }
+            if (nextIds.length > 0) {
+                await this.templateRepository
+                    .createQueryBuilder()
+                    .relation(template_entity_1.Template, 'discounts')
+                    .of(id)
+                    .add(nextIds);
+            }
         }
         const updated = await this.templateRepository.findOne({
             where: { id },
-            relations: { discounts: { images: true, company: true } },
+            relations: {
+                discounts: { images: true, company: true },
+            },
         });
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(template_response_dto_1.TemplateResponseDto, updated, {
             excludeExtraneousValues: true,

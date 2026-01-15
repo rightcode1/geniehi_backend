@@ -116,15 +116,17 @@ export class TemplateService {
   }
 
   /** 템플릿 수정 (+ 선택 할인 재지정) */
-  async update(id: number, dto: UpdateTemplateRequestDto) {
+  async update(
+    id: number,
+    dto: UpdateTemplateRequestDto,
+  ): Promise<ResponseDto<TemplateResponseDto>> {
     const exists = await this.templateRepository.findOne({ where: { id } });
     if (!exists) {
       throw new NotFoundException(`해당 템플릿을 찾을 수 없습니다. id=${id}`);
     }
 
-    // ✅ 엔티티 컬럼만 명시적으로 구성 (ESLint 완전 통과)
+    // ✅ 1) 엔티티 컬럼만 업데이트 (discountIds 제외)
     const updateData: Partial<Template> = {};
-
     if (dto.priority !== undefined) updateData.priority = dto.priority;
     if (dto.title !== undefined) updateData.title = dto.title;
     if (dto.diff !== undefined) updateData.diff = dto.diff;
@@ -133,20 +135,48 @@ export class TemplateService {
     if (dto.distance !== undefined) updateData.distance = dto.distance;
     if (dto.active !== undefined) updateData.active = dto.active;
 
-    await this.templateRepository.update(id, updateData);
-
-    // ✅ N:M 관계 처리
-    if (dto.discountIds !== undefined) {
-      await this.templateRepository
-        .createQueryBuilder()
-        .relation(Template, 'discounts')
-        .of(id)
-        .set(dto.discountIds);
+    if (Object.keys(updateData).length > 0) {
+      await this.templateRepository.update(id, updateData);
     }
 
+    // ✅ 2) N:M 관계는 set() 말고 "remove + add"로 교체
+    if (dto.discountIds !== undefined) {
+      // (0 같은 값 방어: doc 예시가 [0]이라서 실제로 들어오면 DB에서 꼬일 수 있음)
+      const nextIds = (dto.discountIds ?? []).map(Number).filter((v) => v > 0);
+
+      // 현재 연결된 discount ids 조회
+      const current = await this.templateRepository.findOne({
+        where: { id },
+        relations: { discounts: true },
+      });
+
+      const currentIds = (current?.discounts ?? []).map((d) => d.id);
+
+      // 전부 해제
+      if (currentIds.length > 0) {
+        await this.templateRepository
+          .createQueryBuilder()
+          .relation(Template, 'discounts')
+          .of(id)
+          .remove(currentIds);
+      }
+
+      // 새로 추가
+      if (nextIds.length > 0) {
+        await this.templateRepository
+          .createQueryBuilder()
+          .relation(Template, 'discounts')
+          .of(id)
+          .add(nextIds);
+      }
+    }
+
+    // ✅ 3) 최종 로드
     const updated = await this.templateRepository.findOne({
       where: { id },
-      relations: { discounts: { images: true, company: true } },
+      relations: {
+        discounts: { images: true, company: true },
+      },
     });
 
     return new ResponseDto(
