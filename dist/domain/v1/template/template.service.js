@@ -92,10 +92,26 @@ let TemplateService = class TemplateService {
     }
     async update(id, dto) {
         const exists = await this.templateRepository.findOne({ where: { id } });
-        if (!exists)
+        if (!exists) {
             throw new common_1.NotFoundException(`해당 템플릿을 찾을 수 없습니다. id=${id}`);
-        await this.templateRepository.update(id, dto);
-        if (dto.discountIds) {
+        }
+        const updateData = {};
+        if (dto.priority !== undefined)
+            updateData.priority = dto.priority;
+        if (dto.title !== undefined)
+            updateData.title = dto.title;
+        if (dto.diff !== undefined)
+            updateData.diff = dto.diff;
+        if (dto.latitude !== undefined)
+            updateData.latitude = dto.latitude;
+        if (dto.longitude !== undefined)
+            updateData.longitude = dto.longitude;
+        if (dto.distance !== undefined)
+            updateData.distance = dto.distance;
+        if (dto.active !== undefined)
+            updateData.active = dto.active;
+        await this.templateRepository.update(id, updateData);
+        if (dto.discountIds !== undefined) {
             await this.templateRepository
                 .createQueryBuilder()
                 .relation(template_entity_1.Template, 'discounts')
@@ -104,12 +120,7 @@ let TemplateService = class TemplateService {
         }
         const updated = await this.templateRepository.findOne({
             where: { id },
-            relations: {
-                discounts: {
-                    images: true,
-                    company: true,
-                },
-            },
+            relations: { discounts: { images: true, company: true } },
         });
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(template_response_dto_1.TemplateResponseDto, updated, {
             excludeExtraneousValues: true,

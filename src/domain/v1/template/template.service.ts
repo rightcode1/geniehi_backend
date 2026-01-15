@@ -116,33 +116,37 @@ export class TemplateService {
   }
 
   /** 템플릿 수정 (+ 선택 할인 재지정) */
-  async update(
-    id: number,
-    dto: UpdateTemplateRequestDto,
-  ): Promise<ResponseDto<TemplateResponseDto>> {
+  async update(id: number, dto: UpdateTemplateRequestDto) {
     const exists = await this.templateRepository.findOne({ where: { id } });
-    if (!exists)
+    if (!exists) {
       throw new NotFoundException(`해당 템플릿을 찾을 수 없습니다. id=${id}`);
+    }
 
-    await this.templateRepository.update(id, dto);
+    // ✅ 엔티티 컬럼만 명시적으로 구성 (ESLint 완전 통과)
+    const updateData: Partial<Template> = {};
 
-    if (dto.discountIds) {
+    if (dto.priority !== undefined) updateData.priority = dto.priority;
+    if (dto.title !== undefined) updateData.title = dto.title;
+    if (dto.diff !== undefined) updateData.diff = dto.diff;
+    if (dto.latitude !== undefined) updateData.latitude = dto.latitude;
+    if (dto.longitude !== undefined) updateData.longitude = dto.longitude;
+    if (dto.distance !== undefined) updateData.distance = dto.distance;
+    if (dto.active !== undefined) updateData.active = dto.active;
+
+    await this.templateRepository.update(id, updateData);
+
+    // ✅ N:M 관계 처리
+    if (dto.discountIds !== undefined) {
       await this.templateRepository
         .createQueryBuilder()
         .relation(Template, 'discounts')
         .of(id)
-        .set(dto.discountIds); // [] 이면 전부 해제
+        .set(dto.discountIds);
     }
 
-    // ✅ 수정 후에도 이미지/회사 포함 로드
     const updated = await this.templateRepository.findOne({
       where: { id },
-      relations: {
-        discounts: {
-          images: true,
-          company: true, // 필요 없으면 제거
-        },
-      },
+      relations: { discounts: { images: true, company: true } },
     });
 
     return new ResponseDto(
@@ -158,8 +162,8 @@ export class TemplateService {
       where: { id },
       relations: {
         discounts: {
-          images: true,   // (선택)
-          company: true,  // (선택)
+          images: true, // (선택)
+          company: true, // (선택)
         },
       },
     });
