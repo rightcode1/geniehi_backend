@@ -1,0 +1,1 @@
+{"version":3,"file":"update-terms-request.dto.js","sourceRoot":"","sources":["../../../../../../src/domain/v1/terms/dto/req/update-terms-request.dto.ts"],"names":[],"mappings":";;;;;;;;;;;;AAAA,6CAA8C;AAC9C,qDAAuD;AAEvD,MAAa,qBAAqB;CAKjC;AALD,sDAKC;AADU;IAHR,IAAA,qBAAW,EAAC,EAAE,WAAW,EAAE,SAAS,EAAE,CAAC;IACvC,IAAA,0BAAQ,GAAE;IACV,IAAA,4BAAU,GAAE;;sDACY"}

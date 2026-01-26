@@ -63,6 +63,7 @@ const task_module_1 = require("./shared/scheduler/task.module");
 const company_module_1 = require("./domain/v1/company/company.module");
 const discount_module_1 = require("./domain/v1/discount/discount.module");
 const banner_module_1 = require("./domain/v1/banner/banner.module");
+const terms_module_1 = require("./domain/v1/terms/terms.module");
 const template_module_1 = require("./domain/v1/template/template.module");
 const interest_module_1 = require("./domain/v1/interest/interest.module");
 const inquiry_module_1 = require("./domain/v1/inquiry/inquiry.module");
@@ -123,6 +124,7 @@ exports.AppModule = AppModule = __decorate([
             company_module_1.CompanyModule,
             discount_module_1.DiscountModule,
             banner_module_1.BannerModule,
+            terms_module_1.TermsModule,
             template_module_1.TemplateModule,
             interest_module_1.InterestModule,
             inquiry_module_1.InquiryModule,

@@ -21,6 +21,7 @@ import { TaskModule } from './shared/scheduler/task.module';
 import { CompanyModule } from './domain/v1/company/company.module';
 import { DiscountModule } from './domain/v1/discount/discount.module';
 import { BannerModule } from './domain/v1/banner/banner.module';
+import { TermsModule } from './domain/v1/terms/terms.module';
 import { TemplateModule } from './domain/v1/template/template.module';
 import { InterestModule } from './domain/v1/interest/interest.module';
 import { InquiryModule } from './domain/v1/inquiry/inquiry.module';
@@ -83,6 +84,7 @@ import { AreaModule } from './domain/v1/area/area.module';
     CompanyModule,
     DiscountModule,
     BannerModule,
+    TermsModule,
     TemplateModule,
     InterestModule,
     InquiryModule,
