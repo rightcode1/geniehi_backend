@@ -11,6 +11,8 @@ export declare class CompanyResponseDto extends BaseResponseDto {
     latitude: number;
     longitude: number;
     tel: string;
+    actionButtonType?: string;
+    actionButtonUrl?: string;
     discountCount?: number;
     impressionCount?: number;
     clickCount?: number;

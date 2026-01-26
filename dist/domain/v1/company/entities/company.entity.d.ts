@@ -12,6 +12,8 @@ export declare class Company extends CustomBaseEntity {
     latitude: number;
     longitude: number;
     tel: string;
+    actionButtonType?: string;
+    actionButtonUrl?: string;
     user: User;
     discounts: Discount[];
     images: CompanyImage[];

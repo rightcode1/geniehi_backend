@@ -23,6 +23,8 @@ export declare class CompanyController {
         latitude: number;
         longitude: number;
         tel: string;
+        actionButtonType?: string;
+        actionButtonUrl?: string;
         images: import("../../../shared/dto/common-image-response.dto").CommonImageResponseDto[];
         createdAt: string;
         updatedAt: string;

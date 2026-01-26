@@ -68,6 +68,16 @@ __decorate([
     __metadata("design:type", String)
 ], CompanyResponseDto.prototype, "tel", void 0);
 __decorate([
+    (0, swagger_1.ApiProperty)({ description: '버튼 타입(RESERVE/INFO)', required: false }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", String)
+], CompanyResponseDto.prototype, "actionButtonType", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '버튼 URL', required: false }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", String)
+], CompanyResponseDto.prototype, "actionButtonUrl", void 0);
+__decorate([
     (0, swagger_1.ApiProperty)({ description: '할인 수', required: false }),
     (0, class_transformer_1.Expose)(),
     __metadata("design:type", Number)

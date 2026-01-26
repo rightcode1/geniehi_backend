@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsNumber, IsString } from 'class-validator';
+import { IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator';
 import { Company } from '../../entities/company.entity';
 
 export class CreateCompanyRequestDto {
@@ -45,6 +45,16 @@ export class CreateCompanyRequestDto {
   @IsNotEmpty()
   readonly tel: string;
 
+  @ApiProperty({ description: '버튼 타입(RESERVE/INFO)', required: false })
+  @IsString()
+  @IsOptional()
+  readonly actionButtonType?: string;
+
+  @ApiProperty({ description: '버튼 URL', required: false })
+  @IsString()
+  @IsOptional()
+  readonly actionButtonUrl?: string;
+
   toEntity() {
     const entity = new Company();
 
@@ -57,6 +67,8 @@ export class CreateCompanyRequestDto {
     entity.latitude = this.latitude;
     entity.longitude = this.longitude;
     entity.tel = this.tel;
+    entity.actionButtonType = this.actionButtonType;
+    entity.actionButtonUrl = this.actionButtonUrl;
 
     return entity;
   }

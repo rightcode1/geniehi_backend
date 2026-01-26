@@ -45,6 +45,12 @@ export class Company extends CustomBaseEntity {
   @Column({ nullable: false, comment: '전화번호' })
   tel: string;
 
+  @Column({ nullable: true, comment: '버튼 타입(RESERVE/INFO)' })
+  actionButtonType?: string;
+
+  @Column({ nullable: true, comment: '버튼 URL' })
+  actionButtonUrl?: string;
+
   @ManyToOne(() => User, (user) => user.companies)
   @JoinColumn({ name: 'userId' })
   user: User;
