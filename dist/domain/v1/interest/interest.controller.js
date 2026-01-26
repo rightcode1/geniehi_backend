@@ -18,6 +18,7 @@ const swagger_1 = require("@nestjs/swagger");
 const interest_service_1 = require("./interest.service");
 const create_interest_request_dto_1 = require("./dto/req/create-interest-request.dto");
 const update_interest_request_dto_1 = require("./dto/req/update-interest-request.dto");
+const update_interest_choice_request_dto_1 = require("./dto/req/update-interest-choice-request.dto");
 const custom_api_created_response_decorator_1 = require("../../../shared/decorator/custom-api-created-response.decorator");
 const interest_response_dto_1 = require("./dto/res/interest-response.dto");
 const custom_api_ok_response_decorator_1 = require("../../../shared/decorator/custom-api-ok-response.decorator");
@@ -37,6 +38,9 @@ let InterestController = class InterestController {
     }
     findOne(id) {
         return this.interestService.findOne(+id);
+    }
+    updateChoiceByToken(id, token, requestDto) {
+        return this.interestService.updateChoiceByToken(+id, token, requestDto);
     }
     update(id, requestDto) {
         return this.interestService.update(+id, requestDto);
@@ -89,6 +93,21 @@ __decorate([
     __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", void 0)
 ], InterestController.prototype, "findOne", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '관심 대표 변경(토큰)',
+        description: '토큰으로 대표 여부를 변경한다.',
+    }),
+    (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(interest_response_dto_1.InterestResponseDto),
+    (0, auth_decorator_1.AuthPublic)(),
+    (0, common_1.Patch)(':id/choice'),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Query)('token')),
+    __param(2, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, String, update_interest_choice_request_dto_1.UpdateInterestChoiceRequestDto]),
+    __metadata("design:returntype", void 0)
+], InterestController.prototype, "updateChoiceByToken", null);
 __decorate([
     (0, swagger_1.ApiOperation)({
         summary: '[ADMIN] 관심 수정',

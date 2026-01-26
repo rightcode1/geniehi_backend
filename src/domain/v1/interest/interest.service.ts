@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { CreateInterestRequestDto } from './dto/req/create-interest-request.dto';
 import { UpdateInterestRequestDto } from './dto/req/update-interest-request.dto';
+import { UpdateInterestChoiceRequestDto } from './dto/req/update-interest-choice-request.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Interest } from './entities/interest.entity';
 import { Brackets, Repository } from 'typeorm';
@@ -29,10 +30,52 @@ export class InterestService {
       throw new BadRequestException('token은 필수입니다.');
     }
 
+    if (requestDto.isChoice === true) {
+      await this.interestRepository
+        .createQueryBuilder()
+        .update(Interest)
+        .set({ isChoice: false })
+        .where('token = :token', { token: requestDto.token })
+        .execute();
+    }
+
     const entity = await this.interestRepository.save(
       requestDto.toEntity(userId),
     );
 
+    return new ResponseDto(
+      plainToInstance(InterestResponseDto, entity, {
+        excludeExtraneousValues: true,
+      }),
+    );
+  }
+
+  async updateChoiceByToken(
+    id: number,
+    token: string,
+    requestDto: UpdateInterestChoiceRequestDto,
+  ) {
+    if (!token) {
+      throw new BadRequestException('token은 필수입니다.');
+    }
+    const entity = await this.interestRepository.findOne({
+      where: { id, token },
+    });
+    if (!entity) {
+      throw new NotFoundException(`해당 관심을 찾을 수 없습니다. id=${id}`);
+    }
+    if (requestDto.isChoice === true) {
+      await this.interestRepository
+        .createQueryBuilder()
+        .update(Interest)
+        .set({ isChoice: false })
+        .where('token = :token', { token })
+        .execute();
+    }
+    await this.interestRepository.update(id, {
+      isChoice: requestDto.isChoice,
+    });
+    await entity.reload();
     return new ResponseDto(
       plainToInstance(InterestResponseDto, entity, {
         excludeExtraneousValues: true,

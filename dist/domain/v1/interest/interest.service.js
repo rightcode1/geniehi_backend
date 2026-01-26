@@ -32,7 +32,41 @@ let InterestService = class InterestService {
         if (!requestDto.token) {
             throw new common_1.BadRequestException('token은 필수입니다.');
         }
+        if (requestDto.isChoice === true) {
+            await this.interestRepository
+                .createQueryBuilder()
+                .update(interest_entity_1.Interest)
+                .set({ isChoice: false })
+                .where('token = :token', { token: requestDto.token })
+                .execute();
+        }
         const entity = await this.interestRepository.save(requestDto.toEntity(userId));
+        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(interest_response_dto_1.InterestResponseDto, entity, {
+            excludeExtraneousValues: true,
+        }));
+    }
+    async updateChoiceByToken(id, token, requestDto) {
+        if (!token) {
+            throw new common_1.BadRequestException('token은 필수입니다.');
+        }
+        const entity = await this.interestRepository.findOne({
+            where: { id, token },
+        });
+        if (!entity) {
+            throw new common_1.NotFoundException(`해당 관심을 찾을 수 없습니다. id=${id}`);
+        }
+        if (requestDto.isChoice === true) {
+            await this.interestRepository
+                .createQueryBuilder()
+                .update(interest_entity_1.Interest)
+                .set({ isChoice: false })
+                .where('token = :token', { token })
+                .execute();
+        }
+        await this.interestRepository.update(id, {
+            isChoice: requestDto.isChoice,
+        });
+        await entity.reload();
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(interest_response_dto_1.InterestResponseDto, entity, {
             excludeExtraneousValues: true,
         }));

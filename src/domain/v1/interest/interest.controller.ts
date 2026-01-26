@@ -13,6 +13,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { InterestService } from './interest.service';
 import { CreateInterestRequestDto } from './dto/req/create-interest-request.dto';
 import { UpdateInterestRequestDto } from './dto/req/update-interest-request.dto';
+import { UpdateInterestChoiceRequestDto } from './dto/req/update-interest-choice-request.dto';
 import { CustomApiCreatedResponse } from '../../../shared/decorator/custom-api-created-response.decorator';
 import { InterestResponseDto } from './dto/res/interest-response.dto';
 import { CustomApiOkResponse } from '../../../shared/decorator/custom-api-ok-response.decorator';
@@ -67,6 +68,21 @@ export class InterestController {
   }
 
   // update/remove는 관리자만 유지(권장)
+  @ApiOperation({
+    summary: '관심 대표 변경(토큰)',
+    description: '토큰으로 대표 여부를 변경한다.',
+  })
+  @CustomApiOkResponse(InterestResponseDto)
+  @AuthPublic()
+  @Patch(':id/choice')
+  updateChoiceByToken(
+    @Param('id') id: string,
+    @Query('token') token: string,
+    @Body() requestDto: UpdateInterestChoiceRequestDto,
+  ) {
+    return this.interestService.updateChoiceByToken(+id, token, requestDto);
+  }
+
   @ApiOperation({
     summary: '[ADMIN] 관심 수정',
     description: '관심을 수정한다',
