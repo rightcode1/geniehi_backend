@@ -25,9 +25,11 @@ let TermsService = class TermsService {
         this.termsRepository = termsRepository;
     }
     async get() {
-        const entity = await this.termsRepository.findOne({
+        const list = await this.termsRepository.find({
             order: { id: 'DESC' },
+            take: 1,
         });
+        const entity = list[0];
         if (!entity) {
             return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(terms_response_dto_1.TermsResponseDto, { id: 0, content: '' }, {
                 excludeExtraneousValues: true,
@@ -38,7 +40,11 @@ let TermsService = class TermsService {
         }));
     }
     async update(dto) {
-        let entity = await this.termsRepository.findOne({ order: { id: 'DESC' } });
+        const list = await this.termsRepository.find({
+            order: { id: 'DESC' },
+            take: 1,
+        });
+        let entity = list[0];
         if (!entity) {
             entity = this.termsRepository.create({ content: dto.content });
             const saved = await this.termsRepository.save(entity);

@@ -16,9 +16,11 @@ export class TermsService {
   ) {}
 
   async get() {
-    const entity = await this.termsRepository.findOne({
+    const list = await this.termsRepository.find({
       order: { id: 'DESC' },
+      take: 1,
     });
+    const entity = list[0];
 
     if (!entity) {
       return new ResponseDto(
@@ -36,7 +38,11 @@ export class TermsService {
   }
 
   async update(dto: UpdateTermsRequestDto) {
-    let entity = await this.termsRepository.findOne({ order: { id: 'DESC' } });
+    const list = await this.termsRepository.find({
+      order: { id: 'DESC' },
+      take: 1,
+    });
+    let entity = list[0];
 
     if (!entity) {
       entity = this.termsRepository.create({ content: dto.content });
