@@ -6,6 +6,7 @@ import { plainToInstance } from 'class-transformer';
 import { Area } from './entities/area.entity';
 import { CreateAreaRequestDto } from './dto/req/create-area-request.dto';
 import { QueryAreaRequestDto } from './dto/req/query-area-request.dto';
+import { QueryAreaNearRequestDto } from './dto/req/query-area-near-request.dto';
 import { UpdateAreaRequestDto } from './dto/req/update-area-request.dto';
 import { ResponseDto } from '../../../shared/dto/response.dto';
 import { AreaResponseDto } from './dto/res/area-response.dto';
@@ -45,6 +46,30 @@ export class AreaService {
         excludeExtraneousValues: true,
       }),
       queries.getMeta(totalCount),
+    );
+  }
+
+  async findNearby(
+    queries: QueryAreaNearRequestDto,
+  ): Promise<ResponseDto<AreaResponseDto[]>> {
+    const take = Math.min(Math.max(queries.limit ?? 50, 1), 100);
+
+    const qb = this.areaRepository
+      .createQueryBuilder('area')
+      .addSelect(
+        '6371 * acos(cos(radians(:lat)) * cos(radians(area.latitude)) * cos(radians(area.longitude) - radians(:lng)) + sin(radians(:lat)) * sin(radians(area.latitude)))',
+        'distance',
+      )
+      .orderBy('distance', 'ASC')
+      .setParameters({ lat: queries.latitude, lng: queries.longitude })
+      .take(take);
+
+    const entities = await qb.getMany();
+
+    return new ResponseDto(
+      plainToInstance(AreaResponseDto, entities, {
+        excludeExtraneousValues: true,
+      }),
     );
   }
 

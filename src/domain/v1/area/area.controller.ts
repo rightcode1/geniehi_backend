@@ -16,7 +16,8 @@ import { CustomApiCreatedResponse } from '../../../shared/decorator/custom-api-c
 import { AreaResponseDto } from './dto/res/area-response.dto';
 import { CustomApiOkResponse } from '../../../shared/decorator/custom-api-ok-response.decorator';
 import { QueryAreaRequestDto } from './dto/req/query-area-request.dto';
-import { AuthRoles } from '../../../shared/decorator/auth.decorator';
+import { QueryAreaNearRequestDto } from './dto/req/query-area-near-request.dto';
+import { AuthPublic, AuthRoles } from '../../../shared/decorator/auth.decorator';
 import { RoleEnum } from '../../../shared/enum/role.enum';
 
 @ApiTags('Area - 지역')
@@ -44,6 +45,17 @@ export class AreaController {
   @Get()
   findAll(@Query() queries: QueryAreaRequestDto) {
     return this.areaService.findAll(queries);
+  }
+
+  @ApiOperation({
+    summary: '[PUBLIC] 가까운 지역 리스트',
+    description: '위도/경도 기준으로 가까운 지역 리스트를 조회한다.',
+  })
+  @CustomApiOkResponse(AreaResponseDto, true)
+  @AuthPublic()
+  @Get('nearby')
+  findNearby(@Query() queries: QueryAreaNearRequestDto) {
+    return this.areaService.findNearby(queries);
   }
 
   @ApiOperation({
