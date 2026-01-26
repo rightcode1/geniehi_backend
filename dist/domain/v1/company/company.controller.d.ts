@@ -30,6 +30,11 @@ export declare class CompanyController {
     getStats(id: string, queries: QueryCompanyStatRequestDto): Promise<ResponseDto<{
         totalImpressionCount: number;
         totalClickCount: number;
+        byDiscount: never[];
+        series: never[];
+    }> | ResponseDto<{
+        totalImpressionCount: number;
+        totalClickCount: number;
         byDiscount: {
             discountId: number;
             discountName: string;
@@ -38,6 +43,12 @@ export declare class CompanyController {
         }[];
         series: {
             date: string;
+            impressionCount: number;
+            clickCount: number;
+        }[];
+        rows: {
+            date: string;
+            discountId: number;
             impressionCount: number;
             clickCount: number;
         }[];

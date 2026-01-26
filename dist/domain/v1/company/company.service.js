@@ -238,7 +238,7 @@ let CompanyService = class CompanyService {
         const start = startDate ??
             this.kstDateString(new Date(Date.now() - 6 * 24 * 60 * 60 * 1000));
         const end = endDate ?? this.kstDateString();
-        const rows = await this.discountStatRepository
+        const rowsRaw = await this.discountStatRepository
             .createQueryBuilder('s')
             .select('s.discountId', 'discountId')
             .addSelect('s.date', 'date')
@@ -254,7 +254,7 @@ let CompanyService = class CompanyService {
         const seriesMap = new Map();
         let totalImpressionCount = 0;
         let totalClickCount = 0;
-        for (const r of rows) {
+        for (const r of rowsRaw) {
             const discountId = Number(r.discountId);
             const impression = Number(r.impressionCount) || 0;
             const click = Number(r.clickCount) || 0;
@@ -282,11 +282,18 @@ let CompanyService = class CompanyService {
             s.impressionCount += impression;
             s.clickCount += click;
         }
+        const rows = rowsRaw.map((r) => ({
+            date: r.date,
+            discountId: Number(r.discountId),
+            impressionCount: Number(r.impressionCount) || 0,
+            clickCount: Number(r.clickCount) || 0,
+        }));
         return new response_dto_1.ResponseDto({
             totalImpressionCount,
             totalClickCount,
             byDiscount: Array.from(byDiscount.values()),
             series: Array.from(seriesMap.values()).sort((a, b) => a.date.localeCompare(b.date)),
+            rows,
         });
     }
 };

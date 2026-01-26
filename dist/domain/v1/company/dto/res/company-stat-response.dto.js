@@ -9,7 +9,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.CompanyStatResponseDto = exports.CompanyStatSeriesDto = exports.CompanyStatDiscountDto = void 0;
+exports.CompanyStatResponseDto = exports.CompanyStatRowDto = exports.CompanyStatSeriesDto = exports.CompanyStatDiscountDto = void 0;
 const swagger_1 = require("@nestjs/swagger");
 const class_transformer_1 = require("class-transformer");
 class CompanyStatDiscountDto {
@@ -53,6 +53,29 @@ __decorate([
     (0, class_transformer_1.Expose)(),
     __metadata("design:type", Number)
 ], CompanyStatSeriesDto.prototype, "clickCount", void 0);
+class CompanyStatRowDto {
+}
+exports.CompanyStatRowDto = CompanyStatRowDto;
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '날짜(YYYY-MM-DD)' }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", String)
+], CompanyStatRowDto.prototype, "date", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '할인 ID' }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", Number)
+], CompanyStatRowDto.prototype, "discountId", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '노출수' }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", Number)
+], CompanyStatRowDto.prototype, "impressionCount", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '클릭수' }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", Number)
+], CompanyStatRowDto.prototype, "clickCount", void 0);
 class CompanyStatResponseDto {
 }
 exports.CompanyStatResponseDto = CompanyStatResponseDto;
@@ -78,4 +101,10 @@ __decorate([
     (0, class_transformer_1.Type)(() => CompanyStatSeriesDto),
     __metadata("design:type", Array)
 ], CompanyStatResponseDto.prototype, "series", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '일별-할인 통계 행', type: [CompanyStatRowDto] }),
+    (0, class_transformer_1.Expose)(),
+    (0, class_transformer_1.Type)(() => CompanyStatRowDto),
+    __metadata("design:type", Array)
+], CompanyStatResponseDto.prototype, "rows", void 0);
 //# sourceMappingURL=company-stat-response.dto.js.map

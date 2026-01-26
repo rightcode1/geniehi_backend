@@ -33,6 +33,24 @@ export class CompanyStatSeriesDto {
   clickCount: number;
 }
 
+export class CompanyStatRowDto {
+  @ApiProperty({ description: '날짜(YYYY-MM-DD)' })
+  @Expose()
+  date: string;
+
+  @ApiProperty({ description: '할인 ID' })
+  @Expose()
+  discountId: number;
+
+  @ApiProperty({ description: '노출수' })
+  @Expose()
+  impressionCount: number;
+
+  @ApiProperty({ description: '클릭수' })
+  @Expose()
+  clickCount: number;
+}
+
 export class CompanyStatResponseDto {
   @ApiProperty({ description: '노출수 합계' })
   @Expose()
@@ -51,4 +69,9 @@ export class CompanyStatResponseDto {
   @Expose()
   @Type(() => CompanyStatSeriesDto)
   series: CompanyStatSeriesDto[];
+
+  @ApiProperty({ description: '일별-할인 통계 행', type: [CompanyStatRowDto] })
+  @Expose()
+  @Type(() => CompanyStatRowDto)
+  rows: CompanyStatRowDto[];
 }

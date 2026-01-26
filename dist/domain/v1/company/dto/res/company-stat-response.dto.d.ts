@@ -9,9 +9,16 @@ export declare class CompanyStatSeriesDto {
     impressionCount: number;
     clickCount: number;
 }
+export declare class CompanyStatRowDto {
+    date: string;
+    discountId: number;
+    impressionCount: number;
+    clickCount: number;
+}
 export declare class CompanyStatResponseDto {
     totalImpressionCount: number;
     totalClickCount: number;
     byDiscount: CompanyStatDiscountDto[];
     series: CompanyStatSeriesDto[];
+    rows: CompanyStatRowDto[];
 }

@@ -44,6 +44,11 @@ export declare class CompanyService {
     getStats(companyId: number, startDate?: string, endDate?: string): Promise<ResponseDto<{
         totalImpressionCount: number;
         totalClickCount: number;
+        byDiscount: never[];
+        series: never[];
+    }> | ResponseDto<{
+        totalImpressionCount: number;
+        totalClickCount: number;
         byDiscount: {
             discountId: number;
             discountName: string;
@@ -52,6 +57,12 @@ export declare class CompanyService {
         }[];
         series: {
             date: string;
+            impressionCount: number;
+            clickCount: number;
+        }[];
+        rows: {
+            date: string;
+            discountId: number;
             impressionCount: number;
             clickCount: number;
         }[];
