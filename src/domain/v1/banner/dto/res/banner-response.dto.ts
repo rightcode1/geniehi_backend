@@ -24,6 +24,22 @@ export class BannerResponseDto extends BaseResponseDto {
   @Expose()
   active: boolean;
 
+  @ApiProperty({ description: '시작일', required: false })
+  @Expose()
+  startAt?: Date | null;
+
+  @ApiProperty({ description: '마감일', required: false })
+  @Expose()
+  endAt?: Date | null;
+
+  @ApiProperty({ description: '노출수' })
+  @Expose()
+  impressionCount: number;
+
+  @ApiProperty({ description: '조회수' })
+  @Expose()
+  clickCount: number;
+
   @ApiProperty({ description: '이미지 리스트', type: [CommonImageResponseDto] })
   @Expose()
   @Type(() => CommonImageResponseDto)

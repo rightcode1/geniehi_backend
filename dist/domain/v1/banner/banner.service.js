@@ -67,6 +67,32 @@ let BannerService = class BannerService {
             excludeExtraneousValues: true,
         }), queries.getMeta(totalCount));
     }
+    async incrementImpression(id) {
+        const entity = await this.bannerRepository.findOne({ where: { id } });
+        if (!entity)
+            throw new common_1.NotFoundException(`배너를 찾을 수 없습니다. id=${id}`);
+        await this.bannerRepository.increment({ id }, 'impressionCount', 1);
+        const updated = await this.bannerRepository.findOne({
+            where: { id },
+            relations: { images: true, thumbnail: true },
+        });
+        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(banner_response_dto_1.BannerResponseDto, updated, {
+            excludeExtraneousValues: true,
+        }));
+    }
+    async incrementClick(id) {
+        const entity = await this.bannerRepository.findOne({ where: { id } });
+        if (!entity)
+            throw new common_1.NotFoundException(`배너를 찾을 수 없습니다. id=${id}`);
+        await this.bannerRepository.increment({ id }, 'clickCount', 1);
+        const updated = await this.bannerRepository.findOne({
+            where: { id },
+            relations: { images: true, thumbnail: true },
+        });
+        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(banner_response_dto_1.BannerResponseDto, updated, {
+            excludeExtraneousValues: true,
+        }));
+    }
     async findOne(id) {
         const entity = await this.bannerRepository.findOne({
             where: { id },

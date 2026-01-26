@@ -38,6 +38,12 @@ let BannerController = class BannerController {
     findAll(queries) {
         return this.bannerService.findAll(queries);
     }
+    incrementImpression(id) {
+        return this.bannerService.incrementImpression(+id);
+    }
+    incrementClick(id) {
+        return this.bannerService.incrementClick(+id);
+    }
     findOne(id) {
         return this.bannerService.findOne(+id);
     }
@@ -90,6 +96,32 @@ __decorate([
     __metadata("design:paramtypes", [query_find_all_banner_request_dto_1.QueryFindAllBannerRequestDto]),
     __metadata("design:returntype", void 0)
 ], BannerController.prototype, "findAll", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[PUBLIC] 배너 노출수 증가',
+        description: '배너 노출수를 1 증가시킨다.',
+    }),
+    (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(banner_response_dto_1.BannerResponseDto),
+    (0, auth_decorator_1.AuthPublic)(),
+    (0, common_1.Patch)(':id/impression'),
+    __param(0, (0, common_1.Param)('id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", void 0)
+], BannerController.prototype, "incrementImpression", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[PUBLIC] 배너 조회수 증가',
+        description: '배너 조회수를 1 증가시킨다.',
+    }),
+    (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(banner_response_dto_1.BannerResponseDto),
+    (0, auth_decorator_1.AuthPublic)(),
+    (0, common_1.Patch)(':id/click'),
+    __param(0, (0, common_1.Param)('id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", void 0)
+], BannerController.prototype, "incrementClick", null);
 __decorate([
     (0, swagger_1.ApiOperation)({
         summary: '[NONE] 광고 배너 단건 조회',

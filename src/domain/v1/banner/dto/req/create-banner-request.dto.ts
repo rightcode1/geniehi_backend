@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional } from 'class-validator';
+import { IsDateString, IsNotEmpty, IsOptional } from 'class-validator';
 import { Banner } from '../../entities/banner.entity';
 
 export class CreateBannerRequestDto {
@@ -19,12 +19,24 @@ export class CreateBannerRequestDto {
   @IsNotEmpty()
   readonly active: boolean;
 
+  @ApiProperty({ description: '시작일', required: false })
+  @IsOptional()
+  @IsDateString()
+  readonly startAt?: string;
+
+  @ApiProperty({ description: '마감일', required: false })
+  @IsOptional()
+  @IsDateString()
+  readonly endAt?: string;
+
   toEntity() {
     const entity = new Banner();
     entity.name = this.name;
     entity.diff = this.diff;
     entity.url = this.url ?? null; // 값 없으면 null 처리
     entity.active = this.active;
+    entity.startAt = this.startAt ? new Date(this.startAt) : null;
+    entity.endAt = this.endAt ? new Date(this.endAt) : null;
 
     return entity;
   }

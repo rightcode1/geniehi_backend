@@ -9,6 +9,8 @@ export declare class BannerController {
     constructor(bannerService: BannerService);
     create(dto: CreateBannerRequestDto): Promise<ResponseDto<BannerResponseDto>>;
     findAll(queries: QueryFindAllBannerRequestDto): Promise<ResponseDto<BannerResponseDto[]>>;
+    incrementImpression(id: string): Promise<ResponseDto<BannerResponseDto>>;
+    incrementClick(id: string): Promise<ResponseDto<BannerResponseDto>>;
     findOne(id: string): Promise<ResponseDto<BannerResponseDto>>;
     update(id: string, dto: UpdateBannerRequestDto): Promise<ResponseDto<BannerResponseDto>>;
     registerFiles(id: string, files: Express.MulterS3.File[]): Promise<ResponseDto<unknown>>;

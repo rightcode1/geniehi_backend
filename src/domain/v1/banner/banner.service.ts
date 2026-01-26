@@ -82,6 +82,36 @@ export class BannerService {
     );
   }
 
+  async incrementImpression(id: number) {
+    const entity = await this.bannerRepository.findOne({ where: { id } });
+    if (!entity) throw new NotFoundException(`배너를 찾을 수 없습니다. id=${id}`);
+    await this.bannerRepository.increment({ id }, 'impressionCount', 1);
+    const updated = await this.bannerRepository.findOne({
+      where: { id },
+      relations: { images: true, thumbnail: true },
+    });
+    return new ResponseDto(
+      plainToInstance(BannerResponseDto, updated, {
+        excludeExtraneousValues: true,
+      }),
+    );
+  }
+
+  async incrementClick(id: number) {
+    const entity = await this.bannerRepository.findOne({ where: { id } });
+    if (!entity) throw new NotFoundException(`배너를 찾을 수 없습니다. id=${id}`);
+    await this.bannerRepository.increment({ id }, 'clickCount', 1);
+    const updated = await this.bannerRepository.findOne({
+      where: { id },
+      relations: { images: true, thumbnail: true },
+    });
+    return new ResponseDto(
+      plainToInstance(BannerResponseDto, updated, {
+        excludeExtraneousValues: true,
+      }),
+    );
+  }
+
   async findOne(id: number) {
     const entity = await this.bannerRepository.findOne({
       where: { id },

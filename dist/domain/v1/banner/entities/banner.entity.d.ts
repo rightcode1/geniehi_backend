@@ -5,6 +5,10 @@ export declare class Banner extends CustomBaseEntity {
     diff: string;
     url?: string | null;
     active: boolean;
+    startAt?: Date | null;
+    endAt?: Date | null;
+    impressionCount: number;
+    clickCount: number;
     images: BannerImage[];
     thumbnail?: BannerImage | null;
 }

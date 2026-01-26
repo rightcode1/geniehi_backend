@@ -62,6 +62,28 @@ export class BannerController {
   }
 
   @ApiOperation({
+    summary: '[PUBLIC] 배너 노출수 증가',
+    description: '배너 노출수를 1 증가시킨다.',
+  })
+  @CustomApiOkResponse(BannerResponseDto)
+  @AuthPublic()
+  @Patch(':id/impression')
+  incrementImpression(@Param('id') id: string) {
+    return this.bannerService.incrementImpression(+id);
+  }
+
+  @ApiOperation({
+    summary: '[PUBLIC] 배너 조회수 증가',
+    description: '배너 조회수를 1 증가시킨다.',
+  })
+  @CustomApiOkResponse(BannerResponseDto)
+  @AuthPublic()
+  @Patch(':id/click')
+  incrementClick(@Param('id') id: string) {
+    return this.bannerService.incrementClick(+id);
+  }
+
+  @ApiOperation({
     summary: '[NONE] 광고 배너 단건 조회',
     description: '광고 배너 단건 상세를 조회한다.',
   })

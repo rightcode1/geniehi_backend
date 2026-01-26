@@ -4,5 +4,7 @@ export declare class CreateBannerRequestDto {
     readonly diff: string;
     readonly url?: string;
     readonly active: boolean;
+    readonly startAt?: string;
+    readonly endAt?: string;
     toEntity(): Banner;
 }

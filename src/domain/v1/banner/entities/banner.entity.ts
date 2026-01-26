@@ -25,6 +25,18 @@ export class Banner extends CustomBaseEntity {
   })
   active: boolean;
 
+
+  @Column({ type: 'timestamp', nullable: true, comment: '시작일' })
+  startAt?: Date | null;
+
+  @Column({ type: 'timestamp', nullable: true, comment: '마감일' })
+  endAt?: Date | null;
+
+  @Column({ type: 'int', nullable: false, default: 0, comment: '노출수' })
+  impressionCount: number;
+
+  @Column({ type: 'int', nullable: false, default: 0, comment: '조회수' })
+  clickCount: number;
   // 이미지 리스트 (다수)
   @OneToMany(() => BannerImage, (image) => image.banner, { cascade: true })
   images: BannerImage[];

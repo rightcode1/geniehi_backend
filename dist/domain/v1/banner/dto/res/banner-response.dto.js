@@ -43,6 +43,26 @@ __decorate([
     __metadata("design:type", Boolean)
 ], BannerResponseDto.prototype, "active", void 0);
 __decorate([
+    (0, swagger_1.ApiProperty)({ description: '시작일', required: false }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", Object)
+], BannerResponseDto.prototype, "startAt", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '마감일', required: false }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", Object)
+], BannerResponseDto.prototype, "endAt", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '노출수' }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", Number)
+], BannerResponseDto.prototype, "impressionCount", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '조회수' }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", Number)
+], BannerResponseDto.prototype, "clickCount", void 0);
+__decorate([
     (0, swagger_1.ApiProperty)({ description: '이미지 리스트', type: [common_image_response_dto_1.CommonImageResponseDto] }),
     (0, class_transformer_1.Expose)(),
     (0, class_transformer_1.Type)(() => common_image_response_dto_1.CommonImageResponseDto),

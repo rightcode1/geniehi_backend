@@ -6,6 +6,10 @@ export declare class BannerResponseDto extends BaseResponseDto {
     diff: string;
     url?: string;
     active: boolean;
+    startAt?: Date | null;
+    endAt?: Date | null;
+    impressionCount: number;
+    clickCount: number;
     images: CommonImageResponseDto[];
     thumbnail?: CommonImageResponseDto;
 }

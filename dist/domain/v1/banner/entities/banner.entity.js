@@ -38,6 +38,22 @@ __decorate([
     __metadata("design:type", Boolean)
 ], Banner.prototype, "active", void 0);
 __decorate([
+    (0, typeorm_1.Column)({ type: 'timestamp', nullable: true, comment: '시작일' }),
+    __metadata("design:type", Object)
+], Banner.prototype, "startAt", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'timestamp', nullable: true, comment: '마감일' }),
+    __metadata("design:type", Object)
+], Banner.prototype, "endAt", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'int', nullable: false, default: 0, comment: '노출수' }),
+    __metadata("design:type", Number)
+], Banner.prototype, "impressionCount", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'int', nullable: false, default: 0, comment: '조회수' }),
+    __metadata("design:type", Number)
+], Banner.prototype, "clickCount", void 0);
+__decorate([
     (0, typeorm_1.OneToMany)(() => banner_image_entity_1.BannerImage, (image) => image.banner, { cascade: true }),
     __metadata("design:type", Array)
 ], Banner.prototype, "images", void 0);

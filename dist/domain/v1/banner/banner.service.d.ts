@@ -12,6 +12,8 @@ export declare class BannerService {
     constructor(bannerRepository: Repository<Banner>, bannerImageRepository: Repository<BannerImage>);
     create(dto: CreateBannerRequestDto): Promise<ResponseDto<BannerResponseDto>>;
     findAll(queries: QueryFindAllBannerRequestDto): Promise<ResponseDto<BannerResponseDto[]>>;
+    incrementImpression(id: number): Promise<ResponseDto<BannerResponseDto>>;
+    incrementClick(id: number): Promise<ResponseDto<BannerResponseDto>>;
     findOne(id: number): Promise<ResponseDto<BannerResponseDto>>;
     update(id: number, dto: UpdateBannerRequestDto): Promise<ResponseDto<BannerResponseDto>>;
     registerFiles(bannerId: number, files: Express.MulterS3.File[]): Promise<ResponseDto<unknown>>;

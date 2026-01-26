@@ -20,6 +20,8 @@ class CreateBannerRequestDto {
         entity.diff = this.diff;
         entity.url = this.url ?? null;
         entity.active = this.active;
+        entity.startAt = this.startAt ? new Date(this.startAt) : null;
+        entity.endAt = this.endAt ? new Date(this.endAt) : null;
         return entity;
     }
 }
@@ -44,4 +46,16 @@ __decorate([
     (0, class_validator_1.IsNotEmpty)(),
     __metadata("design:type", Boolean)
 ], CreateBannerRequestDto.prototype, "active", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '시작일', required: false }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsDateString)(),
+    __metadata("design:type", String)
+], CreateBannerRequestDto.prototype, "startAt", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '마감일', required: false }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsDateString)(),
+    __metadata("design:type", String)
+], CreateBannerRequestDto.prototype, "endAt", void 0);
 //# sourceMappingURL=create-banner-request.dto.js.map
