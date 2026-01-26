@@ -5,9 +5,11 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Company } from './entities/company.entity';
 import { User } from '../user/entities/user.entity';
 import { CompanyImage } from './entities/company-image.entity';
+import { Discount } from '../discount/entities/discount.entity';
+import { DiscountStat } from '../discount/entities/discount-stat.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Company, User, CompanyImage])],
+  imports: [TypeOrmModule.forFeature([Company, User, CompanyImage, Discount, DiscountStat])],
   controllers: [CompanyController],
   providers: [CompanyService],
 })

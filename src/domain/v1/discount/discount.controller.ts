@@ -19,6 +19,7 @@ import { DiscountService } from './discount.service';
 import { CreateDiscountRequestDto } from './dto/req/create-discount-request.dto';
 import { UpdateDiscountRequestDto } from './dto/req/update-discount-request.dto';
 import { DiscountResponseDto } from './dto/res/discount-response.dto';
+import { DiscountImpressionRequestDto } from './dto/req/discount-impression-request.dto';
 import { QueryFindAllDiscountRequestDto } from './dto/req/query-find-all-discount-request.dto';
 
 import { CustomApiCreatedResponse } from '../../../shared/decorator/custom-api-created-response.decorator';
@@ -58,6 +59,28 @@ export class DiscountController {
   @Post()
   create(@Body() requestDto: CreateDiscountRequestDto) {
     return this.discountService.create(requestDto);
+  }
+
+  @ApiOperation({
+    summary: '[PUBLIC] 할인 노출수 증가',
+    description: '노출된 할인 리스트의 노출수를 1 증가시킨다.',
+  })
+  @CustomApiOkResponse(ResponseDto)
+  @AuthPublic()
+  @Patch('impression')
+  incrementImpression(@Body() dto: DiscountImpressionRequestDto) {
+    return this.discountService.incrementImpressionBulk(dto.discountIds);
+  }
+
+  @ApiOperation({
+    summary: '[PUBLIC] 할인 클릭수 증가',
+    description: '할인 클릭수를 1 증가시킨다.',
+  })
+  @CustomApiOkResponse(ResponseDto)
+  @AuthPublic()
+  @Patch(':id/click')
+  incrementClick(@Param('id') id: string) {
+    return this.discountService.incrementClick(+id);
   }
 
   @ApiOperation({

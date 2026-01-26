@@ -14,12 +14,14 @@ const typeorm_1 = require("@nestjs/typeorm");
 const company_entity_1 = require("./entities/company.entity");
 const user_entity_1 = require("../user/entities/user.entity");
 const company_image_entity_1 = require("./entities/company-image.entity");
+const discount_entity_1 = require("../discount/entities/discount.entity");
+const discount_stat_entity_1 = require("../discount/entities/discount-stat.entity");
 let CompanyModule = class CompanyModule {
 };
 exports.CompanyModule = CompanyModule;
 exports.CompanyModule = CompanyModule = __decorate([
     (0, common_1.Module)({
-        imports: [typeorm_1.TypeOrmModule.forFeature([company_entity_1.Company, user_entity_1.User, company_image_entity_1.CompanyImage])],
+        imports: [typeorm_1.TypeOrmModule.forFeature([company_entity_1.Company, user_entity_1.User, company_image_entity_1.CompanyImage, discount_entity_1.Discount, discount_stat_entity_1.DiscountStat])],
         controllers: [company_controller_1.CompanyController],
         providers: [company_service_1.CompanyService],
     })

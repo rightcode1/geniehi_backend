@@ -2,6 +2,7 @@ import { DiscountService } from './discount.service';
 import { CreateDiscountRequestDto } from './dto/req/create-discount-request.dto';
 import { UpdateDiscountRequestDto } from './dto/req/update-discount-request.dto';
 import { DiscountResponseDto } from './dto/res/discount-response.dto';
+import { DiscountImpressionRequestDto } from './dto/req/discount-impression-request.dto';
 import { QueryFindAllDiscountRequestDto } from './dto/req/query-find-all-discount-request.dto';
 import { ResponseDto } from '../../../shared/dto/response.dto';
 export declare class DiscountController {
@@ -9,6 +10,12 @@ export declare class DiscountController {
     constructor(discountService: DiscountService);
     private extractUserId;
     create(requestDto: CreateDiscountRequestDto): Promise<ResponseDto<DiscountResponseDto>>;
+    incrementImpression(dto: DiscountImpressionRequestDto): Promise<ResponseDto<{
+        updated: number;
+    }>>;
+    incrementClick(id: string): Promise<ResponseDto<{
+        updated: number;
+    }>>;
     findAll(queries: QueryFindAllDiscountRequestDto, user?: any): Promise<ResponseDto<{
         bookmarkCount: number;
         isBookmarked: boolean | undefined;

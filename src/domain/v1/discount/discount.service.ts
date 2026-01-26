@@ -14,6 +14,7 @@ import { QueryFindAllDiscountRequestDto } from './dto/req/query-find-all-discoun
 
 import { Discount } from './entities/discount.entity';
 import { DiscountImage } from './entities/discount-image.entity';
+import { DiscountStat } from './entities/discount-stat.entity';
 import { Company } from '../company/entities/company.entity';
 import { DiscountResponseDto } from './dto/res/discount-response.dto';
 import { ResponseDto } from '../../../shared/dto/response.dto';
@@ -32,9 +33,65 @@ export class DiscountService {
     private readonly companyRepository: Repository<Company>,
     @InjectRepository(DiscountBookmark)
     private readonly bookmarkRepo: Repository<DiscountBookmark>,
+    @InjectRepository(DiscountStat)
+    private readonly discountStatRepository: Repository<DiscountStat>,
   ) {}
 
   /** [ADMIN, BUSINESS] 할인 생성 */
+  private kstDateString(date = new Date()): string {
+    const kst = new Date(date.getTime() + 9 * 60 * 60 * 1000);
+    return kst.toISOString().slice(0, 10);
+  }
+
+  async incrementImpressionBulk(discountIds: number[]) {
+    const ids = Array.from(new Set(discountIds)).filter((v) => v > 0);
+    if (ids.length === 0) return new ResponseDto({ updated: 0 });
+
+    const date = this.kstDateString();
+
+    for (const id of ids) {
+      const stat = await this.discountStatRepository.findOne({
+        where: { discountId: id, date },
+      });
+      if (stat) {
+        stat.impressionCount += 1;
+        await this.discountStatRepository.save(stat);
+      } else {
+        await this.discountStatRepository.save(
+          this.discountStatRepository.create({
+            discountId: id,
+            date,
+            impressionCount: 1,
+            clickCount: 0,
+          }),
+        );
+      }
+    }
+
+    return new ResponseDto({ updated: ids.length });
+  }
+
+  async incrementClick(discountId: number) {
+    const date = this.kstDateString();
+    const stat = await this.discountStatRepository.findOne({
+      where: { discountId, date },
+    });
+    if (stat) {
+      stat.clickCount += 1;
+      await this.discountStatRepository.save(stat);
+    } else {
+      await this.discountStatRepository.save(
+        this.discountStatRepository.create({
+          discountId,
+          date,
+          impressionCount: 0,
+          clickCount: 1,
+        }),
+      );
+    }
+    return new ResponseDto({ updated: 1 });
+  }
+
   async create(requestDto: CreateDiscountRequestDto) {
     const companyEntity = await this.companyRepository.findOneBy({
       id: requestDto.companyId,

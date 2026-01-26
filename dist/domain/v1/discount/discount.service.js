@@ -23,16 +23,65 @@ const dayjs_1 = __importDefault(require("dayjs"));
 const class_transformer_1 = require("class-transformer");
 const discount_entity_1 = require("./entities/discount.entity");
 const discount_image_entity_1 = require("./entities/discount-image.entity");
+const discount_stat_entity_1 = require("./entities/discount-stat.entity");
 const company_entity_1 = require("../company/entities/company.entity");
 const discount_response_dto_1 = require("./dto/res/discount-response.dto");
 const response_dto_1 = require("../../../shared/dto/response.dto");
 const discount_bookmark_entity_1 = require("./entities/discount-bookmark.entity");
 let DiscountService = class DiscountService {
-    constructor(discountRepository, discountImageRepository, companyRepository, bookmarkRepo) {
+    constructor(discountRepository, discountImageRepository, companyRepository, bookmarkRepo, discountStatRepository) {
         this.discountRepository = discountRepository;
         this.discountImageRepository = discountImageRepository;
         this.companyRepository = companyRepository;
         this.bookmarkRepo = bookmarkRepo;
+        this.discountStatRepository = discountStatRepository;
+    }
+    kstDateString(date = new Date()) {
+        const kst = new Date(date.getTime() + 9 * 60 * 60 * 1000);
+        return kst.toISOString().slice(0, 10);
+    }
+    async incrementImpressionBulk(discountIds) {
+        const ids = Array.from(new Set(discountIds)).filter((v) => v > 0);
+        if (ids.length === 0)
+            return new response_dto_1.ResponseDto({ updated: 0 });
+        const date = this.kstDateString();
+        for (const id of ids) {
+            const stat = await this.discountStatRepository.findOne({
+                where: { discountId: id, date },
+            });
+            if (stat) {
+                stat.impressionCount += 1;
+                await this.discountStatRepository.save(stat);
+            }
+            else {
+                await this.discountStatRepository.save(this.discountStatRepository.create({
+                    discountId: id,
+                    date,
+                    impressionCount: 1,
+                    clickCount: 0,
+                }));
+            }
+        }
+        return new response_dto_1.ResponseDto({ updated: ids.length });
+    }
+    async incrementClick(discountId) {
+        const date = this.kstDateString();
+        const stat = await this.discountStatRepository.findOne({
+            where: { discountId, date },
+        });
+        if (stat) {
+            stat.clickCount += 1;
+            await this.discountStatRepository.save(stat);
+        }
+        else {
+            await this.discountStatRepository.save(this.discountStatRepository.create({
+                discountId,
+                date,
+                impressionCount: 0,
+                clickCount: 1,
+            }));
+        }
+        return new response_dto_1.ResponseDto({ updated: 1 });
     }
     async create(requestDto) {
         const companyEntity = await this.companyRepository.findOneBy({
@@ -302,7 +351,9 @@ exports.DiscountService = DiscountService = __decorate([
     __param(1, (0, typeorm_1.InjectRepository)(discount_image_entity_1.DiscountImage)),
     __param(2, (0, typeorm_1.InjectRepository)(company_entity_1.Company)),
     __param(3, (0, typeorm_1.InjectRepository)(discount_bookmark_entity_1.DiscountBookmark)),
+    __param(4, (0, typeorm_1.InjectRepository)(discount_stat_entity_1.DiscountStat)),
     __metadata("design:paramtypes", [typeorm_2.Repository,
+        typeorm_2.Repository,
         typeorm_2.Repository,
         typeorm_2.Repository,
         typeorm_2.Repository])

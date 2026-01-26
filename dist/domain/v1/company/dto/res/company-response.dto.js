@@ -68,6 +68,21 @@ __decorate([
     __metadata("design:type", String)
 ], CompanyResponseDto.prototype, "tel", void 0);
 __decorate([
+    (0, swagger_1.ApiProperty)({ description: '할인 수', required: false }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", Number)
+], CompanyResponseDto.prototype, "discountCount", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '노출 수', required: false }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", Number)
+], CompanyResponseDto.prototype, "impressionCount", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '클릭 수', required: false }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", Number)
+], CompanyResponseDto.prototype, "clickCount", void 0);
+__decorate([
     (0, swagger_1.ApiProperty)({ description: '이미지 리스트', type: [common_image_response_dto_1.CommonImageResponseDto] }),
     (0, class_transformer_1.Expose)(),
     (0, class_transformer_1.Type)(() => common_image_response_dto_1.CommonImageResponseDto),

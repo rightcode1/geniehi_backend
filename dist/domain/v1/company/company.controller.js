@@ -24,6 +24,8 @@ const auth_decorator_1 = require("../../../shared/decorator/auth.decorator");
 const role_enum_1 = require("../../../shared/enum/role.enum");
 const custom_api_ok_response_decorator_1 = require("../../../shared/decorator/custom-api-ok-response.decorator");
 const query_find_all_company_request_dto_1 = require("./dto/req/query-find-all-company-request.dto");
+const query_company_stat_request_dto_1 = require("./dto/req/query-company-stat-request.dto");
+const company_stat_response_dto_1 = require("./dto/res/company-stat-response.dto");
 const custom_api_file_request_decorator_1 = require("../../../shared/decorator/custom-api-file-request.decorator");
 const response_dto_1 = require("../../../shared/dto/response.dto");
 const platform_express_1 = require("@nestjs/platform-express");
@@ -37,6 +39,9 @@ let CompanyController = class CompanyController {
     }
     findAll(queries) {
         return this.companyService.findAll(queries);
+    }
+    getStats(id, queries) {
+        return this.companyService.getStats(+id, queries.startDate, queries.endDate);
     }
     findOne(id) {
         return this.companyService.findOne(+id);
@@ -81,6 +86,20 @@ __decorate([
     __metadata("design:paramtypes", [query_find_all_company_request_dto_1.QueryFindAllCompanyRequestDto]),
     __metadata("design:returntype", void 0)
 ], CompanyController.prototype, "findAll", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[ADMIN] 업체 통계 조회',
+        description: '기간별 업체 노출/클릭 통계를 조회한다.',
+    }),
+    (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(company_stat_response_dto_1.CompanyStatResponseDto),
+    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.ADMIN),
+    (0, common_1.Get)(':id/stats'),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Query)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, query_company_stat_request_dto_1.QueryCompanyStatRequestDto]),
+    __metadata("design:returntype", void 0)
+], CompanyController.prototype, "getStats", null);
 __decorate([
     (0, swagger_1.ApiOperation)({
         summary: '[NONE] 업체 단건 조회',

@@ -14,13 +14,14 @@ const typeorm_1 = require("@nestjs/typeorm");
 const discount_entity_1 = require("./entities/discount.entity");
 const company_entity_1 = require("../company/entities/company.entity");
 const discount_image_entity_1 = require("./entities/discount-image.entity");
+const discount_stat_entity_1 = require("./entities/discount-stat.entity");
 const discount_bookmark_entity_1 = require("./entities/discount-bookmark.entity");
 let DiscountModule = class DiscountModule {
 };
 exports.DiscountModule = DiscountModule;
 exports.DiscountModule = DiscountModule = __decorate([
     (0, common_1.Module)({
-        imports: [typeorm_1.TypeOrmModule.forFeature([discount_entity_1.Discount, discount_image_entity_1.DiscountImage, company_entity_1.Company, discount_bookmark_entity_1.DiscountBookmark])],
+        imports: [typeorm_1.TypeOrmModule.forFeature([discount_entity_1.Discount, discount_image_entity_1.DiscountImage, company_entity_1.Company, discount_bookmark_entity_1.DiscountBookmark, discount_stat_entity_1.DiscountStat])],
         controllers: [discount_controller_1.DiscountController],
         providers: [discount_service_1.DiscountService],
     })

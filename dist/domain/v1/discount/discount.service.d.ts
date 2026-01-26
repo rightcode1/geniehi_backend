@@ -4,6 +4,7 @@ import { UpdateDiscountRequestDto } from './dto/req/update-discount-request.dto'
 import { QueryFindAllDiscountRequestDto } from './dto/req/query-find-all-discount-request.dto';
 import { Discount } from './entities/discount.entity';
 import { DiscountImage } from './entities/discount-image.entity';
+import { DiscountStat } from './entities/discount-stat.entity';
 import { Company } from '../company/entities/company.entity';
 import { DiscountResponseDto } from './dto/res/discount-response.dto';
 import { ResponseDto } from '../../../shared/dto/response.dto';
@@ -13,7 +14,15 @@ export declare class DiscountService {
     private readonly discountImageRepository;
     private readonly companyRepository;
     private readonly bookmarkRepo;
-    constructor(discountRepository: Repository<Discount>, discountImageRepository: Repository<DiscountImage>, companyRepository: Repository<Company>, bookmarkRepo: Repository<DiscountBookmark>);
+    private readonly discountStatRepository;
+    constructor(discountRepository: Repository<Discount>, discountImageRepository: Repository<DiscountImage>, companyRepository: Repository<Company>, bookmarkRepo: Repository<DiscountBookmark>, discountStatRepository: Repository<DiscountStat>);
+    private kstDateString;
+    incrementImpressionBulk(discountIds: number[]): Promise<ResponseDto<{
+        updated: number;
+    }>>;
+    incrementClick(discountId: number): Promise<ResponseDto<{
+        updated: number;
+    }>>;
     create(requestDto: CreateDiscountRequestDto): Promise<ResponseDto<DiscountResponseDto>>;
     findAll(queries: QueryFindAllDiscountRequestDto, userId?: number): Promise<ResponseDto<{
         bookmarkCount: number;

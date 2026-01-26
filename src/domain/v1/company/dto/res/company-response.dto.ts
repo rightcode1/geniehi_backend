@@ -44,6 +44,18 @@ export class CompanyResponseDto extends BaseResponseDto {
   @Expose()
   tel: string;
 
+
+  @ApiProperty({ description: '할인 수', required: false })
+  @Expose()
+  discountCount?: number;
+
+  @ApiProperty({ description: '노출 수', required: false })
+  @Expose()
+  impressionCount?: number;
+
+  @ApiProperty({ description: '클릭 수', required: false })
+  @Expose()
+  clickCount?: number;
   @ApiProperty({ description: '이미지 리스트', type: [CommonImageResponseDto] })
   @Expose()
   @Type(() => CommonImageResponseDto)

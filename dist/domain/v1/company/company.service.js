@@ -26,11 +26,15 @@ const class_transformer_1 = require("class-transformer");
 const company_response_dto_1 = require("./dto/res/company-response.dto");
 const dayjs_1 = __importDefault(require("dayjs"));
 const company_image_entity_1 = require("./entities/company-image.entity");
+const discount_entity_1 = require("../discount/entities/discount.entity");
+const discount_stat_entity_1 = require("../discount/entities/discount-stat.entity");
 let CompanyService = class CompanyService {
-    constructor(userRepository, companyRepository, companyImageRepository) {
+    constructor(userRepository, companyRepository, companyImageRepository, discountRepository, discountStatRepository) {
         this.userRepository = userRepository;
         this.companyRepository = companyRepository;
         this.companyImageRepository = companyImageRepository;
+        this.discountRepository = discountRepository;
+        this.discountStatRepository = discountStatRepository;
     }
     async create(requestDto) {
         const userEntity = await this.userRepository.findOne({
@@ -90,9 +94,44 @@ let CompanyService = class CompanyService {
             .skip(queries.getPagingProps().skip)
             .take(queries.getPagingProps().take);
         const [entities, totalCount] = await queryBuilder.getManyAndCount();
-        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(company_response_dto_1.CompanyResponseDto, entities, {
+        const companyIds = entities.map((e) => e.id);
+        const discountCountMap = new Map();
+        const impressionCountMap = new Map();
+        const clickCountMap = new Map();
+        if (companyIds.length > 0) {
+            const discountCounts = await this.discountRepository
+                .createQueryBuilder('d')
+                .select('d.companyId', 'companyId')
+                .addSelect('COUNT(*)', 'cnt')
+                .where('d.companyId IN (:...ids)', { ids: companyIds })
+                .groupBy('d.companyId')
+                .getRawMany();
+            for (const r of discountCounts) {
+                discountCountMap.set(Number(r.companyId), Number(r.cnt));
+            }
+            const statRows = await this.discountStatRepository
+                .createQueryBuilder('s')
+                .innerJoin(discount_entity_1.Discount, 'd', 'd.id = s.discountId')
+                .select('d.companyId', 'companyId')
+                .addSelect('SUM(s.impressionCount)', 'impressionCount')
+                .addSelect('SUM(s.clickCount)', 'clickCount')
+                .where('d.companyId IN (:...ids)', { ids: companyIds })
+                .groupBy('d.companyId')
+                .getRawMany();
+            for (const r of statRows) {
+                impressionCountMap.set(Number(r.companyId), Number(r.impressionCount) || 0);
+                clickCountMap.set(Number(r.companyId), Number(r.clickCount) || 0);
+            }
+        }
+        const dto = (0, class_transformer_1.plainToInstance)(company_response_dto_1.CompanyResponseDto, entities, {
             excludeExtraneousValues: true,
-        }), queries.getMeta(totalCount));
+        }).map((c) => ({
+            ...c,
+            discountCount: discountCountMap.get(c.id) ?? 0,
+            impressionCount: impressionCountMap.get(c.id) ?? 0,
+            clickCount: clickCountMap.get(c.id) ?? 0,
+        }));
+        return new response_dto_1.ResponseDto(dto, queries.getMeta(totalCount));
     }
     async findOne(id) {
         const entity = await this.companyRepository.findOne({
@@ -102,9 +141,23 @@ let CompanyService = class CompanyService {
         if (!entity) {
             throw new common_1.NotFoundException(`해당 회사를 찾을 수 없습니다. id=${id}`);
         }
-        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(company_response_dto_1.CompanyResponseDto, entity, {
+        const discountCount = await this.discountRepository.count({
+            where: { companyId: entity.id },
+        });
+        const statRow = await this.discountStatRepository
+            .createQueryBuilder('s')
+            .innerJoin(discount_entity_1.Discount, 'd', 'd.id = s.discountId')
+            .select('SUM(s.impressionCount)', 'impressionCount')
+            .addSelect('SUM(s.clickCount)', 'clickCount')
+            .where('d.companyId = :companyId', { companyId: entity.id })
+            .getRawOne();
+        const dto = (0, class_transformer_1.plainToInstance)(company_response_dto_1.CompanyResponseDto, entity, {
             excludeExtraneousValues: true,
-        }));
+        });
+        dto.discountCount = discountCount;
+        dto.impressionCount = Number(statRow?.impressionCount) || 0;
+        dto.clickCount = Number(statRow?.clickCount) || 0;
+        return new response_dto_1.ResponseDto(dto);
     }
     async update(id, requestDto) {
         const entity = await this.companyRepository.findOneBy({ id });
@@ -164,6 +217,78 @@ let CompanyService = class CompanyService {
             excludeExtraneousValues: true,
         }));
     }
+    kstDateString(date = new Date()) {
+        const kst = new Date(date.getTime() + 9 * 60 * 60 * 1000);
+        return kst.toISOString().slice(0, 10);
+    }
+    async getStats(companyId, startDate, endDate) {
+        const discounts = await this.discountRepository.find({
+            where: { companyId },
+            select: ['id', 'name'],
+        });
+        const discountIds = discounts.map((d) => d.id);
+        if (discountIds.length === 0) {
+            return new response_dto_1.ResponseDto({
+                totalImpressionCount: 0,
+                totalClickCount: 0,
+                byDiscount: [],
+                series: [],
+            });
+        }
+        const start = startDate ??
+            this.kstDateString(new Date(Date.now() - 6 * 24 * 60 * 60 * 1000));
+        const end = endDate ?? this.kstDateString();
+        const rows = await this.discountStatRepository
+            .createQueryBuilder('s')
+            .select('s.discountId', 'discountId')
+            .addSelect('s.date', 'date')
+            .addSelect('s.impressionCount', 'impressionCount')
+            .addSelect('s.clickCount', 'clickCount')
+            .where('s.discountId IN (:...ids)', { ids: discountIds })
+            .andWhere('s.date BETWEEN :start AND :end', { start, end })
+            .getRawMany();
+        const nameMap = new Map();
+        for (const d of discounts)
+            nameMap.set(d.id, d.name ?? '');
+        const byDiscount = new Map();
+        const seriesMap = new Map();
+        let totalImpressionCount = 0;
+        let totalClickCount = 0;
+        for (const r of rows) {
+            const discountId = Number(r.discountId);
+            const impression = Number(r.impressionCount) || 0;
+            const click = Number(r.clickCount) || 0;
+            totalImpressionCount += impression;
+            totalClickCount += click;
+            if (!byDiscount.has(discountId)) {
+                byDiscount.set(discountId, {
+                    discountId,
+                    discountName: nameMap.get(discountId) ?? '',
+                    impressionCount: 0,
+                    clickCount: 0,
+                });
+            }
+            const dStat = byDiscount.get(discountId);
+            dStat.impressionCount += impression;
+            dStat.clickCount += click;
+            if (!seriesMap.has(r.date)) {
+                seriesMap.set(r.date, {
+                    date: r.date,
+                    impressionCount: 0,
+                    clickCount: 0,
+                });
+            }
+            const s = seriesMap.get(r.date);
+            s.impressionCount += impression;
+            s.clickCount += click;
+        }
+        return new response_dto_1.ResponseDto({
+            totalImpressionCount,
+            totalClickCount,
+            byDiscount: Array.from(byDiscount.values()),
+            series: Array.from(seriesMap.values()).sort((a, b) => a.date.localeCompare(b.date)),
+        });
+    }
 };
 exports.CompanyService = CompanyService;
 exports.CompanyService = CompanyService = __decorate([
@@ -171,7 +296,11 @@ exports.CompanyService = CompanyService = __decorate([
     __param(0, (0, typeorm_1.InjectRepository)(user_entity_1.User)),
     __param(1, (0, typeorm_1.InjectRepository)(company_entity_1.Company)),
     __param(2, (0, typeorm_1.InjectRepository)(company_image_entity_1.CompanyImage)),
+    __param(3, (0, typeorm_1.InjectRepository)(discount_entity_1.Discount)),
+    __param(4, (0, typeorm_1.InjectRepository)(discount_stat_entity_1.DiscountStat)),
     __metadata("design:paramtypes", [typeorm_2.Repository,
+        typeorm_2.Repository,
+        typeorm_2.Repository,
         typeorm_2.Repository,
         typeorm_2.Repository])
 ], CompanyService);

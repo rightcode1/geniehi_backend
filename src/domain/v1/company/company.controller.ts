@@ -23,6 +23,8 @@ import {
 import { RoleEnum } from '../../../shared/enum/role.enum';
 import { CustomApiOkResponse } from '../../../shared/decorator/custom-api-ok-response.decorator';
 import { QueryFindAllCompanyRequestDto } from './dto/req/query-find-all-company-request.dto';
+import { QueryCompanyStatRequestDto } from './dto/req/query-company-stat-request.dto';
+import { CompanyStatResponseDto } from './dto/res/company-stat-response.dto';
 import { CustomApiFileRequest } from '../../../shared/decorator/custom-api-file-request.decorator';
 import { ResponseDto } from '../../../shared/dto/response.dto';
 import { FilesInterceptor } from '@nestjs/platform-express';
@@ -53,6 +55,20 @@ export class CompanyController {
   @Get()
   findAll(@Query() queries: QueryFindAllCompanyRequestDto) {
     return this.companyService.findAll(queries);
+  }
+
+  @ApiOperation({
+    summary: '[ADMIN] 업체 통계 조회',
+    description: '기간별 업체 노출/클릭 통계를 조회한다.',
+  })
+  @CustomApiOkResponse(CompanyStatResponseDto)
+  @AuthRoles(RoleEnum.ADMIN)
+  @Get(':id/stats')
+  getStats(
+    @Param('id') id: string,
+    @Query() queries: QueryCompanyStatRequestDto,
+  ) {
+    return this.companyService.getStats(+id, queries.startDate, queries.endDate);
   }
 
   @ApiOperation({

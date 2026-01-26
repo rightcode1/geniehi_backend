@@ -20,6 +20,7 @@ const discount_service_1 = require("./discount.service");
 const create_discount_request_dto_1 = require("./dto/req/create-discount-request.dto");
 const update_discount_request_dto_1 = require("./dto/req/update-discount-request.dto");
 const discount_response_dto_1 = require("./dto/res/discount-response.dto");
+const discount_impression_request_dto_1 = require("./dto/req/discount-impression-request.dto");
 const query_find_all_discount_request_dto_1 = require("./dto/req/query-find-all-discount-request.dto");
 const custom_api_created_response_decorator_1 = require("../../../shared/decorator/custom-api-created-response.decorator");
 const custom_api_ok_response_decorator_1 = require("../../../shared/decorator/custom-api-ok-response.decorator");
@@ -39,6 +40,12 @@ let DiscountController = class DiscountController {
     }
     create(requestDto) {
         return this.discountService.create(requestDto);
+    }
+    incrementImpression(dto) {
+        return this.discountService.incrementImpressionBulk(dto.discountIds);
+    }
+    incrementClick(id) {
+        return this.discountService.incrementClick(+id);
     }
     findAll(queries, user) {
         const userId = this.extractUserId(user);
@@ -89,6 +96,32 @@ __decorate([
     __metadata("design:paramtypes", [create_discount_request_dto_1.CreateDiscountRequestDto]),
     __metadata("design:returntype", void 0)
 ], DiscountController.prototype, "create", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[PUBLIC] 할인 노출수 증가',
+        description: '노출된 할인 리스트의 노출수를 1 증가시킨다.',
+    }),
+    (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(response_dto_1.ResponseDto),
+    (0, auth_decorator_1.AuthPublic)(),
+    (0, common_1.Patch)('impression'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [discount_impression_request_dto_1.DiscountImpressionRequestDto]),
+    __metadata("design:returntype", void 0)
+], DiscountController.prototype, "incrementImpression", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[PUBLIC] 할인 클릭수 증가',
+        description: '할인 클릭수를 1 증가시킨다.',
+    }),
+    (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(response_dto_1.ResponseDto),
+    (0, auth_decorator_1.AuthPublic)(),
+    (0, common_1.Patch)(':id/click'),
+    __param(0, (0, common_1.Param)('id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", void 0)
+], DiscountController.prototype, "incrementClick", null);
 __decorate([
     (0, swagger_1.ApiOperation)({
         summary: '[NONE] 할인 정보 전체 조회',
