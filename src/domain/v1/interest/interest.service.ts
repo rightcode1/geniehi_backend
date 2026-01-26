@@ -124,6 +124,29 @@ export class InterestService {
     );
   }
 
+  async removeByToken(id: number, token: string) {
+    if (!token) {
+      throw new BadRequestException('token은 필수입니다.');
+    }
+    const entity = await this.interestRepository.findOne({
+      where: { id, token },
+    });
+    if (!entity) {
+      throw new NotFoundException(`해당 관심을 찾을 수 없습니다. id=${id}`);
+    }
+    if (entity.isChoice) {
+      throw new BadRequestException(
+        '대표 관심은 삭제할 수 없습니다. 다른 지역을 선택해주세요.',
+      );
+    }
+    await entity.softRemove({ reload: true });
+    return new ResponseDto(
+      plainToInstance(InterestResponseDto, entity, {
+        excludeExtraneousValues: true,
+      }),
+    );
+  }
+
   async remove(id: number) {
     const entity = await this.interestRepository.findOneBy({ id });
     if (!entity)

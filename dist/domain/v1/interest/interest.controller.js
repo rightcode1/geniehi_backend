@@ -41,6 +41,9 @@ let InterestController = class InterestController {
     update(id, requestDto) {
         return this.interestService.update(+id, requestDto);
     }
+    removeByToken(id, token) {
+        return this.interestService.removeByToken(+id, token);
+    }
     remove(id) {
         return this.interestService.remove(+id);
     }
@@ -102,12 +105,26 @@ __decorate([
 ], InterestController.prototype, "update", null);
 __decorate([
     (0, swagger_1.ApiOperation)({
+        summary: '관심 삭제(토큰)',
+        description: '대표 관심이 아닌 경우 토큰으로 관심을 삭제한다.',
+    }),
+    (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(interest_response_dto_1.InterestResponseDto),
+    (0, auth_decorator_1.AuthPublic)(),
+    (0, common_1.Delete)(':id'),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Query)('token')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, String]),
+    __metadata("design:returntype", void 0)
+], InterestController.prototype, "removeByToken", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
         summary: '[ADMIN] 관심 삭제',
         description: '관심을 삭제한다.',
     }),
     (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(interest_response_dto_1.InterestResponseDto),
     (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.ADMIN),
-    (0, common_1.Delete)(':id'),
+    (0, common_1.Delete)(':id/admin'),
     __param(0, (0, common_1.Param)('id')),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),

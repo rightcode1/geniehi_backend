@@ -14,5 +14,6 @@ export declare class InterestController {
     findAll(queries: QueryFindAllInterestRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<InterestResponseDto[]>>;
     findOne(id: string): Promise<import("../../../shared/dto/response.dto").ResponseDto<InterestResponseDto>>;
     update(id: string, requestDto: UpdateInterestRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<InterestResponseDto>>;
+    removeByToken(id: string, token: string): Promise<import("../../../shared/dto/response.dto").ResponseDto<InterestResponseDto>>;
     remove(id: string): Promise<import("../../../shared/dto/response.dto").ResponseDto<InterestResponseDto>>;
 }

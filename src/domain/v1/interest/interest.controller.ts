@@ -82,12 +82,23 @@ export class InterestController {
   }
 
   @ApiOperation({
+    summary: '관심 삭제(토큰)',
+    description: '대표 관심이 아닌 경우 토큰으로 관심을 삭제한다.',
+  })
+  @CustomApiOkResponse(InterestResponseDto)
+  @AuthPublic()
+  @Delete(':id')
+  removeByToken(@Param('id') id: string, @Query('token') token: string) {
+    return this.interestService.removeByToken(+id, token);
+  }
+
+  @ApiOperation({
     summary: '[ADMIN] 관심 삭제',
     description: '관심을 삭제한다.',
   })
   @CustomApiOkResponse(InterestResponseDto)
   @AuthRoles(RoleEnum.ADMIN)
-  @Delete(':id')
+  @Delete(':id/admin')
   remove(@Param('id') id: string) {
     return this.interestService.remove(+id);
   }

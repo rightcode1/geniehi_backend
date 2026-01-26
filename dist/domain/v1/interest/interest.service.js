@@ -103,6 +103,24 @@ let InterestService = class InterestService {
             excludeExtraneousValues: true,
         }));
     }
+    async removeByToken(id, token) {
+        if (!token) {
+            throw new common_1.BadRequestException('token은 필수입니다.');
+        }
+        const entity = await this.interestRepository.findOne({
+            where: { id, token },
+        });
+        if (!entity) {
+            throw new common_1.NotFoundException(`해당 관심을 찾을 수 없습니다. id=${id}`);
+        }
+        if (entity.isChoice) {
+            throw new common_1.BadRequestException('대표 관심은 삭제할 수 없습니다. 다른 지역을 선택해주세요.');
+        }
+        await entity.softRemove({ reload: true });
+        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(interest_response_dto_1.InterestResponseDto, entity, {
+            excludeExtraneousValues: true,
+        }));
+    }
     async remove(id) {
         const entity = await this.interestRepository.findOneBy({ id });
         if (!entity)

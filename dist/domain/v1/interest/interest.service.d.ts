@@ -12,5 +12,6 @@ export declare class InterestService {
     findAll(queries: QueryFindAllInterestRequestDto): Promise<ResponseDto<InterestResponseDto[]>>;
     findOne(id: number): Promise<ResponseDto<InterestResponseDto>>;
     update(id: number, requestDto: UpdateInterestRequestDto): Promise<ResponseDto<InterestResponseDto>>;
+    removeByToken(id: number, token: string): Promise<ResponseDto<InterestResponseDto>>;
     remove(id: number): Promise<ResponseDto<InterestResponseDto>>;
 }
