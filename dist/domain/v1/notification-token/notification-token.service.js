@@ -91,7 +91,7 @@ let NotificationTokenService = class NotificationTokenService {
             .addSelect('MAX(interest.id)', 'maxId')
             .where('interest.token = :token', { token })
             .groupBy('interest.region')
-            .orderBy('maxId', 'DESC')
+            .orderBy('MAX(interest.id)', 'DESC')
             .getRawMany();
         const regions = regionsRaw.map((r) => r.region);
         const settings = regions.length

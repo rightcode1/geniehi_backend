@@ -124,7 +124,7 @@ export class NotificationTokenService {
       .addSelect('MAX(interest.id)', 'maxId')
       .where('interest.token = :token', { token })
       .groupBy('interest.region')
-      .orderBy('maxId', 'DESC')
+      .orderBy('MAX(interest.id)', 'DESC')
       .getRawMany<{ region: string; maxId: string }>();
 
     const regions = regionsRaw.map((r) => r.region);
