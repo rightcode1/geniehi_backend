@@ -12,12 +12,14 @@ import { NotificationSettingsResponseDto } from './dto/res/notification-settings
 import { FirebaseAdminService } from '../../../shared/lib/firebase-admin/firebase-admin.service';
 import { SendPushRequestDto } from './dto/req/send-push-request.dto';
 import { SendPushResponseDto } from './dto/res/send-push-response.dto';
+import { NotificationLog } from '../notification-log/entities/notification-log.entity';
 export declare class NotificationTokenService {
     private readonly notificationTokenRepository;
     private readonly regionSettingRepository;
     private readonly interestRepository;
+    private readonly notificationLogRepository;
     private readonly firebaseAdminService;
-    constructor(notificationTokenRepository: Repository<NotificationToken>, regionSettingRepository: Repository<NotificationTokenRegionSetting>, interestRepository: Repository<Interest>, firebaseAdminService: FirebaseAdminService);
+    constructor(notificationTokenRepository: Repository<NotificationToken>, regionSettingRepository: Repository<NotificationTokenRegionSetting>, interestRepository: Repository<Interest>, notificationLogRepository: Repository<NotificationLog>, firebaseAdminService: FirebaseAdminService);
     create(requestDto: CreateNotificationTokenRequestDto, user?: CustomJwtPayload): Promise<ResponseDto<NotificationTokenResponseDto>>;
     findAll(user: CustomJwtPayload): Promise<ResponseDto<NotificationTokenResponseDto[]>>;
     remove(token: string): Promise<ResponseDto<NotificationTokenResponseDto>>;

@@ -19,6 +19,7 @@ import { NotificationSettingsResponseDto } from './dto/res/notification-settings
 import { FirebaseAdminService } from '../../../shared/lib/firebase-admin/firebase-admin.service';
 import { SendPushRequestDto } from './dto/req/send-push-request.dto';
 import { SendPushResponseDto } from './dto/res/send-push-response.dto';
+import { NotificationLog } from '../notification-log/entities/notification-log.entity';
 
 @Injectable()
 export class NotificationTokenService {
@@ -29,6 +30,8 @@ export class NotificationTokenService {
     private readonly regionSettingRepository: Repository<NotificationTokenRegionSetting>,
     @InjectRepository(Interest)
     private readonly interestRepository: Repository<Interest>,
+    @InjectRepository(NotificationLog)
+    private readonly notificationLogRepository: Repository<NotificationLog>,
     private readonly firebaseAdminService: FirebaseAdminService,
   ) {}
 
@@ -197,7 +200,7 @@ export class NotificationTokenService {
       throw new NotFoundException('해당 토큰이 존재하지 않습니다.');
     }
 
-    if (!tokenEntity.allEnabled || !tokenEntity.serviceEnabled) {
+    if (tokenEntity.allEnabled === false || tokenEntity.serviceEnabled === false) {
       return new ResponseDto(
         plainToInstance(SendPushResponseDto, {
           targetCount: 0,
@@ -212,6 +215,12 @@ export class NotificationTokenService {
       requestDto.data,
     );
 
+    await this.notificationLogRepository.save({
+      message: requestDto.message,
+      targetCount: 1,
+      successCount,
+    });
+
     return new ResponseDto(
       plainToInstance(SendPushResponseDto, {
         targetCount: 1,
@@ -221,13 +230,25 @@ export class NotificationTokenService {
   }
 
   async sendServicePushAll(requestDto: SendPushRequestDto) {
-    const entities = await this.notificationTokenRepository.find({
-      where: { allEnabled: true, serviceEnabled: true },
-      select: ['token'],
-    });
+    const entities = await this.notificationTokenRepository
+      .createQueryBuilder('token')
+      .select(['token.token'])
+      .where('(token.allEnabled IS NULL OR token.allEnabled = :allEnabled)', {
+        allEnabled: true,
+      })
+      .andWhere(
+        '(token.serviceEnabled IS NULL OR token.serviceEnabled = :serviceEnabled)',
+        { serviceEnabled: true },
+      )
+      .getMany();
     const tokens = entities.map((e) => e.token).filter(Boolean);
 
     if (tokens.length === 0) {
+      await this.notificationLogRepository.save({
+        message: requestDto.message,
+        targetCount: 0,
+        successCount: 0,
+      });
       return new ResponseDto(
         plainToInstance(SendPushResponseDto, {
           targetCount: 0,
@@ -241,6 +262,12 @@ export class NotificationTokenService {
       tokens,
       requestDto.data,
     );
+
+    await this.notificationLogRepository.save({
+      message: requestDto.message,
+      targetCount: tokens.length,
+      successCount,
+    });
 
     return new ResponseDto(
       plainToInstance(SendPushResponseDto, {

@@ -7,6 +7,7 @@ import { NotificationToken } from './entities/notification-token.entity';
 import { NotificationTokenRegionSetting } from './entities/notification-token-region-setting.entity';
 import { Interest } from '../interest/entities/interest.entity';
 import { FirebaseAdminService } from '../../../shared/lib/firebase-admin/firebase-admin.service';
+import { NotificationLog } from '../notification-log/entities/notification-log.entity';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { FirebaseAdminService } from '../../../shared/lib/firebase-admin/firebas
       NotificationToken,
       NotificationTokenRegionSetting,
       Interest,
+      NotificationLog,
     ]),
   ],
   controllers: [NotificationTokenController],

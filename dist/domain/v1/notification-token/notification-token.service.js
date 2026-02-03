@@ -25,11 +25,13 @@ const notification_token_region_setting_entity_1 = require("./entities/notificat
 const notification_settings_response_dto_1 = require("./dto/res/notification-settings-response.dto");
 const firebase_admin_service_1 = require("../../../shared/lib/firebase-admin/firebase-admin.service");
 const send_push_response_dto_1 = require("./dto/res/send-push-response.dto");
+const notification_log_entity_1 = require("../notification-log/entities/notification-log.entity");
 let NotificationTokenService = class NotificationTokenService {
-    constructor(notificationTokenRepository, regionSettingRepository, interestRepository, firebaseAdminService) {
+    constructor(notificationTokenRepository, regionSettingRepository, interestRepository, notificationLogRepository, firebaseAdminService) {
         this.notificationTokenRepository = notificationTokenRepository;
         this.regionSettingRepository = regionSettingRepository;
         this.interestRepository = interestRepository;
+        this.notificationLogRepository = notificationLogRepository;
         this.firebaseAdminService = firebaseAdminService;
     }
     async create(requestDto, user) {
@@ -145,31 +147,50 @@ let NotificationTokenService = class NotificationTokenService {
         if (!tokenEntity) {
             throw new common_1.NotFoundException('해당 토큰이 존재하지 않습니다.');
         }
-        if (!tokenEntity.allEnabled || !tokenEntity.serviceEnabled) {
+        if (tokenEntity.allEnabled === false || tokenEntity.serviceEnabled === false) {
             return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(send_push_response_dto_1.SendPushResponseDto, {
                 targetCount: 0,
                 successCount: 0,
             }));
         }
         const successCount = await this.firebaseAdminService.appPush(requestDto.message, [tokenEntity.token], requestDto.data);
+        await this.notificationLogRepository.save({
+            message: requestDto.message,
+            targetCount: 1,
+            successCount,
+        });
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(send_push_response_dto_1.SendPushResponseDto, {
             targetCount: 1,
             successCount,
         }));
     }
     async sendServicePushAll(requestDto) {
-        const entities = await this.notificationTokenRepository.find({
-            where: { allEnabled: true, serviceEnabled: true },
-            select: ['token'],
-        });
+        const entities = await this.notificationTokenRepository
+            .createQueryBuilder('token')
+            .select(['token.token'])
+            .where('(token.allEnabled IS NULL OR token.allEnabled = :allEnabled)', {
+            allEnabled: true,
+        })
+            .andWhere('(token.serviceEnabled IS NULL OR token.serviceEnabled = :serviceEnabled)', { serviceEnabled: true })
+            .getMany();
         const tokens = entities.map((e) => e.token).filter(Boolean);
         if (tokens.length === 0) {
+            await this.notificationLogRepository.save({
+                message: requestDto.message,
+                targetCount: 0,
+                successCount: 0,
+            });
             return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(send_push_response_dto_1.SendPushResponseDto, {
                 targetCount: 0,
                 successCount: 0,
             }));
         }
         const successCount = await this.firebaseAdminService.appPush(requestDto.message, tokens, requestDto.data);
+        await this.notificationLogRepository.save({
+            message: requestDto.message,
+            targetCount: tokens.length,
+            successCount,
+        });
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(send_push_response_dto_1.SendPushResponseDto, {
             targetCount: tokens.length,
             successCount,
@@ -182,7 +203,9 @@ exports.NotificationTokenService = NotificationTokenService = __decorate([
     __param(0, (0, typeorm_1.InjectRepository)(notification_token_entity_1.NotificationToken)),
     __param(1, (0, typeorm_1.InjectRepository)(notification_token_region_setting_entity_1.NotificationTokenRegionSetting)),
     __param(2, (0, typeorm_1.InjectRepository)(interest_entity_1.Interest)),
+    __param(3, (0, typeorm_1.InjectRepository)(notification_log_entity_1.NotificationLog)),
     __metadata("design:paramtypes", [typeorm_2.Repository,
+        typeorm_2.Repository,
         typeorm_2.Repository,
         typeorm_2.Repository,
         firebase_admin_service_1.FirebaseAdminService])

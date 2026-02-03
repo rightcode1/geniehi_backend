@@ -27,6 +27,7 @@ import { InterestModule } from './domain/v1/interest/interest.module';
 import { InquiryModule } from './domain/v1/inquiry/inquiry.module';
 import { PointModule } from './domain/v1/point/point.module';
 import { AreaModule } from './domain/v1/area/area.module';
+import { NotificationLogModule } from './domain/v1/notification-log/notification-log.module';
 
 @Module({
   imports: [
@@ -88,6 +89,7 @@ import { AreaModule } from './domain/v1/area/area.module';
     TemplateModule,
     InterestModule,
     InquiryModule,
+    NotificationLogModule,
     PointModule,
     AreaModule,
   ],
