@@ -12,14 +12,23 @@ const notification_token_service_1 = require("./notification-token.service");
 const notification_token_controller_1 = require("./notification-token.controller");
 const typeorm_1 = require("@nestjs/typeorm");
 const notification_token_entity_1 = require("./entities/notification-token.entity");
+const notification_token_region_setting_entity_1 = require("./entities/notification-token-region-setting.entity");
+const interest_entity_1 = require("../interest/entities/interest.entity");
+const firebase_admin_service_1 = require("../../../shared/lib/firebase-admin/firebase-admin.service");
 let NotificationTokenModule = class NotificationTokenModule {
 };
 exports.NotificationTokenModule = NotificationTokenModule;
 exports.NotificationTokenModule = NotificationTokenModule = __decorate([
     (0, common_1.Module)({
-        imports: [typeorm_1.TypeOrmModule.forFeature([notification_token_entity_1.NotificationToken])],
+        imports: [
+            typeorm_1.TypeOrmModule.forFeature([
+                notification_token_entity_1.NotificationToken,
+                notification_token_region_setting_entity_1.NotificationTokenRegionSetting,
+                interest_entity_1.Interest,
+            ]),
+        ],
         controllers: [notification_token_controller_1.NotificationTokenController],
-        providers: [notification_token_service_1.NotificationTokenService],
+        providers: [notification_token_service_1.NotificationTokenService, firebase_admin_service_1.FirebaseAdminService],
     })
 ], NotificationTokenModule);
 //# sourceMappingURL=notification-token.module.js.map

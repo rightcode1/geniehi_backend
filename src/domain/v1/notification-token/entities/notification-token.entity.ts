@@ -25,6 +25,20 @@ export class NotificationToken extends CustomBaseEntity {
   @Column({ nullable: false, unique: true, comment: 'FCM 토큰' })
   token: string;
 
+  @Column({
+    type: 'boolean',
+    default: true,
+    comment: '전체 알림 수신 여부',
+  })
+  allEnabled: boolean;
+
+  @Column({
+    type: 'boolean',
+    default: true,
+    comment: '서비스 알림 수신 여부',
+  })
+  serviceEnabled: boolean;
+
   @ManyToOne(() => User, (user) => user.notificationTokens)
   @JoinColumn({ name: 'userId' })
   user: User;

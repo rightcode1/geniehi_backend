@@ -4,10 +4,19 @@ import { NotificationTokenController } from './notification-token.controller';
 import { TYPEORM_MODULE_OPTIONS } from '@nestjs/typeorm/dist/typeorm.constants';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { NotificationToken } from './entities/notification-token.entity';
+import { NotificationTokenRegionSetting } from './entities/notification-token-region-setting.entity';
+import { Interest } from '../interest/entities/interest.entity';
+import { FirebaseAdminService } from '../../../shared/lib/firebase-admin/firebase-admin.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([NotificationToken])],
+  imports: [
+    TypeOrmModule.forFeature([
+      NotificationToken,
+      NotificationTokenRegionSetting,
+      Interest,
+    ]),
+  ],
   controllers: [NotificationTokenController],
-  providers: [NotificationTokenService],
+  providers: [NotificationTokenService, FirebaseAdminService],
 })
 export class NotificationTokenModule {}

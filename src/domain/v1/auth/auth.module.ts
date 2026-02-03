@@ -7,7 +7,6 @@ import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from '../user/entities/user.entity';
 import { AuthCertCode } from './entities/auth-cert-code.entity';
-import { NotificationTokenService } from '../notification-token/notification-token.service';
 import { NotificationToken } from '../notification-token/entities/notification-token.entity';
 
 @Module({
@@ -27,6 +26,6 @@ import { NotificationToken } from '../notification-token/entities/notification-t
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, NotificationTokenService],
+  providers: [AuthService],
 })
 export class AuthModule {}

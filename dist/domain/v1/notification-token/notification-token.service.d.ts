@@ -4,10 +4,27 @@ import { NotificationToken } from './entities/notification-token.entity';
 import { Repository } from 'typeorm';
 import { ResponseDto } from '../../../shared/dto/response.dto';
 import { NotificationTokenResponseDto } from './dto/res/notification-token-response.dto';
+import { Interest } from '../interest/entities/interest.entity';
+import { NotificationTokenRegionSetting } from './entities/notification-token-region-setting.entity';
+import { UpdateNotificationSettingsRequestDto } from './dto/req/update-notification-settings-request.dto';
+import { UpdateNotificationRegionSettingsRequestDto } from './dto/req/update-notification-region-settings-request.dto';
+import { NotificationSettingsResponseDto } from './dto/res/notification-settings-response.dto';
+import { FirebaseAdminService } from '../../../shared/lib/firebase-admin/firebase-admin.service';
+import { SendPushRequestDto } from './dto/req/send-push-request.dto';
+import { SendPushResponseDto } from './dto/res/send-push-response.dto';
 export declare class NotificationTokenService {
     private readonly notificationTokenRepository;
-    constructor(notificationTokenRepository: Repository<NotificationToken>);
+    private readonly regionSettingRepository;
+    private readonly interestRepository;
+    private readonly firebaseAdminService;
+    constructor(notificationTokenRepository: Repository<NotificationToken>, regionSettingRepository: Repository<NotificationTokenRegionSetting>, interestRepository: Repository<Interest>, firebaseAdminService: FirebaseAdminService);
     create(requestDto: CreateNotificationTokenRequestDto, user?: CustomJwtPayload): Promise<ResponseDto<NotificationTokenResponseDto>>;
     findAll(user: CustomJwtPayload): Promise<ResponseDto<NotificationTokenResponseDto[]>>;
     remove(token: string): Promise<ResponseDto<NotificationTokenResponseDto>>;
+    private getOrCreateTokenEntity;
+    getSettings(token: string): Promise<ResponseDto<NotificationSettingsResponseDto>>;
+    updateSettings(requestDto: UpdateNotificationSettingsRequestDto): Promise<ResponseDto<NotificationSettingsResponseDto>>;
+    updateRegionSettings(requestDto: UpdateNotificationRegionSettingsRequestDto): Promise<ResponseDto<NotificationSettingsResponseDto>>;
+    sendServicePush(requestDto: SendPushRequestDto): Promise<ResponseDto<SendPushResponseDto>>;
+    sendServicePushAll(requestDto: SendPushRequestDto): Promise<ResponseDto<SendPushResponseDto>>;
 }

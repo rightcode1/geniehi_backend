@@ -20,9 +20,17 @@ const typeorm_2 = require("typeorm");
 const response_dto_1 = require("../../../shared/dto/response.dto");
 const class_transformer_1 = require("class-transformer");
 const notification_token_response_dto_1 = require("./dto/res/notification-token-response.dto");
+const interest_entity_1 = require("../interest/entities/interest.entity");
+const notification_token_region_setting_entity_1 = require("./entities/notification-token-region-setting.entity");
+const notification_settings_response_dto_1 = require("./dto/res/notification-settings-response.dto");
+const firebase_admin_service_1 = require("../../../shared/lib/firebase-admin/firebase-admin.service");
+const send_push_response_dto_1 = require("./dto/res/send-push-response.dto");
 let NotificationTokenService = class NotificationTokenService {
-    constructor(notificationTokenRepository) {
+    constructor(notificationTokenRepository, regionSettingRepository, interestRepository, firebaseAdminService) {
         this.notificationTokenRepository = notificationTokenRepository;
+        this.regionSettingRepository = regionSettingRepository;
+        this.interestRepository = interestRepository;
+        this.firebaseAdminService = firebaseAdminService;
     }
     async create(requestDto, user) {
         const tokenEntity = await this.notificationTokenRepository.findOneBy({
@@ -63,11 +71,120 @@ let NotificationTokenService = class NotificationTokenService {
             excludeExtraneousValues: true,
         }));
     }
+    async getOrCreateTokenEntity(token) {
+        let tokenEntity = await this.notificationTokenRepository.findOneBy({
+            token,
+        });
+        if (!tokenEntity) {
+            tokenEntity = await this.notificationTokenRepository.save(new notification_token_entity_1.NotificationToken({ token }));
+        }
+        return tokenEntity;
+    }
+    async getSettings(token) {
+        if (!token) {
+            throw new common_1.BadRequestException('token은 필수입니다.');
+        }
+        const tokenEntity = await this.getOrCreateTokenEntity(token);
+        const regionsRaw = await this.interestRepository
+            .createQueryBuilder('interest')
+            .select('interest.region', 'region')
+            .addSelect('MAX(interest.id)', 'maxId')
+            .where('interest.token = :token', { token })
+            .groupBy('interest.region')
+            .orderBy('maxId', 'DESC')
+            .getRawMany();
+        const regions = regionsRaw.map((r) => r.region);
+        const settings = regions.length
+            ? await this.regionSettingRepository.find({
+                where: { token },
+            })
+            : [];
+        const settingMap = new Map(settings.map((s) => [s.region, s.enabled]));
+        const regionItems = regions.map((region) => ({
+            region,
+            enabled: settingMap.get(region) ?? true,
+        }));
+        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(notification_settings_response_dto_1.NotificationSettingsResponseDto, {
+            token: tokenEntity.token,
+            allEnabled: tokenEntity.allEnabled ?? true,
+            serviceEnabled: tokenEntity.serviceEnabled ?? true,
+            regions: regionItems,
+        }, { excludeExtraneousValues: true }));
+    }
+    async updateSettings(requestDto) {
+        const tokenEntity = await this.getOrCreateTokenEntity(requestDto.token);
+        await this.notificationTokenRepository.update(tokenEntity.id, {
+            ...(requestDto.allEnabled !== undefined && {
+                allEnabled: requestDto.allEnabled,
+            }),
+            ...(requestDto.serviceEnabled !== undefined && {
+                serviceEnabled: requestDto.serviceEnabled,
+            }),
+        });
+        return this.getSettings(requestDto.token);
+    }
+    async updateRegionSettings(requestDto) {
+        await this.getOrCreateTokenEntity(requestDto.token);
+        const rows = requestDto.regions.map((r) => ({
+            token: requestDto.token,
+            region: r.region,
+            enabled: r.enabled,
+        }));
+        if (rows.length > 0) {
+            await this.regionSettingRepository.upsert(rows, ['token', 'region']);
+        }
+        return this.getSettings(requestDto.token);
+    }
+    async sendServicePush(requestDto) {
+        if (!requestDto.token) {
+            throw new common_1.BadRequestException('token은 필수입니다.');
+        }
+        const tokenEntity = await this.notificationTokenRepository.findOneBy({
+            token: requestDto.token,
+        });
+        if (!tokenEntity) {
+            throw new common_1.NotFoundException('해당 토큰이 존재하지 않습니다.');
+        }
+        if (!tokenEntity.allEnabled || !tokenEntity.serviceEnabled) {
+            return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(send_push_response_dto_1.SendPushResponseDto, {
+                targetCount: 0,
+                successCount: 0,
+            }));
+        }
+        const successCount = await this.firebaseAdminService.appPush(requestDto.message, [tokenEntity.token], requestDto.data);
+        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(send_push_response_dto_1.SendPushResponseDto, {
+            targetCount: 1,
+            successCount,
+        }));
+    }
+    async sendServicePushAll(requestDto) {
+        const entities = await this.notificationTokenRepository.find({
+            where: { allEnabled: true, serviceEnabled: true },
+            select: ['token'],
+        });
+        const tokens = entities.map((e) => e.token).filter(Boolean);
+        if (tokens.length === 0) {
+            return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(send_push_response_dto_1.SendPushResponseDto, {
+                targetCount: 0,
+                successCount: 0,
+            }));
+        }
+        const successCount = await this.firebaseAdminService.appPush(requestDto.message, tokens, requestDto.data);
+        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(send_push_response_dto_1.SendPushResponseDto, {
+            targetCount: tokens.length,
+            successCount,
+        }));
+    }
 };
 exports.NotificationTokenService = NotificationTokenService;
 exports.NotificationTokenService = NotificationTokenService = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, typeorm_1.InjectRepository)(notification_token_entity_1.NotificationToken)),
-    __metadata("design:paramtypes", [typeorm_2.Repository])
+    __param(1, (0, typeorm_1.InjectRepository)(notification_token_region_setting_entity_1.NotificationTokenRegionSetting)),
+    __param(2, (0, typeorm_1.InjectRepository)(interest_entity_1.Interest)),
+    __metadata("design:paramtypes", [typeorm_2.Repository,
+        typeorm_2.Repository,
+        typeorm_2.Repository,
+        firebase_admin_service_1.FirebaseAdminService])
 ], NotificationTokenService);
 //# sourceMappingURL=notification-token.service.js.map

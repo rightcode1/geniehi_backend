@@ -7,6 +7,8 @@ export declare class NotificationToken extends CustomBaseEntity {
     });
     userId: number | null;
     token: string;
+    allEnabled: boolean;
+    serviceEnabled: boolean;
     user: User;
     updateUserId(userId: number): Promise<void>;
 }

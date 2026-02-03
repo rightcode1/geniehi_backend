@@ -1,6 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CreateNotificationTokenRequestDto } from './dto/req/create-notification-token-request.dto';
-import { UpdateNotificationTokenRequestDto } from './dto/req/update-notification-token-request.dto';
 import { CustomJwtPayload } from '../../../shared/interface/jwt-payload.interface';
 import { InjectRepository } from '@nestjs/typeorm';
 import { NotificationToken } from './entities/notification-token.entity';
@@ -8,12 +11,25 @@ import { Repository } from 'typeorm';
 import { ResponseDto } from '../../../shared/dto/response.dto';
 import { plainToInstance } from 'class-transformer';
 import { NotificationTokenResponseDto } from './dto/res/notification-token-response.dto';
+import { Interest } from '../interest/entities/interest.entity';
+import { NotificationTokenRegionSetting } from './entities/notification-token-region-setting.entity';
+import { UpdateNotificationSettingsRequestDto } from './dto/req/update-notification-settings-request.dto';
+import { UpdateNotificationRegionSettingsRequestDto } from './dto/req/update-notification-region-settings-request.dto';
+import { NotificationSettingsResponseDto } from './dto/res/notification-settings-response.dto';
+import { FirebaseAdminService } from '../../../shared/lib/firebase-admin/firebase-admin.service';
+import { SendPushRequestDto } from './dto/req/send-push-request.dto';
+import { SendPushResponseDto } from './dto/res/send-push-response.dto';
 
 @Injectable()
 export class NotificationTokenService {
   constructor(
     @InjectRepository(NotificationToken)
     private readonly notificationTokenRepository: Repository<NotificationToken>,
+    @InjectRepository(NotificationTokenRegionSetting)
+    private readonly regionSettingRepository: Repository<NotificationTokenRegionSetting>,
+    @InjectRepository(Interest)
+    private readonly interestRepository: Repository<Interest>,
+    private readonly firebaseAdminService: FirebaseAdminService,
   ) {}
 
   async create(
@@ -80,6 +96,156 @@ export class NotificationTokenService {
     return new ResponseDto(
       plainToInstance(NotificationTokenResponseDto, entity, {
         excludeExtraneousValues: true,
+      }),
+    );
+  }
+
+  private async getOrCreateTokenEntity(token: string) {
+    let tokenEntity = await this.notificationTokenRepository.findOneBy({
+      token,
+    });
+    if (!tokenEntity) {
+      tokenEntity = await this.notificationTokenRepository.save(
+        new NotificationToken({ token }),
+      );
+    }
+    return tokenEntity;
+  }
+
+  async getSettings(token: string) {
+    if (!token) {
+      throw new BadRequestException('token은 필수입니다.');
+    }
+    const tokenEntity = await this.getOrCreateTokenEntity(token);
+
+    const regionsRaw = await this.interestRepository
+      .createQueryBuilder('interest')
+      .select('interest.region', 'region')
+      .addSelect('MAX(interest.id)', 'maxId')
+      .where('interest.token = :token', { token })
+      .groupBy('interest.region')
+      .orderBy('maxId', 'DESC')
+      .getRawMany<{ region: string; maxId: string }>();
+
+    const regions = regionsRaw.map((r) => r.region);
+
+    const settings = regions.length
+      ? await this.regionSettingRepository.find({
+          where: { token },
+        })
+      : [];
+    const settingMap = new Map(settings.map((s) => [s.region, s.enabled]));
+
+    const regionItems = regions.map((region) => ({
+      region,
+      enabled: settingMap.get(region) ?? true,
+    }));
+
+    return new ResponseDto(
+      plainToInstance(
+        NotificationSettingsResponseDto,
+        {
+          token: tokenEntity.token,
+          allEnabled: tokenEntity.allEnabled ?? true,
+          serviceEnabled: tokenEntity.serviceEnabled ?? true,
+          regions: regionItems,
+        },
+        { excludeExtraneousValues: true },
+      ),
+    );
+  }
+
+  async updateSettings(requestDto: UpdateNotificationSettingsRequestDto) {
+    const tokenEntity = await this.getOrCreateTokenEntity(requestDto.token);
+
+    await this.notificationTokenRepository.update(tokenEntity.id, {
+      ...(requestDto.allEnabled !== undefined && {
+        allEnabled: requestDto.allEnabled,
+      }),
+      ...(requestDto.serviceEnabled !== undefined && {
+        serviceEnabled: requestDto.serviceEnabled,
+      }),
+    });
+
+    return this.getSettings(requestDto.token);
+  }
+
+  async updateRegionSettings(requestDto: UpdateNotificationRegionSettingsRequestDto) {
+    await this.getOrCreateTokenEntity(requestDto.token);
+
+    const rows = requestDto.regions.map((r) => ({
+      token: requestDto.token,
+      region: r.region,
+      enabled: r.enabled,
+    }));
+
+    if (rows.length > 0) {
+      await this.regionSettingRepository.upsert(rows, ['token', 'region']);
+    }
+
+    return this.getSettings(requestDto.token);
+  }
+
+  async sendServicePush(requestDto: SendPushRequestDto) {
+    if (!requestDto.token) {
+      throw new BadRequestException('token은 필수입니다.');
+    }
+    const tokenEntity = await this.notificationTokenRepository.findOneBy({
+      token: requestDto.token,
+    });
+    if (!tokenEntity) {
+      throw new NotFoundException('해당 토큰이 존재하지 않습니다.');
+    }
+
+    if (!tokenEntity.allEnabled || !tokenEntity.serviceEnabled) {
+      return new ResponseDto(
+        plainToInstance(SendPushResponseDto, {
+          targetCount: 0,
+          successCount: 0,
+        }),
+      );
+    }
+
+    const successCount = await this.firebaseAdminService.appPush(
+      requestDto.message,
+      [tokenEntity.token],
+      requestDto.data,
+    );
+
+    return new ResponseDto(
+      plainToInstance(SendPushResponseDto, {
+        targetCount: 1,
+        successCount,
+      }),
+    );
+  }
+
+  async sendServicePushAll(requestDto: SendPushRequestDto) {
+    const entities = await this.notificationTokenRepository.find({
+      where: { allEnabled: true, serviceEnabled: true },
+      select: ['token'],
+    });
+    const tokens = entities.map((e) => e.token).filter(Boolean);
+
+    if (tokens.length === 0) {
+      return new ResponseDto(
+        plainToInstance(SendPushResponseDto, {
+          targetCount: 0,
+          successCount: 0,
+        }),
+      );
+    }
+
+    const successCount = await this.firebaseAdminService.appPush(
+      requestDto.message,
+      tokens,
+      requestDto.data,
+    );
+
+    return new ResponseDto(
+      plainToInstance(SendPushResponseDto, {
+        targetCount: tokens.length,
+        successCount,
       }),
     );
   }

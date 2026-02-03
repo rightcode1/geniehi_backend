@@ -40,6 +40,22 @@ __decorate([
     __metadata("design:type", String)
 ], NotificationToken.prototype, "token", void 0);
 __decorate([
+    (0, typeorm_1.Column)({
+        type: 'boolean',
+        default: true,
+        comment: '전체 알림 수신 여부',
+    }),
+    __metadata("design:type", Boolean)
+], NotificationToken.prototype, "allEnabled", void 0);
+__decorate([
+    (0, typeorm_1.Column)({
+        type: 'boolean',
+        default: true,
+        comment: '서비스 알림 수신 여부',
+    }),
+    __metadata("design:type", Boolean)
+], NotificationToken.prototype, "serviceEnabled", void 0);
+__decorate([
     (0, typeorm_1.ManyToOne)(() => user_entity_1.User, (user) => user.notificationTokens),
     (0, typeorm_1.JoinColumn)({ name: 'userId' }),
     __metadata("design:type", user_entity_1.User)

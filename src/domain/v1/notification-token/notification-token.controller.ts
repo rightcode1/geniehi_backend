@@ -11,13 +11,18 @@ import {
 } from '@nestjs/common';
 import { NotificationTokenService } from './notification-token.service';
 import { CreateNotificationTokenRequestDto } from './dto/req/create-notification-token-request.dto';
-import { UpdateNotificationTokenRequestDto } from './dto/req/update-notification-token-request.dto';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { NotificationTokenResponseDto } from './dto/res/notification-token-response.dto';
 import { CustomApiCreatedResponse } from '../../../shared/decorator/custom-api-created-response.decorator';
 import { CustomRequest } from '../../../shared/interface/custom-request.interface';
-import { AuthPublic } from '../../../shared/decorator/auth.decorator';
+import { AuthPublic, AuthRoles } from '../../../shared/decorator/auth.decorator';
 import { CustomApiOkResponse } from '../../../shared/decorator/custom-api-ok-response.decorator';
+import { UpdateNotificationSettingsRequestDto } from './dto/req/update-notification-settings-request.dto';
+import { UpdateNotificationRegionSettingsRequestDto } from './dto/req/update-notification-region-settings-request.dto';
+import { NotificationSettingsResponseDto } from './dto/res/notification-settings-response.dto';
+import { SendPushRequestDto } from './dto/req/send-push-request.dto';
+import { SendPushResponseDto } from './dto/res/send-push-response.dto';
+import { RoleEnum } from '../../../shared/enum/role.enum';
 
 @ApiTags('NotificationToken - FCM 알림 토큰')
 @Controller('notification-token')
@@ -61,5 +66,65 @@ export class NotificationTokenController {
   @Delete('')
   remove(@Query('token') token: string) {
     return this.notificationTokenService.remove(token);
+  }
+
+  @ApiOperation({
+    summary: '[NONE] 알림 설정 조회',
+    description:
+      '토큰 기준 알림 설정을 조회한다.\n\n전체/서비스 알림 상태와 지역별 알림 설정을 반환한다.',
+  })
+  @CustomApiOkResponse(NotificationSettingsResponseDto)
+  @AuthPublic()
+  @Get('settings')
+  getSettings(@Query('token') token: string) {
+    return this.notificationTokenService.getSettings(token);
+  }
+
+  @ApiOperation({
+    summary: '[NONE] 알림 설정 업데이트',
+    description: '토큰 기준 전체/서비스 알림 설정을 업데이트한다.',
+  })
+  @CustomApiOkResponse(NotificationSettingsResponseDto)
+  @AuthPublic()
+  @Patch('settings')
+  updateSettings(@Body() requestDto: UpdateNotificationSettingsRequestDto) {
+    return this.notificationTokenService.updateSettings(requestDto);
+  }
+
+  @ApiOperation({
+    summary: '[NONE] 지역별 알림 설정 업데이트',
+    description: '토큰 기준 지역별 알림 설정을 일괄 업데이트한다.',
+  })
+  @CustomApiOkResponse(NotificationSettingsResponseDto)
+  @AuthPublic()
+  @Patch('settings/regions')
+  updateRegionSettings(
+    @Body() requestDto: UpdateNotificationRegionSettingsRequestDto,
+  ) {
+    return this.notificationTokenService.updateRegionSettings(requestDto);
+  }
+
+  @ApiOperation({
+    summary: '[ADMIN] 서비스 알림 단건 발송',
+    description:
+      '토큰 기준으로 서비스 알림을 단건 발송한다. 전체/서비스 알림이 켜진 토큰만 대상이다.',
+  })
+  @CustomApiOkResponse(SendPushResponseDto)
+  @AuthRoles(RoleEnum.ADMIN)
+  @Post('admin/send')
+  sendServicePush(@Body() requestDto: SendPushRequestDto) {
+    return this.notificationTokenService.sendServicePush(requestDto);
+  }
+
+  @ApiOperation({
+    summary: '[ADMIN] 서비스 알림 전체 발송',
+    description:
+      '전체/서비스 알림이 켜진 모든 토큰에 서비스 알림을 발송한다.',
+  })
+  @CustomApiOkResponse(SendPushResponseDto)
+  @AuthRoles(RoleEnum.ADMIN)
+  @Post('admin/send-all')
+  sendServicePushAll(@Body() requestDto: SendPushRequestDto) {
+    return this.notificationTokenService.sendServicePushAll(requestDto);
   }
 }

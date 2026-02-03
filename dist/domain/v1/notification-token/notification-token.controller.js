@@ -21,6 +21,12 @@ const notification_token_response_dto_1 = require("./dto/res/notification-token-
 const custom_api_created_response_decorator_1 = require("../../../shared/decorator/custom-api-created-response.decorator");
 const auth_decorator_1 = require("../../../shared/decorator/auth.decorator");
 const custom_api_ok_response_decorator_1 = require("../../../shared/decorator/custom-api-ok-response.decorator");
+const update_notification_settings_request_dto_1 = require("./dto/req/update-notification-settings-request.dto");
+const update_notification_region_settings_request_dto_1 = require("./dto/req/update-notification-region-settings-request.dto");
+const notification_settings_response_dto_1 = require("./dto/res/notification-settings-response.dto");
+const send_push_request_dto_1 = require("./dto/req/send-push-request.dto");
+const send_push_response_dto_1 = require("./dto/res/send-push-response.dto");
+const role_enum_1 = require("../../../shared/enum/role.enum");
 let NotificationTokenController = class NotificationTokenController {
     constructor(notificationTokenService) {
         this.notificationTokenService = notificationTokenService;
@@ -33,6 +39,21 @@ let NotificationTokenController = class NotificationTokenController {
     }
     remove(token) {
         return this.notificationTokenService.remove(token);
+    }
+    getSettings(token) {
+        return this.notificationTokenService.getSettings(token);
+    }
+    updateSettings(requestDto) {
+        return this.notificationTokenService.updateSettings(requestDto);
+    }
+    updateRegionSettings(requestDto) {
+        return this.notificationTokenService.updateRegionSettings(requestDto);
+    }
+    sendServicePush(requestDto) {
+        return this.notificationTokenService.sendServicePush(requestDto);
+    }
+    sendServicePushAll(requestDto) {
+        return this.notificationTokenService.sendServicePushAll(requestDto);
     }
 };
 exports.NotificationTokenController = NotificationTokenController;
@@ -74,6 +95,71 @@ __decorate([
     __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", void 0)
 ], NotificationTokenController.prototype, "remove", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[NONE] 알림 설정 조회',
+        description: '토큰 기준 알림 설정을 조회한다.\n\n전체/서비스 알림 상태와 지역별 알림 설정을 반환한다.',
+    }),
+    (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(notification_settings_response_dto_1.NotificationSettingsResponseDto),
+    (0, auth_decorator_1.AuthPublic)(),
+    (0, common_1.Get)('settings'),
+    __param(0, (0, common_1.Query)('token')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", void 0)
+], NotificationTokenController.prototype, "getSettings", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[NONE] 알림 설정 업데이트',
+        description: '토큰 기준 전체/서비스 알림 설정을 업데이트한다.',
+    }),
+    (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(notification_settings_response_dto_1.NotificationSettingsResponseDto),
+    (0, auth_decorator_1.AuthPublic)(),
+    (0, common_1.Patch)('settings'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [update_notification_settings_request_dto_1.UpdateNotificationSettingsRequestDto]),
+    __metadata("design:returntype", void 0)
+], NotificationTokenController.prototype, "updateSettings", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[NONE] 지역별 알림 설정 업데이트',
+        description: '토큰 기준 지역별 알림 설정을 일괄 업데이트한다.',
+    }),
+    (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(notification_settings_response_dto_1.NotificationSettingsResponseDto),
+    (0, auth_decorator_1.AuthPublic)(),
+    (0, common_1.Patch)('settings/regions'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [update_notification_region_settings_request_dto_1.UpdateNotificationRegionSettingsRequestDto]),
+    __metadata("design:returntype", void 0)
+], NotificationTokenController.prototype, "updateRegionSettings", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[ADMIN] 서비스 알림 단건 발송',
+        description: '토큰 기준으로 서비스 알림을 단건 발송한다. 전체/서비스 알림이 켜진 토큰만 대상이다.',
+    }),
+    (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(send_push_response_dto_1.SendPushResponseDto),
+    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.ADMIN),
+    (0, common_1.Post)('admin/send'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [send_push_request_dto_1.SendPushRequestDto]),
+    __metadata("design:returntype", void 0)
+], NotificationTokenController.prototype, "sendServicePush", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[ADMIN] 서비스 알림 전체 발송',
+        description: '전체/서비스 알림이 켜진 모든 토큰에 서비스 알림을 발송한다.',
+    }),
+    (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(send_push_response_dto_1.SendPushResponseDto),
+    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.ADMIN),
+    (0, common_1.Post)('admin/send-all'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [send_push_request_dto_1.SendPushRequestDto]),
+    __metadata("design:returntype", void 0)
+], NotificationTokenController.prototype, "sendServicePushAll", null);
 exports.NotificationTokenController = NotificationTokenController = __decorate([
     (0, swagger_1.ApiTags)('NotificationToken - FCM 알림 토큰'),
     (0, common_1.Controller)('notification-token'),

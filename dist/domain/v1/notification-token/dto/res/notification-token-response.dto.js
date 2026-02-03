@@ -25,4 +25,14 @@ __decorate([
     (0, class_transformer_1.Expose)(),
     __metadata("design:type", String)
 ], NotificationTokenResponseDto.prototype, "token", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '전체 알림 수신 여부' }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", Boolean)
+], NotificationTokenResponseDto.prototype, "allEnabled", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '서비스 알림 수신 여부' }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", Boolean)
+], NotificationTokenResponseDto.prototype, "serviceEnabled", void 0);
 //# sourceMappingURL=notification-token-response.dto.js.map

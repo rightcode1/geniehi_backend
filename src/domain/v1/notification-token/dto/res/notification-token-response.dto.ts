@@ -9,4 +9,12 @@ export class NotificationTokenResponseDto {
   @ApiProperty({ description: '알림 토큰' })
   @Expose()
   token: string;
+
+  @ApiProperty({ description: '전체 알림 수신 여부' })
+  @Expose()
+  allEnabled: boolean;
+
+  @ApiProperty({ description: '서비스 알림 수신 여부' })
+  @Expose()
+  serviceEnabled: boolean;
 }
