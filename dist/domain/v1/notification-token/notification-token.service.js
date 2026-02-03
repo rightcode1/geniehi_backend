@@ -151,17 +151,20 @@ let NotificationTokenService = class NotificationTokenService {
             return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(send_push_response_dto_1.SendPushResponseDto, {
                 targetCount: 0,
                 successCount: 0,
+                failureCount: 0,
             }));
         }
-        const successCount = await this.firebaseAdminService.appPush(requestDto.message, [tokenEntity.token], requestDto.data);
+        const pushResult = await this.firebaseAdminService.appPush(requestDto.message, [tokenEntity.token], requestDto.data);
         await this.notificationLogRepository.save({
             message: requestDto.message,
             targetCount: 1,
-            successCount,
+            successCount: pushResult.successCount,
         });
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(send_push_response_dto_1.SendPushResponseDto, {
             targetCount: 1,
-            successCount,
+            successCount: pushResult.successCount,
+            failureCount: pushResult.failureCount,
+            errorCodes: pushResult.errorCodes,
         }));
     }
     async sendServicePushAll(requestDto) {
@@ -183,17 +186,20 @@ let NotificationTokenService = class NotificationTokenService {
             return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(send_push_response_dto_1.SendPushResponseDto, {
                 targetCount: 0,
                 successCount: 0,
+                failureCount: 0,
             }));
         }
-        const successCount = await this.firebaseAdminService.appPush(requestDto.message, tokens, requestDto.data);
+        const pushResult = await this.firebaseAdminService.appPush(requestDto.message, tokens, requestDto.data);
         await this.notificationLogRepository.save({
             message: requestDto.message,
             targetCount: tokens.length,
-            successCount,
+            successCount: pushResult.successCount,
         });
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(send_push_response_dto_1.SendPushResponseDto, {
             targetCount: tokens.length,
-            successCount,
+            successCount: pushResult.successCount,
+            failureCount: pushResult.failureCount,
+            errorCodes: pushResult.errorCodes,
         }));
     }
 };

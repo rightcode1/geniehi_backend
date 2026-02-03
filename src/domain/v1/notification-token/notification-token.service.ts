@@ -205,11 +205,12 @@ export class NotificationTokenService {
         plainToInstance(SendPushResponseDto, {
           targetCount: 0,
           successCount: 0,
+          failureCount: 0,
         }),
       );
     }
 
-    const successCount = await this.firebaseAdminService.appPush(
+    const pushResult = await this.firebaseAdminService.appPush(
       requestDto.message,
       [tokenEntity.token],
       requestDto.data,
@@ -218,13 +219,15 @@ export class NotificationTokenService {
     await this.notificationLogRepository.save({
       message: requestDto.message,
       targetCount: 1,
-      successCount,
+      successCount: pushResult.successCount,
     });
 
     return new ResponseDto(
       plainToInstance(SendPushResponseDto, {
         targetCount: 1,
-        successCount,
+        successCount: pushResult.successCount,
+        failureCount: pushResult.failureCount,
+        errorCodes: pushResult.errorCodes,
       }),
     );
   }
@@ -253,11 +256,12 @@ export class NotificationTokenService {
         plainToInstance(SendPushResponseDto, {
           targetCount: 0,
           successCount: 0,
+          failureCount: 0,
         }),
       );
     }
 
-    const successCount = await this.firebaseAdminService.appPush(
+    const pushResult = await this.firebaseAdminService.appPush(
       requestDto.message,
       tokens,
       requestDto.data,
@@ -266,13 +270,15 @@ export class NotificationTokenService {
     await this.notificationLogRepository.save({
       message: requestDto.message,
       targetCount: tokens.length,
-      successCount,
+      successCount: pushResult.successCount,
     });
 
     return new ResponseDto(
       plainToInstance(SendPushResponseDto, {
         targetCount: tokens.length,
-        successCount,
+        successCount: pushResult.successCount,
+        failureCount: pushResult.failureCount,
+        errorCodes: pushResult.errorCodes,
       }),
     );
   }

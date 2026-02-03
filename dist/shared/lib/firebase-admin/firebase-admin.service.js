@@ -48,12 +48,17 @@ let FirebaseAdminService = class FirebaseAdminService {
         try {
             let chunks;
             let successCount = 0;
+            let failureCount = 0;
+            const errorCodes = [];
             if (registrationTokens.length > 100) {
                 chunks = (0, common_utils_1.chunk)(100, registrationTokens);
             }
             if (chunks?.length > 0) {
                 for (const tokens of chunks) {
-                    successCount += await this.appPush(message, tokens, data);
+                    const res = await this.appPush(message, tokens, data);
+                    successCount += res.successCount;
+                    failureCount += res.failureCount;
+                    errorCodes.push(...res.errorCodes);
                 }
             }
             else {
@@ -79,12 +84,20 @@ let FirebaseAdminService = class FirebaseAdminService {
                 const response = await admin.messaging().sendEachForMulticast(msg);
                 console.log(response);
                 successCount = response.successCount;
+                failureCount = response.failureCount;
+                response.responses.forEach((r) => {
+                    if (!r.success && r.error) {
+                        const code = r.error.code ?? 'unknown';
+                        errorCodes.push(code);
+                        console.error('FCM send error:', code, r.error?.message);
+                    }
+                });
             }
-            return successCount;
+            return { successCount, failureCount, errorCodes };
         }
         catch (e) {
             console.error(e);
-            return 0;
+            return { successCount: 0, failureCount: registrationTokens.length, errorCodes: ['exception'] };
         }
     }
 };

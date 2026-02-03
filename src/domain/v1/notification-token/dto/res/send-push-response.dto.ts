@@ -9,4 +9,12 @@ export class SendPushResponseDto {
   @ApiProperty({ description: '성공 전송 수' })
   @Expose()
   successCount: number;
+
+  @ApiProperty({ description: '실패 전송 수' })
+  @Expose()
+  failureCount: number;
+
+  @ApiProperty({ description: '실패 코드 목록', required: false })
+  @Expose()
+  errorCodes?: string[];
 }

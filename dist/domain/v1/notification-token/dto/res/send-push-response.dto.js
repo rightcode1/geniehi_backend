@@ -25,4 +25,14 @@ __decorate([
     (0, class_transformer_1.Expose)(),
     __metadata("design:type", Number)
 ], SendPushResponseDto.prototype, "successCount", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '실패 전송 수' }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", Number)
+], SendPushResponseDto.prototype, "failureCount", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '실패 코드 목록', required: false }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", Array)
+], SendPushResponseDto.prototype, "errorCodes", void 0);
 //# sourceMappingURL=send-push-response.dto.js.map
