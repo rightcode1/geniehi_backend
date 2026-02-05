@@ -8,6 +8,21 @@ export class PointResponseDto extends BaseResponseDto {
   @Expose()
   userId: number;
 
+  @ApiProperty({ description: '유저 이름', required: false })
+  @Expose()
+  @IsOptional()
+  userName?: string;
+
+  @ApiProperty({ description: '유저 계정', required: false })
+  @Expose()
+  @IsOptional()
+  username?: string;
+
+  @ApiProperty({ description: '유저 연락처', required: false })
+  @Expose()
+  @IsOptional()
+  userTel?: string;
+
   @ApiProperty({ description: '제목' })
   @Expose()
   title: string;

@@ -23,6 +23,24 @@ __decorate([
     __metadata("design:type", Number)
 ], PointResponseDto.prototype, "userId", void 0);
 __decorate([
+    (0, swagger_1.ApiProperty)({ description: '유저 이름', required: false }),
+    (0, class_transformer_1.Expose)(),
+    (0, class_validator_1.IsOptional)(),
+    __metadata("design:type", String)
+], PointResponseDto.prototype, "userName", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '유저 계정', required: false }),
+    (0, class_transformer_1.Expose)(),
+    (0, class_validator_1.IsOptional)(),
+    __metadata("design:type", String)
+], PointResponseDto.prototype, "username", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '유저 연락처', required: false }),
+    (0, class_transformer_1.Expose)(),
+    (0, class_validator_1.IsOptional)(),
+    __metadata("design:type", String)
+], PointResponseDto.prototype, "userTel", void 0);
+__decorate([
     (0, swagger_1.ApiProperty)({ description: '제목' }),
     (0, class_transformer_1.Expose)(),
     __metadata("design:type", String)

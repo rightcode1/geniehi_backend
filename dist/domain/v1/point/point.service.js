@@ -25,6 +25,7 @@ const point_entity_1 = require("./entities/point.entity");
 const response_dto_1 = require("../../../shared/dto/response.dto");
 const class_transformer_1 = require("class-transformer");
 const point_response_dto_1 = require("./dto/res/point-response.dto");
+const cipher_utils_1 = require("../../../shared/utils/cipher.utils");
 let PointService = class PointService {
     constructor(userRepository, pointRepository) {
         this.userRepository = userRepository;
@@ -40,10 +41,36 @@ let PointService = class PointService {
         return user;
     }
     async create(requestDto) {
-        await this.getUserOrThrow(requestDto.userId);
+        const user = await this.getUserOrThrow(requestDto.userId);
         const entity = await this.pointRepository.save(requestDto.toEntity());
-        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(point_response_dto_1.PointResponseDto, entity, {
+        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(point_response_dto_1.PointResponseDto, {
+            ...entity,
+            userName: user.name,
+            username: user.username,
+            userTel: await cipher_utils_1.CipherUtils.decryptWithAES256CTR(user.tel),
+        }, {
             excludeExtraneousValues: true,
+        }));
+    }
+    async attachUserExtras(entities) {
+        if (!entities.length)
+            return [];
+        const userIds = Array.from(new Set(entities.map((e) => e.userId)));
+        const users = await this.userRepository.find({
+            where: { id: (0, typeorm_2.In)(userIds) },
+        });
+        const userMap = new Map(users.map((u) => [u.id, u]));
+        return Promise.all(entities.map(async (entity) => {
+            const user = userMap.get(entity.userId);
+            const tel = user
+                ? await cipher_utils_1.CipherUtils.decryptWithAES256CTR(user.tel)
+                : undefined;
+            return {
+                ...entity,
+                userName: user?.name,
+                username: user?.username,
+                userTel: tel,
+            };
         }));
     }
     async findAll(queries) {
@@ -72,15 +99,24 @@ let PointService = class PointService {
             qb.andWhere('point.userId = :userId', { userId: queries.userId });
         }
         if (queries.search) {
-            qb.andWhere('point.title LIKE :search', {
-                search: `%${queries.search}%`,
-            });
+            qb.andWhere(new typeorm_2.Brackets((or) => {
+                or.where('point.title LIKE :search', {
+                    search: `%${queries.search}%`,
+                })
+                    .orWhere('user.name LIKE :search', {
+                    search: `%${queries.search}%`,
+                })
+                    .orWhere('user.username LIKE :search', {
+                    search: `%${queries.search}%`,
+                });
+            }));
         }
         qb.orderBy('point.id', 'DESC')
             .skip(queries.getPagingProps().skip)
             .take(queries.getPagingProps().take);
         const [entities, totalCount] = await qb.getManyAndCount();
-        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(point_response_dto_1.PointResponseDto, entities, {
+        const entitiesWithExtras = await this.attachUserExtras(entities);
+        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(point_response_dto_1.PointResponseDto, entitiesWithExtras, {
             excludeExtraneousValues: true,
         }), queries.getMeta(totalCount));
     }
@@ -91,7 +127,8 @@ let PointService = class PointService {
         if (!entity) {
             throw new common_1.NotFoundException(`해당 포인트를 찾을 수 없습니다. id=${id}`);
         }
-        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(point_response_dto_1.PointResponseDto, entity, {
+        const entityWithExtras = (await this.attachUserExtras([entity]))[0];
+        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(point_response_dto_1.PointResponseDto, entityWithExtras, {
             excludeExtraneousValues: true,
         }));
     }

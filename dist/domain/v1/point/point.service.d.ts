@@ -12,6 +12,7 @@ export declare class PointService {
     constructor(userRepository: Repository<User>, pointRepository: Repository<Point>);
     private getUserOrThrow;
     create(requestDto: CreatePointRequestDto): Promise<ResponseDto<PointResponseDto>>;
+    private attachUserExtras;
     findAll(queries: QueryFindAllPointRequestDto): Promise<ResponseDto<PointResponseDto[]>>;
     findOne(id: number): Promise<ResponseDto<PointResponseDto>>;
     update(id: number, requestDto: UpdatePointRequestDto): Promise<ResponseDto<PointResponseDto>>;

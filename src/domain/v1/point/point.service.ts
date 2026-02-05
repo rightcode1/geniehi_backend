@@ -1,7 +1,7 @@
 // src/modules/point/point.service.ts
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, Repository } from 'typeorm';
+import { Brackets, In, Repository } from 'typeorm';
 import dayjs from 'dayjs';
 
 import { User } from '../user/entities/user.entity';
@@ -14,6 +14,7 @@ import { QueryFindAllPointRequestDto } from './dto/req/query-find-all-point-requ
 import { ResponseDto } from '../../../shared/dto/response.dto';
 import { plainToInstance } from 'class-transformer';
 import { PointResponseDto } from './dto/res/point-response.dto';
+import { CipherUtils } from '../../../shared/utils/cipher.utils';
 
 @Injectable()
 export class PointService {
@@ -46,14 +47,50 @@ export class PointService {
    */
   async create(requestDto: CreatePointRequestDto) {
     // 🔹 1. userId 검증
-    await this.getUserOrThrow(requestDto.userId);
+    const user = await this.getUserOrThrow(requestDto.userId);
 
     // 🔹 2. 포인트 저장
     const entity = await this.pointRepository.save(requestDto.toEntity());
 
     return new ResponseDto(
-      plainToInstance(PointResponseDto, entity, {
-        excludeExtraneousValues: true,
+      plainToInstance(
+        PointResponseDto,
+        {
+          ...entity,
+          userName: user.name,
+          username: user.username,
+          userTel: await CipherUtils.decryptWithAES256CTR(user.tel),
+        },
+        {
+          excludeExtraneousValues: true,
+        },
+      ),
+    );
+  }
+
+  private async attachUserExtras(entities: Point[]) {
+    if (!entities.length) return [];
+
+    const userIds = Array.from(new Set(entities.map((e) => e.userId)));
+    const users = await this.userRepository.find({
+      where: { id: In(userIds) },
+    });
+
+    const userMap = new Map<number, User>(users.map((u) => [u.id, u]));
+
+    return Promise.all(
+      entities.map(async (entity) => {
+        const user = userMap.get(entity.userId);
+        const tel = user
+          ? await CipherUtils.decryptWithAES256CTR(user.tel)
+          : undefined;
+
+        return {
+          ...entity,
+          userName: user?.name,
+          username: user?.username,
+          userTel: tel,
+        };
       }),
     );
   }
@@ -95,9 +132,19 @@ export class PointService {
 
     // 🔹 검색어: 제목(title) 기준
     if (queries.search) {
-      qb.andWhere('point.title LIKE :search', {
-        search: `%${queries.search}%`,
-      });
+      qb.andWhere(
+        new Brackets((or) => {
+          or.where('point.title LIKE :search', {
+            search: `%${queries.search}%`,
+          })
+            .orWhere('user.name LIKE :search', {
+              search: `%${queries.search}%`,
+            })
+            .orWhere('user.username LIKE :search', {
+              search: `%${queries.search}%`,
+            });
+        }),
+      );
     }
 
     qb.orderBy('point.id', 'DESC')
@@ -105,9 +152,10 @@ export class PointService {
       .take(queries.getPagingProps().take);
 
     const [entities, totalCount] = await qb.getManyAndCount();
+    const entitiesWithExtras = await this.attachUserExtras(entities);
 
     return new ResponseDto(
-      plainToInstance(PointResponseDto, entities, {
+      plainToInstance(PointResponseDto, entitiesWithExtras, {
         excludeExtraneousValues: true,
       }),
       queries.getMeta(totalCount),
@@ -126,8 +174,10 @@ export class PointService {
       throw new NotFoundException(`해당 포인트를 찾을 수 없습니다. id=${id}`);
     }
 
+    const entityWithExtras = (await this.attachUserExtras([entity]))[0];
+
     return new ResponseDto(
-      plainToInstance(PointResponseDto, entity, {
+      plainToInstance(PointResponseDto, entityWithExtras, {
         excludeExtraneousValues: true,
       }),
     );
