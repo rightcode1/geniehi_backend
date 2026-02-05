@@ -1,0 +1,4 @@
+import { PageRequestDto } from '../../../../../shared/dto/page-request.dto';
+export declare class QueryAreaRequestDto extends PageRequestDto {
+    readonly si?: string;
+}
