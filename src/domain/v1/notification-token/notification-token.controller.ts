@@ -8,6 +8,7 @@ import {
   Delete,
   Req,
   Query,
+  BadRequestException,
 } from '@nestjs/common';
 import { NotificationTokenService } from './notification-token.service';
 import { CreateNotificationTokenRequestDto } from './dto/req/create-notification-token-request.dto';
@@ -148,7 +149,11 @@ export class NotificationTokenController {
   @CustomApiOkResponse(SendPushResponseDto)
   @AuthRoles(RoleEnum.BUSINESS)
   @Post('region-ad/send')
-  sendRegionAd(@Body() requestDto: RegionAdRequestDto) {
-    return this.notificationTokenService.sendRegionAd(requestDto);
+  sendRegionAd(@Req() request: CustomRequest, @Body() requestDto: RegionAdRequestDto) {
+    const userId = request.user?.sub;
+    if (!userId) {
+      throw new BadRequestException('userId가 없습니다.');
+    }
+    return this.notificationTokenService.sendRegionAd(requestDto, userId);
   }
 }

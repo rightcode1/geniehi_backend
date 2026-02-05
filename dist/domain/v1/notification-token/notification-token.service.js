@@ -29,14 +29,16 @@ const notification_log_entity_1 = require("../notification-log/entities/notifica
 const discount_entity_1 = require("../discount/entities/discount.entity");
 const area_entity_1 = require("../area/entities/area.entity");
 const region_ad_preview_response_dto_1 = require("./dto/res/region-ad-preview-response.dto");
+const point_entity_1 = require("../point/entities/point.entity");
 let NotificationTokenService = class NotificationTokenService {
-    constructor(notificationTokenRepository, regionSettingRepository, interestRepository, notificationLogRepository, discountRepository, areaRepository, firebaseAdminService) {
+    constructor(notificationTokenRepository, regionSettingRepository, interestRepository, notificationLogRepository, discountRepository, areaRepository, pointRepository, firebaseAdminService) {
         this.notificationTokenRepository = notificationTokenRepository;
         this.regionSettingRepository = regionSettingRepository;
         this.interestRepository = interestRepository;
         this.notificationLogRepository = notificationLogRepository;
         this.discountRepository = discountRepository;
         this.areaRepository = areaRepository;
+        this.pointRepository = pointRepository;
         this.firebaseAdminService = firebaseAdminService;
     }
     async create(requestDto, user) {
@@ -397,7 +399,7 @@ let NotificationTokenService = class NotificationTokenService {
         const res = await this._buildRegionAdTargets(dto);
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(region_ad_preview_response_dto_1.RegionAdPreviewResponseDto, { targetCount: res.tokens.length }, { excludeExtraneousValues: true }));
     }
-    async sendRegionAd(dto) {
+    async sendRegionAd(dto, userId) {
         const res = await this._buildRegionAdTargets(dto);
         const tokens = res.tokens;
         const discount = res.discount;
@@ -425,6 +427,15 @@ let NotificationTokenService = class NotificationTokenService {
             targetCount: tokens.length,
             successCount: pushResult.successCount,
         });
+        const normalizedRegions = this._normalizeRegions(dto.regions ?? []);
+        const regionName = normalizedRegions[0] ?? '광고';
+        const point = this.pointRepository.create({
+            userId,
+            title: `${regionName} 광고 사용`,
+            heartCount: 1,
+            status: '사용',
+        });
+        await this.pointRepository.save(point);
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(send_push_response_dto_1.SendPushResponseDto, {
             targetCount: tokens.length,
             successCount: pushResult.successCount,
@@ -442,7 +453,9 @@ exports.NotificationTokenService = NotificationTokenService = __decorate([
     __param(3, (0, typeorm_1.InjectRepository)(notification_log_entity_1.NotificationLog)),
     __param(4, (0, typeorm_1.InjectRepository)(discount_entity_1.Discount)),
     __param(5, (0, typeorm_1.InjectRepository)(area_entity_1.Area)),
+    __param(6, (0, typeorm_1.InjectRepository)(point_entity_1.Point)),
     __metadata("design:paramtypes", [typeorm_2.Repository,
+        typeorm_2.Repository,
         typeorm_2.Repository,
         typeorm_2.Repository,
         typeorm_2.Repository,

@@ -17,6 +17,7 @@ import { Discount } from '../discount/entities/discount.entity';
 import { Area } from '../area/entities/area.entity';
 import { RegionAdRequestDto } from './dto/req/region-ad-request.dto';
 import { RegionAdPreviewResponseDto } from './dto/res/region-ad-preview-response.dto';
+import { Point } from '../point/entities/point.entity';
 export declare class NotificationTokenService {
     private readonly notificationTokenRepository;
     private readonly regionSettingRepository;
@@ -24,8 +25,9 @@ export declare class NotificationTokenService {
     private readonly notificationLogRepository;
     private readonly discountRepository;
     private readonly areaRepository;
+    private readonly pointRepository;
     private readonly firebaseAdminService;
-    constructor(notificationTokenRepository: Repository<NotificationToken>, regionSettingRepository: Repository<NotificationTokenRegionSetting>, interestRepository: Repository<Interest>, notificationLogRepository: Repository<NotificationLog>, discountRepository: Repository<Discount>, areaRepository: Repository<Area>, firebaseAdminService: FirebaseAdminService);
+    constructor(notificationTokenRepository: Repository<NotificationToken>, regionSettingRepository: Repository<NotificationTokenRegionSetting>, interestRepository: Repository<Interest>, notificationLogRepository: Repository<NotificationLog>, discountRepository: Repository<Discount>, areaRepository: Repository<Area>, pointRepository: Repository<Point>, firebaseAdminService: FirebaseAdminService);
     create(requestDto: CreateNotificationTokenRequestDto, user?: CustomJwtPayload): Promise<ResponseDto<NotificationTokenResponseDto>>;
     findAll(user: CustomJwtPayload): Promise<ResponseDto<NotificationTokenResponseDto[]>>;
     remove(token: string): Promise<ResponseDto<NotificationTokenResponseDto>>;
@@ -42,5 +44,5 @@ export declare class NotificationTokenService {
     private _resolveDiscount;
     private _buildRegionAdTargets;
     previewRegionAd(dto: RegionAdRequestDto): Promise<ResponseDto<RegionAdPreviewResponseDto>>;
-    sendRegionAd(dto: RegionAdRequestDto): Promise<ResponseDto<SendPushResponseDto>>;
+    sendRegionAd(dto: RegionAdRequestDto, userId: number): Promise<ResponseDto<SendPushResponseDto>>;
 }

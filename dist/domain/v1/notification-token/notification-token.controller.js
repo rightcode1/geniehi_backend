@@ -60,8 +60,12 @@ let NotificationTokenController = class NotificationTokenController {
     previewRegionAd(requestDto) {
         return this.notificationTokenService.previewRegionAd(requestDto);
     }
-    sendRegionAd(requestDto) {
-        return this.notificationTokenService.sendRegionAd(requestDto);
+    sendRegionAd(request, requestDto) {
+        const userId = request.user?.sub;
+        if (!userId) {
+            throw new common_1.BadRequestException('userId가 없습니다.');
+        }
+        return this.notificationTokenService.sendRegionAd(requestDto, userId);
     }
 };
 exports.NotificationTokenController = NotificationTokenController;
@@ -189,9 +193,10 @@ __decorate([
     (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(send_push_response_dto_1.SendPushResponseDto),
     (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.BUSINESS),
     (0, common_1.Post)('region-ad/send'),
-    __param(0, (0, common_1.Body)()),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [region_ad_request_dto_1.RegionAdRequestDto]),
+    __metadata("design:paramtypes", [Object, region_ad_request_dto_1.RegionAdRequestDto]),
     __metadata("design:returntype", void 0)
 ], NotificationTokenController.prototype, "sendRegionAd", null);
 exports.NotificationTokenController = NotificationTokenController = __decorate([

@@ -10,6 +10,7 @@ import { FirebaseAdminService } from '../../../shared/lib/firebase-admin/firebas
 import { NotificationLog } from '../notification-log/entities/notification-log.entity';
 import { Discount } from '../discount/entities/discount.entity';
 import { Area } from '../area/entities/area.entity';
+import { Point } from '../point/entities/point.entity';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { Area } from '../area/entities/area.entity';
       NotificationLog,
       Discount,
       Area,
+      Point,
     ]),
   ],
   controllers: [NotificationTokenController],

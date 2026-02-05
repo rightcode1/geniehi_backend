@@ -21,5 +21,5 @@ export declare class NotificationTokenController {
     sendServicePush(requestDto: SendPushRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<SendPushResponseDto>>;
     sendServicePushAll(requestDto: SendPushRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<SendPushResponseDto>>;
     previewRegionAd(requestDto: RegionAdRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<RegionAdPreviewResponseDto>>;
-    sendRegionAd(requestDto: RegionAdRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<SendPushResponseDto>>;
+    sendRegionAd(request: CustomRequest, requestDto: RegionAdRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<SendPushResponseDto>>;
 }

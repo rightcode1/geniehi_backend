@@ -24,6 +24,7 @@ import { Discount } from '../discount/entities/discount.entity';
 import { Area } from '../area/entities/area.entity';
 import { RegionAdRequestDto } from './dto/req/region-ad-request.dto';
 import { RegionAdPreviewResponseDto } from './dto/res/region-ad-preview-response.dto';
+import { Point } from '../point/entities/point.entity';
 
 @Injectable()
 export class NotificationTokenService {
@@ -40,6 +41,8 @@ export class NotificationTokenService {
     private readonly discountRepository: Repository<Discount>,
     @InjectRepository(Area)
     private readonly areaRepository: Repository<Area>,
+    @InjectRepository(Point)
+    private readonly pointRepository: Repository<Point>,
     private readonly firebaseAdminService: FirebaseAdminService,
   ) {}
 
@@ -540,7 +543,7 @@ export class NotificationTokenService {
     );
   }
 
-  async sendRegionAd(dto: RegionAdRequestDto) {
+  async sendRegionAd(dto: RegionAdRequestDto, userId: number) {
     const res = await this._buildRegionAdTargets(dto);
     const tokens = res.tokens;
     const discount = res.discount;
@@ -579,6 +582,16 @@ export class NotificationTokenService {
       targetCount: tokens.length,
       successCount: pushResult.successCount,
     });
+
+    const normalizedRegions = this._normalizeRegions(dto.regions ?? []);
+    const regionName = normalizedRegions[0] ?? '광고';
+    const point = this.pointRepository.create({
+      userId,
+      title: `${regionName} 광고 사용`,
+      heartCount: 1,
+      status: '사용',
+    });
+    await this.pointRepository.save(point);
 
     return new ResponseDto(
       plainToInstance(SendPushResponseDto, {
