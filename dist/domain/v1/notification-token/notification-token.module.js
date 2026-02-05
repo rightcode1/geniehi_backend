@@ -37,6 +37,7 @@ exports.NotificationTokenModule = NotificationTokenModule = __decorate([
         ],
         controllers: [notification_token_controller_1.NotificationTokenController],
         providers: [notification_token_service_1.NotificationTokenService, firebase_admin_service_1.FirebaseAdminService],
+        exports: [notification_token_service_1.NotificationTokenService],
     })
 ], NotificationTokenModule);
 //# sourceMappingURL=notification-token.module.js.map

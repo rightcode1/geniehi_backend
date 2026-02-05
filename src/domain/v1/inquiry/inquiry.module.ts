@@ -4,9 +4,13 @@ import { User } from '../user/entities/user.entity';
 import { InquiryController } from './inquiry.controller';
 import { Inquiry } from './entities/inquiry.entity';
 import { InquiryService } from './inquiry.service';
+import { NotificationTokenModule } from '../notification-token/notification-token.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Inquiry, User])],
+  imports: [
+    TypeOrmModule.forFeature([Inquiry, User]),
+    NotificationTokenModule,
+  ],
   controllers: [InquiryController],
   providers: [InquiryService],
 })

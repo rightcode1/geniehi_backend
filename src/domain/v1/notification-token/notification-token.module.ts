@@ -26,5 +26,6 @@ import { Point } from '../point/entities/point.entity';
   ],
   controllers: [NotificationTokenController],
   providers: [NotificationTokenService, FirebaseAdminService],
+  exports: [NotificationTokenService],
 })
 export class NotificationTokenModule {}

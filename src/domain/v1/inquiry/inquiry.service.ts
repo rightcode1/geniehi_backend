@@ -10,6 +10,7 @@ import { InquiryResponseDto } from './dto/res/inquiry-response.dto';
 import { QueryFindAllInquiryRequestDto } from './dto/req/query-find-all-inquiry-request.dto';
 import dayjs from 'dayjs';
 import { Inquiry } from './entities/inquiry.entity';
+import { NotificationTokenService } from '../notification-token/notification-token.service';
 
 @Injectable()
 export class InquiryService {
@@ -18,6 +19,7 @@ export class InquiryService {
     private readonly userRepository: Repository<User>,
     @InjectRepository(Inquiry)
     private readonly inquiryRepository: Repository<Inquiry>,
+    private readonly notificationTokenService: NotificationTokenService,
   ) {}
 
   async create(requestDto: CreateInquiryRequestDto) {
@@ -108,8 +110,27 @@ export class InquiryService {
       throw new NotFoundException(`해당 관심을 찾을 수 없습니다. id=${id}`);
     }
 
+    const wasReplied = !!entity.replyContent;
+
     await this.inquiryRepository.update(id, requestDto);
     await entity.reload();
+
+    const isRepliedNow = !!entity.replyContent;
+
+    if (!wasReplied && isRepliedNow && entity.token) {
+      const message = '1:1 문의 답변이 작성되었습니다.';
+      const body = entity.replyTitle || entity.title || '문의 답변을 확인해주세요.';
+      await this.notificationTokenService.sendServicePush({
+        token: entity.token,
+        title: message,
+        message: body,
+        data: {
+          clickAction: 'inquiryDetail',
+          inquiryId: String(entity.id),
+          type: 'inquiry',
+        },
+      });
+    }
 
     return new ResponseDto(
       plainToInstance(InquiryResponseDto, entity, {

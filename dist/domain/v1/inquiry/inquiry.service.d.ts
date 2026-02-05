@@ -6,10 +6,12 @@ import { ResponseDto } from '../../../shared/dto/response.dto';
 import { InquiryResponseDto } from './dto/res/inquiry-response.dto';
 import { QueryFindAllInquiryRequestDto } from './dto/req/query-find-all-inquiry-request.dto';
 import { Inquiry } from './entities/inquiry.entity';
+import { NotificationTokenService } from '../notification-token/notification-token.service';
 export declare class InquiryService {
     private readonly userRepository;
     private readonly inquiryRepository;
-    constructor(userRepository: Repository<User>, inquiryRepository: Repository<Inquiry>);
+    private readonly notificationTokenService;
+    constructor(userRepository: Repository<User>, inquiryRepository: Repository<Inquiry>, notificationTokenService: NotificationTokenService);
     create(requestDto: CreateInquiryRequestDto): Promise<ResponseDto<InquiryResponseDto>>;
     findAll(queries: QueryFindAllInquiryRequestDto): Promise<ResponseDto<InquiryResponseDto[]>>;
     findOne(id: number): Promise<ResponseDto<InquiryResponseDto>>;

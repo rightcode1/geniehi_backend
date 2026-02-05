@@ -25,10 +25,12 @@ const class_transformer_1 = require("class-transformer");
 const inquiry_response_dto_1 = require("./dto/res/inquiry-response.dto");
 const dayjs_1 = __importDefault(require("dayjs"));
 const inquiry_entity_1 = require("./entities/inquiry.entity");
+const notification_token_service_1 = require("../notification-token/notification-token.service");
 let InquiryService = class InquiryService {
-    constructor(userRepository, inquiryRepository) {
+    constructor(userRepository, inquiryRepository, notificationTokenService) {
         this.userRepository = userRepository;
         this.inquiryRepository = inquiryRepository;
+        this.notificationTokenService = notificationTokenService;
     }
     async create(requestDto) {
         const entity = await this.inquiryRepository.save(requestDto.toEntity());
@@ -93,8 +95,24 @@ let InquiryService = class InquiryService {
         if (!entity) {
             throw new common_1.NotFoundException(`해당 관심을 찾을 수 없습니다. id=${id}`);
         }
+        const wasReplied = !!entity.replyContent;
         await this.inquiryRepository.update(id, requestDto);
         await entity.reload();
+        const isRepliedNow = !!entity.replyContent;
+        if (!wasReplied && isRepliedNow && entity.token) {
+            const message = '1:1 문의 답변이 작성되었습니다.';
+            const body = entity.replyTitle || entity.title || '문의 답변을 확인해주세요.';
+            await this.notificationTokenService.sendServicePush({
+                token: entity.token,
+                title: message,
+                message: body,
+                data: {
+                    clickAction: 'inquiryDetail',
+                    inquiryId: String(entity.id),
+                    type: 'inquiry',
+                },
+            });
+        }
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(inquiry_response_dto_1.InquiryResponseDto, entity, {
             excludeExtraneousValues: true,
         }));
@@ -116,6 +134,7 @@ exports.InquiryService = InquiryService = __decorate([
     __param(0, (0, typeorm_1.InjectRepository)(user_entity_1.User)),
     __param(1, (0, typeorm_1.InjectRepository)(inquiry_entity_1.Inquiry)),
     __metadata("design:paramtypes", [typeorm_2.Repository,
-        typeorm_2.Repository])
+        typeorm_2.Repository,
+        notification_token_service_1.NotificationTokenService])
 ], InquiryService);
 //# sourceMappingURL=inquiry.service.js.map

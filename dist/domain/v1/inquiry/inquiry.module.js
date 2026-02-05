@@ -13,12 +13,16 @@ const user_entity_1 = require("../user/entities/user.entity");
 const inquiry_controller_1 = require("./inquiry.controller");
 const inquiry_entity_1 = require("./entities/inquiry.entity");
 const inquiry_service_1 = require("./inquiry.service");
+const notification_token_module_1 = require("../notification-token/notification-token.module");
 let InquiryModule = class InquiryModule {
 };
 exports.InquiryModule = InquiryModule;
 exports.InquiryModule = InquiryModule = __decorate([
     (0, common_1.Module)({
-        imports: [typeorm_1.TypeOrmModule.forFeature([inquiry_entity_1.Inquiry, user_entity_1.User])],
+        imports: [
+            typeorm_1.TypeOrmModule.forFeature([inquiry_entity_1.Inquiry, user_entity_1.User]),
+            notification_token_module_1.NotificationTokenModule,
+        ],
         controllers: [inquiry_controller_1.InquiryController],
         providers: [inquiry_service_1.InquiryService],
     })
