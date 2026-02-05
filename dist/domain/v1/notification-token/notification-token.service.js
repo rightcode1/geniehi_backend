@@ -286,7 +286,7 @@ let NotificationTokenService = class NotificationTokenService {
     async _resolveDiscount(discountId) {
         const entity = await this.discountRepository.findOne({
             where: { id: discountId },
-            relations: { company: true },
+            relations: { company: true, images: true },
         });
         if (!entity) {
             throw new common_1.NotFoundException(`해당 할인 정보를 찾을 수 없습니다. discountId=${discountId}`);
@@ -417,10 +417,12 @@ let NotificationTokenService = class NotificationTokenService {
         }
         const title = '직할시 할인이 도착했어요';
         const body = `${discount.name} ${discount.discountPrice}원`;
+        const imageUrl = discount.images?.[0]?.url;
         const pushResult = await this.firebaseAdminService.appPush(body, tokens, {
             clickAction: 'discountDetail',
             storeId: String(discount.companyId),
             productId: String(discount.id),
+            ...(imageUrl ? { imageUrl: String(imageUrl) } : {}),
         }, title);
         await this.notificationLogRepository.save({
             message: `${title} | ${body}`,

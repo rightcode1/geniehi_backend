@@ -399,7 +399,7 @@ export class NotificationTokenService {
   private async _resolveDiscount(discountId: number) {
     const entity = await this.discountRepository.findOne({
       where: { id: discountId },
-      relations: { company: true },
+      relations: { company: true, images: true },
     });
     if (!entity) {
       throw new NotFoundException(
@@ -565,6 +565,7 @@ export class NotificationTokenService {
 
     const title = '직할시 할인이 도착했어요';
     const body = `${discount.name} ${discount.discountPrice}원`;
+    const imageUrl = discount.images?.[0]?.url;
 
     const pushResult = await this.firebaseAdminService.appPush(
       body,
@@ -573,6 +574,7 @@ export class NotificationTokenService {
         clickAction: 'discountDetail',
         storeId: String(discount.companyId),
         productId: String(discount.id),
+        ...(imageUrl ? { imageUrl: String(imageUrl) } : {}),
       },
       title,
     );
