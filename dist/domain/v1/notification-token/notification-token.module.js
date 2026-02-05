@@ -16,6 +16,8 @@ const notification_token_region_setting_entity_1 = require("./entities/notificat
 const interest_entity_1 = require("../interest/entities/interest.entity");
 const firebase_admin_service_1 = require("../../../shared/lib/firebase-admin/firebase-admin.service");
 const notification_log_entity_1 = require("../notification-log/entities/notification-log.entity");
+const discount_entity_1 = require("../discount/entities/discount.entity");
+const area_entity_1 = require("../area/entities/area.entity");
 let NotificationTokenModule = class NotificationTokenModule {
 };
 exports.NotificationTokenModule = NotificationTokenModule;
@@ -27,6 +29,8 @@ exports.NotificationTokenModule = NotificationTokenModule = __decorate([
                 notification_token_region_setting_entity_1.NotificationTokenRegionSetting,
                 interest_entity_1.Interest,
                 notification_log_entity_1.NotificationLog,
+                discount_entity_1.Discount,
+                area_entity_1.Area,
             ]),
         ],
         controllers: [notification_token_controller_1.NotificationTokenController],

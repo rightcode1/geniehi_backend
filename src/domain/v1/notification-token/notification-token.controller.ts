@@ -23,6 +23,8 @@ import { NotificationSettingsResponseDto } from './dto/res/notification-settings
 import { SendPushRequestDto } from './dto/req/send-push-request.dto';
 import { SendPushResponseDto } from './dto/res/send-push-response.dto';
 import { RoleEnum } from '../../../shared/enum/role.enum';
+import { RegionAdRequestDto } from './dto/req/region-ad-request.dto';
+import { RegionAdPreviewResponseDto } from './dto/res/region-ad-preview-response.dto';
 
 @ApiTags('NotificationToken - FCM 알림 토큰')
 @Controller('notification-token')
@@ -126,5 +128,27 @@ export class NotificationTokenController {
   @Post('admin/send-all')
   sendServicePushAll(@Body() requestDto: SendPushRequestDto) {
     return this.notificationTokenService.sendServicePushAll(requestDto);
+  }
+
+  @ApiOperation({
+    summary: '[BUSINESS] 지역 할인 광고 대상 수 조회',
+    description: '선택한 지역/거리 기준으로 광고 대상 토큰 수를 조회한다.',
+  })
+  @CustomApiOkResponse(RegionAdPreviewResponseDto)
+  @AuthRoles(RoleEnum.BUSINESS)
+  @Post('region-ad/preview')
+  previewRegionAd(@Body() requestDto: RegionAdRequestDto) {
+    return this.notificationTokenService.previewRegionAd(requestDto);
+  }
+
+  @ApiOperation({
+    summary: '[BUSINESS] 지역 할인 광고 발송',
+    description: '선택한 지역/거리 기준으로 광고 푸시를 발송한다.',
+  })
+  @CustomApiOkResponse(SendPushResponseDto)
+  @AuthRoles(RoleEnum.BUSINESS)
+  @Post('region-ad/send')
+  sendRegionAd(@Body() requestDto: RegionAdRequestDto) {
+    return this.notificationTokenService.sendRegionAd(requestDto);
   }
 }

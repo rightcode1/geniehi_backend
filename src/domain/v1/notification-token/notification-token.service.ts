@@ -7,7 +7,7 @@ import { CreateNotificationTokenRequestDto } from './dto/req/create-notification
 import { CustomJwtPayload } from '../../../shared/interface/jwt-payload.interface';
 import { InjectRepository } from '@nestjs/typeorm';
 import { NotificationToken } from './entities/notification-token.entity';
-import { Repository } from 'typeorm';
+import { Brackets, In, Repository } from 'typeorm';
 import { ResponseDto } from '../../../shared/dto/response.dto';
 import { plainToInstance } from 'class-transformer';
 import { NotificationTokenResponseDto } from './dto/res/notification-token-response.dto';
@@ -20,6 +20,10 @@ import { FirebaseAdminService } from '../../../shared/lib/firebase-admin/firebas
 import { SendPushRequestDto } from './dto/req/send-push-request.dto';
 import { SendPushResponseDto } from './dto/res/send-push-response.dto';
 import { NotificationLog } from '../notification-log/entities/notification-log.entity';
+import { Discount } from '../discount/entities/discount.entity';
+import { Area } from '../area/entities/area.entity';
+import { RegionAdRequestDto } from './dto/req/region-ad-request.dto';
+import { RegionAdPreviewResponseDto } from './dto/res/region-ad-preview-response.dto';
 
 @Injectable()
 export class NotificationTokenService {
@@ -32,6 +36,10 @@ export class NotificationTokenService {
     private readonly interestRepository: Repository<Interest>,
     @InjectRepository(NotificationLog)
     private readonly notificationLogRepository: Repository<NotificationLog>,
+    @InjectRepository(Discount)
+    private readonly discountRepository: Repository<Discount>,
+    @InjectRepository(Area)
+    private readonly areaRepository: Repository<Area>,
     private readonly firebaseAdminService: FirebaseAdminService,
   ) {}
 
@@ -214,6 +222,7 @@ export class NotificationTokenService {
       requestDto.message,
       [tokenEntity.token],
       requestDto.data,
+      requestDto.title,
     );
 
     await this.notificationLogRepository.save({
@@ -265,10 +274,308 @@ export class NotificationTokenService {
       requestDto.message,
       tokens,
       requestDto.data,
+      requestDto.title,
     );
 
     await this.notificationLogRepository.save({
       message: requestDto.message,
+      targetCount: tokens.length,
+      successCount: pushResult.successCount,
+    });
+
+    return new ResponseDto(
+      plainToInstance(SendPushResponseDto, {
+        targetCount: tokens.length,
+        successCount: pushResult.successCount,
+        failureCount: pushResult.failureCount,
+        errorCodes: pushResult.errorCodes,
+      }),
+    );
+  }
+
+  // --------------------------------------------------------------------------
+  // 지역 할인 광고 (BUSINESS)
+  // --------------------------------------------------------------------------
+
+  private _normalizeRegions(regions: string[]) {
+    const out: string[] = [];
+    for (const r of regions) {
+      if (!r) continue;
+      const parts = r
+        .split(',')
+        .map((v) => v.trim())
+        .filter((v) => v.length > 0);
+      out.push(...parts);
+    }
+    return Array.from(new Set(out));
+  }
+
+  private _parseRegion(region: string) {
+    const parts = region.trim().split(' ').filter(Boolean);
+    if (parts.length < 2) {
+      return { si: region.trim(), gu: '' };
+    }
+    return { si: parts[0], gu: parts.slice(1).join(' ') };
+  }
+
+  private _distanceKm(
+    lat1: number,
+    lon1: number,
+    lat2: number,
+    lon2: number,
+  ) {
+    const toRad = (v: number) => (v * Math.PI) / 180;
+    const R = 6371;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(lat1)) *
+        Math.cos(toRad(lat2)) *
+        Math.sin(dLon / 2) ** 2;
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+  }
+
+  private async _filterRegionsByDistance(
+    regions: string[],
+    distanceKm: number | undefined,
+    centerLat: number,
+    centerLng: number,
+  ) {
+    if (distanceKm == null) return regions;
+    const targetRegions = this._normalizeRegions(regions);
+    if (targetRegions.length === 0) return [];
+
+    const pairs = targetRegions
+      .map((r) => ({ region: r, ...this._parseRegion(r) }))
+      .filter((p) => p.si.length > 0);
+
+    if (pairs.length === 0) return [];
+
+    const qb = this.areaRepository.createQueryBuilder('area');
+    pairs.forEach((p, idx) => {
+      const siKey = `si${idx}`;
+      const guKey = `gu${idx}`;
+      if (p.gu) {
+        qb.orWhere(`(area.si = :${siKey} AND area.gu = :${guKey})`, {
+          [siKey]: p.si,
+          [guKey]: p.gu,
+        });
+      } else {
+        qb.orWhere(`(area.si = :${siKey})`, {
+          [siKey]: p.si,
+        });
+      }
+    });
+
+    const areas = await qb.getMany();
+    const areaMap = new Map(
+      areas.map((a) => [`${a.si} ${a.gu}`.trim(), a]),
+    );
+
+    const filtered: string[] = [];
+    for (const p of pairs) {
+      const key = `${p.si} ${p.gu}`.trim();
+      const area = areaMap.get(key);
+      if (!area) continue;
+      const d = this._distanceKm(
+        centerLat,
+        centerLng,
+        area.latitude,
+        area.longitude,
+      );
+      if (d <= distanceKm) {
+        filtered.push(p.region);
+      }
+    }
+
+    return Array.from(new Set(filtered));
+  }
+
+  private async _resolveDiscount(discountId: number) {
+    const entity = await this.discountRepository.findOne({
+      where: { id: discountId },
+      relations: { company: true },
+    });
+    if (!entity) {
+      throw new NotFoundException(
+        `해당 할인 정보를 찾을 수 없습니다. discountId=${discountId}`,
+      );
+    }
+    if (!entity.company) {
+      throw new NotFoundException(
+        `해당 할인에 연결된 업체 정보를 찾을 수 없습니다. discountId=${discountId}`,
+      );
+    }
+    return entity;
+  }
+
+  private async _buildRegionAdTargets(dto: RegionAdRequestDto) {
+    const discount = await this._resolveDiscount(dto.discountId);
+    const centerLat = discount.company.latitude;
+    const centerLng = discount.company.longitude;
+
+    const normalizedRegions = this._normalizeRegions(dto.regions ?? []);
+    const filteredRegions = await this._filterRegionsByDistance(
+      normalizedRegions,
+      dto.distanceKm,
+      centerLat,
+      centerLng,
+    );
+
+    if (filteredRegions.length === 0) {
+      return {
+        discount,
+        regions: [],
+        tokens: [],
+      };
+    }
+
+    const interestQb = this.interestRepository
+      .createQueryBuilder('interest')
+      .select(['interest.token', 'interest.region'])
+      .where('interest.token IS NOT NULL');
+
+    interestQb.andWhere(
+      new Brackets((or) => {
+        filteredRegions.forEach((r, idx) => {
+          or.orWhere(`interest.region LIKE :r${idx}`, {
+            [`r${idx}`]: `%${r}%`,
+          });
+        });
+      }),
+    );
+
+    const interestRows = await interestQb.getRawMany<{
+      interest_token: string;
+      interest_region: string;
+    }>();
+
+    const regionSet = new Set(filteredRegions);
+    const tokenRegions = new Map<string, Set<string>>();
+    for (const row of interestRows) {
+      const token = row.interest_token;
+      if (!token) continue;
+      const regions = (row.interest_region ?? '')
+        .split(',')
+        .map((v) => v.trim())
+        .filter(Boolean);
+      for (const r of regions) {
+        if (!regionSet.has(r)) continue;
+        const set = tokenRegions.get(token) ?? new Set<string>();
+        set.add(r);
+        tokenRegions.set(token, set);
+      }
+    }
+
+    const candidateTokens = Array.from(tokenRegions.keys());
+    if (candidateTokens.length === 0) {
+      return {
+        discount,
+        regions: filteredRegions,
+        tokens: [],
+      };
+    }
+
+    const tokenEntities = await this.notificationTokenRepository.find({
+      where: { token: In(candidateTokens) },
+    });
+    const enabledTokens = tokenEntities
+      .filter((t) => (t.allEnabled ?? true) && (t.serviceEnabled ?? true))
+      .map((t) => t.token);
+
+    if (enabledTokens.length === 0) {
+      return {
+        discount,
+        regions: filteredRegions,
+        tokens: [],
+      };
+    }
+
+    const regionSettings = await this.regionSettingRepository.find({
+      where: {
+        token: In(enabledTokens),
+        region: In(filteredRegions),
+      },
+    });
+    const settingMap = new Map<string, Map<string, boolean>>();
+    for (const s of regionSettings) {
+      const map = settingMap.get(s.token) ?? new Map<string, boolean>();
+      map.set(s.region, s.enabled);
+      settingMap.set(s.token, map);
+    }
+
+    const finalTokens: string[] = [];
+    for (const token of enabledTokens) {
+      const regions = tokenRegions.get(token);
+      if (!regions || regions.size === 0) continue;
+      const setting = settingMap.get(token);
+
+      let ok = false;
+      for (const r of regions) {
+        const enabled = setting?.get(r);
+        if (enabled === false) continue;
+        ok = true;
+        break;
+      }
+      if (ok) finalTokens.push(token);
+    }
+
+    return {
+      discount,
+      regions: filteredRegions,
+      tokens: finalTokens,
+    };
+  }
+
+  async previewRegionAd(dto: RegionAdRequestDto) {
+    const res = await this._buildRegionAdTargets(dto);
+    return new ResponseDto(
+      plainToInstance(
+        RegionAdPreviewResponseDto,
+        { targetCount: res.tokens.length },
+        { excludeExtraneousValues: true },
+      ),
+    );
+  }
+
+  async sendRegionAd(dto: RegionAdRequestDto) {
+    const res = await this._buildRegionAdTargets(dto);
+    const tokens = res.tokens;
+    const discount = res.discount;
+
+    if (tokens.length === 0) {
+      await this.notificationLogRepository.save({
+        message: '[광고] 대상 없음',
+        targetCount: 0,
+        successCount: 0,
+      });
+      return new ResponseDto(
+        plainToInstance(SendPushResponseDto, {
+          targetCount: 0,
+          successCount: 0,
+          failureCount: 0,
+        }),
+      );
+    }
+
+    const title = '직할시 할인이 도착했어요';
+    const body = `${discount.name} ${discount.discountPrice}원`;
+
+    const pushResult = await this.firebaseAdminService.appPush(
+      body,
+      tokens,
+      {
+        clickAction: 'discountDetail',
+        storeId: String(discount.companyId),
+        productId: String(discount.id),
+      },
+      title,
+    );
+
+    await this.notificationLogRepository.save({
+      message: `${title} | ${body}`,
       targetCount: tokens.length,
       successCount: pushResult.successCount,
     });

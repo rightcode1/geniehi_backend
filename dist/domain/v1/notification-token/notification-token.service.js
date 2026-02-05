@@ -26,12 +26,17 @@ const notification_settings_response_dto_1 = require("./dto/res/notification-set
 const firebase_admin_service_1 = require("../../../shared/lib/firebase-admin/firebase-admin.service");
 const send_push_response_dto_1 = require("./dto/res/send-push-response.dto");
 const notification_log_entity_1 = require("../notification-log/entities/notification-log.entity");
+const discount_entity_1 = require("../discount/entities/discount.entity");
+const area_entity_1 = require("../area/entities/area.entity");
+const region_ad_preview_response_dto_1 = require("./dto/res/region-ad-preview-response.dto");
 let NotificationTokenService = class NotificationTokenService {
-    constructor(notificationTokenRepository, regionSettingRepository, interestRepository, notificationLogRepository, firebaseAdminService) {
+    constructor(notificationTokenRepository, regionSettingRepository, interestRepository, notificationLogRepository, discountRepository, areaRepository, firebaseAdminService) {
         this.notificationTokenRepository = notificationTokenRepository;
         this.regionSettingRepository = regionSettingRepository;
         this.interestRepository = interestRepository;
         this.notificationLogRepository = notificationLogRepository;
+        this.discountRepository = discountRepository;
+        this.areaRepository = areaRepository;
         this.firebaseAdminService = firebaseAdminService;
     }
     async create(requestDto, user) {
@@ -154,7 +159,7 @@ let NotificationTokenService = class NotificationTokenService {
                 failureCount: 0,
             }));
         }
-        const pushResult = await this.firebaseAdminService.appPush(requestDto.message, [tokenEntity.token], requestDto.data);
+        const pushResult = await this.firebaseAdminService.appPush(requestDto.message, [tokenEntity.token], requestDto.data, requestDto.title);
         await this.notificationLogRepository.save({
             message: requestDto.message,
             targetCount: 1,
@@ -189,9 +194,234 @@ let NotificationTokenService = class NotificationTokenService {
                 failureCount: 0,
             }));
         }
-        const pushResult = await this.firebaseAdminService.appPush(requestDto.message, tokens, requestDto.data);
+        const pushResult = await this.firebaseAdminService.appPush(requestDto.message, tokens, requestDto.data, requestDto.title);
         await this.notificationLogRepository.save({
             message: requestDto.message,
+            targetCount: tokens.length,
+            successCount: pushResult.successCount,
+        });
+        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(send_push_response_dto_1.SendPushResponseDto, {
+            targetCount: tokens.length,
+            successCount: pushResult.successCount,
+            failureCount: pushResult.failureCount,
+            errorCodes: pushResult.errorCodes,
+        }));
+    }
+    _normalizeRegions(regions) {
+        const out = [];
+        for (const r of regions) {
+            if (!r)
+                continue;
+            const parts = r
+                .split(',')
+                .map((v) => v.trim())
+                .filter((v) => v.length > 0);
+            out.push(...parts);
+        }
+        return Array.from(new Set(out));
+    }
+    _parseRegion(region) {
+        const parts = region.trim().split(' ').filter(Boolean);
+        if (parts.length < 2) {
+            return { si: region.trim(), gu: '' };
+        }
+        return { si: parts[0], gu: parts.slice(1).join(' ') };
+    }
+    _distanceKm(lat1, lon1, lat2, lon2) {
+        const toRad = (v) => (v * Math.PI) / 180;
+        const R = 6371;
+        const dLat = toRad(lat2 - lat1);
+        const dLon = toRad(lon2 - lon1);
+        const a = Math.sin(dLat / 2) ** 2 +
+            Math.cos(toRad(lat1)) *
+                Math.cos(toRad(lat2)) *
+                Math.sin(dLon / 2) ** 2;
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return R * c;
+    }
+    async _filterRegionsByDistance(regions, distanceKm, centerLat, centerLng) {
+        if (distanceKm == null)
+            return regions;
+        const targetRegions = this._normalizeRegions(regions);
+        if (targetRegions.length === 0)
+            return [];
+        const pairs = targetRegions
+            .map((r) => ({ region: r, ...this._parseRegion(r) }))
+            .filter((p) => p.si.length > 0);
+        if (pairs.length === 0)
+            return [];
+        const qb = this.areaRepository.createQueryBuilder('area');
+        pairs.forEach((p, idx) => {
+            const siKey = `si${idx}`;
+            const guKey = `gu${idx}`;
+            if (p.gu) {
+                qb.orWhere(`(area.si = :${siKey} AND area.gu = :${guKey})`, {
+                    [siKey]: p.si,
+                    [guKey]: p.gu,
+                });
+            }
+            else {
+                qb.orWhere(`(area.si = :${siKey})`, {
+                    [siKey]: p.si,
+                });
+            }
+        });
+        const areas = await qb.getMany();
+        const areaMap = new Map(areas.map((a) => [`${a.si} ${a.gu}`.trim(), a]));
+        const filtered = [];
+        for (const p of pairs) {
+            const key = `${p.si} ${p.gu}`.trim();
+            const area = areaMap.get(key);
+            if (!area)
+                continue;
+            const d = this._distanceKm(centerLat, centerLng, area.latitude, area.longitude);
+            if (d <= distanceKm) {
+                filtered.push(p.region);
+            }
+        }
+        return Array.from(new Set(filtered));
+    }
+    async _resolveDiscount(discountId) {
+        const entity = await this.discountRepository.findOne({
+            where: { id: discountId },
+            relations: { company: true },
+        });
+        if (!entity) {
+            throw new common_1.NotFoundException(`해당 할인 정보를 찾을 수 없습니다. discountId=${discountId}`);
+        }
+        if (!entity.company) {
+            throw new common_1.NotFoundException(`해당 할인에 연결된 업체 정보를 찾을 수 없습니다. discountId=${discountId}`);
+        }
+        return entity;
+    }
+    async _buildRegionAdTargets(dto) {
+        const discount = await this._resolveDiscount(dto.discountId);
+        const centerLat = discount.company.latitude;
+        const centerLng = discount.company.longitude;
+        const normalizedRegions = this._normalizeRegions(dto.regions ?? []);
+        const filteredRegions = await this._filterRegionsByDistance(normalizedRegions, dto.distanceKm, centerLat, centerLng);
+        if (filteredRegions.length === 0) {
+            return {
+                discount,
+                regions: [],
+                tokens: [],
+            };
+        }
+        const interestQb = this.interestRepository
+            .createQueryBuilder('interest')
+            .select(['interest.token', 'interest.region'])
+            .where('interest.token IS NOT NULL');
+        interestQb.andWhere(new typeorm_2.Brackets((or) => {
+            filteredRegions.forEach((r, idx) => {
+                or.orWhere(`interest.region LIKE :r${idx}`, {
+                    [`r${idx}`]: `%${r}%`,
+                });
+            });
+        }));
+        const interestRows = await interestQb.getRawMany();
+        const regionSet = new Set(filteredRegions);
+        const tokenRegions = new Map();
+        for (const row of interestRows) {
+            const token = row.interest_token;
+            if (!token)
+                continue;
+            const regions = (row.interest_region ?? '')
+                .split(',')
+                .map((v) => v.trim())
+                .filter(Boolean);
+            for (const r of regions) {
+                if (!regionSet.has(r))
+                    continue;
+                const set = tokenRegions.get(token) ?? new Set();
+                set.add(r);
+                tokenRegions.set(token, set);
+            }
+        }
+        const candidateTokens = Array.from(tokenRegions.keys());
+        if (candidateTokens.length === 0) {
+            return {
+                discount,
+                regions: filteredRegions,
+                tokens: [],
+            };
+        }
+        const tokenEntities = await this.notificationTokenRepository.find({
+            where: { token: (0, typeorm_2.In)(candidateTokens) },
+        });
+        const enabledTokens = tokenEntities
+            .filter((t) => (t.allEnabled ?? true) && (t.serviceEnabled ?? true))
+            .map((t) => t.token);
+        if (enabledTokens.length === 0) {
+            return {
+                discount,
+                regions: filteredRegions,
+                tokens: [],
+            };
+        }
+        const regionSettings = await this.regionSettingRepository.find({
+            where: {
+                token: (0, typeorm_2.In)(enabledTokens),
+                region: (0, typeorm_2.In)(filteredRegions),
+            },
+        });
+        const settingMap = new Map();
+        for (const s of regionSettings) {
+            const map = settingMap.get(s.token) ?? new Map();
+            map.set(s.region, s.enabled);
+            settingMap.set(s.token, map);
+        }
+        const finalTokens = [];
+        for (const token of enabledTokens) {
+            const regions = tokenRegions.get(token);
+            if (!regions || regions.size === 0)
+                continue;
+            const setting = settingMap.get(token);
+            let ok = false;
+            for (const r of regions) {
+                const enabled = setting?.get(r);
+                if (enabled === false)
+                    continue;
+                ok = true;
+                break;
+            }
+            if (ok)
+                finalTokens.push(token);
+        }
+        return {
+            discount,
+            regions: filteredRegions,
+            tokens: finalTokens,
+        };
+    }
+    async previewRegionAd(dto) {
+        const res = await this._buildRegionAdTargets(dto);
+        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(region_ad_preview_response_dto_1.RegionAdPreviewResponseDto, { targetCount: res.tokens.length }, { excludeExtraneousValues: true }));
+    }
+    async sendRegionAd(dto) {
+        const res = await this._buildRegionAdTargets(dto);
+        const tokens = res.tokens;
+        const discount = res.discount;
+        if (tokens.length === 0) {
+            await this.notificationLogRepository.save({
+                message: '[광고] 대상 없음',
+                targetCount: 0,
+                successCount: 0,
+            });
+            return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(send_push_response_dto_1.SendPushResponseDto, {
+                targetCount: 0,
+                successCount: 0,
+                failureCount: 0,
+            }));
+        }
+        const title = '직할시 할인이 도착했어요';
+        const body = `${discount.name} ${discount.discountPrice}원`;
+        const pushResult = await this.firebaseAdminService.appPush(body, tokens, {
+            clickAction: 'discountDetail',
+            storeId: String(discount.companyId),
+            productId: String(discount.id),
+        }, title);
+        await this.notificationLogRepository.save({
+            message: `${title} | ${body}`,
             targetCount: tokens.length,
             successCount: pushResult.successCount,
         });
@@ -210,7 +440,11 @@ exports.NotificationTokenService = NotificationTokenService = __decorate([
     __param(1, (0, typeorm_1.InjectRepository)(notification_token_region_setting_entity_1.NotificationTokenRegionSetting)),
     __param(2, (0, typeorm_1.InjectRepository)(interest_entity_1.Interest)),
     __param(3, (0, typeorm_1.InjectRepository)(notification_log_entity_1.NotificationLog)),
+    __param(4, (0, typeorm_1.InjectRepository)(discount_entity_1.Discount)),
+    __param(5, (0, typeorm_1.InjectRepository)(area_entity_1.Area)),
     __metadata("design:paramtypes", [typeorm_2.Repository,
+        typeorm_2.Repository,
+        typeorm_2.Repository,
         typeorm_2.Repository,
         typeorm_2.Repository,
         typeorm_2.Repository,

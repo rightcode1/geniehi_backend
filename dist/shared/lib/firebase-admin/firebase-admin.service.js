@@ -44,7 +44,7 @@ const common_1 = require("@nestjs/common");
 const admin = __importStar(require("firebase-admin"));
 const common_utils_1 = require("../../utils/common.utils");
 let FirebaseAdminService = class FirebaseAdminService {
-    async appPush(message, registrationTokens, data) {
+    async appPush(message, registrationTokens, data, title) {
         try {
             let chunks;
             let successCount = 0;
@@ -55,7 +55,7 @@ let FirebaseAdminService = class FirebaseAdminService {
             }
             if (chunks?.length > 0) {
                 for (const tokens of chunks) {
-                    const res = await this.appPush(message, tokens, data);
+                    const res = await this.appPush(message, tokens, data, title);
                     successCount += res.successCount;
                     failureCount += res.failureCount;
                     errorCodes.push(...res.errorCodes);
@@ -64,6 +64,7 @@ let FirebaseAdminService = class FirebaseAdminService {
             else {
                 const msg = {
                     notification: {
+                        ...(title ? { title } : {}),
                         body: message,
                     },
                     tokens: registrationTokens,

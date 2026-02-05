@@ -13,13 +13,19 @@ import { FirebaseAdminService } from '../../../shared/lib/firebase-admin/firebas
 import { SendPushRequestDto } from './dto/req/send-push-request.dto';
 import { SendPushResponseDto } from './dto/res/send-push-response.dto';
 import { NotificationLog } from '../notification-log/entities/notification-log.entity';
+import { Discount } from '../discount/entities/discount.entity';
+import { Area } from '../area/entities/area.entity';
+import { RegionAdRequestDto } from './dto/req/region-ad-request.dto';
+import { RegionAdPreviewResponseDto } from './dto/res/region-ad-preview-response.dto';
 export declare class NotificationTokenService {
     private readonly notificationTokenRepository;
     private readonly regionSettingRepository;
     private readonly interestRepository;
     private readonly notificationLogRepository;
+    private readonly discountRepository;
+    private readonly areaRepository;
     private readonly firebaseAdminService;
-    constructor(notificationTokenRepository: Repository<NotificationToken>, regionSettingRepository: Repository<NotificationTokenRegionSetting>, interestRepository: Repository<Interest>, notificationLogRepository: Repository<NotificationLog>, firebaseAdminService: FirebaseAdminService);
+    constructor(notificationTokenRepository: Repository<NotificationToken>, regionSettingRepository: Repository<NotificationTokenRegionSetting>, interestRepository: Repository<Interest>, notificationLogRepository: Repository<NotificationLog>, discountRepository: Repository<Discount>, areaRepository: Repository<Area>, firebaseAdminService: FirebaseAdminService);
     create(requestDto: CreateNotificationTokenRequestDto, user?: CustomJwtPayload): Promise<ResponseDto<NotificationTokenResponseDto>>;
     findAll(user: CustomJwtPayload): Promise<ResponseDto<NotificationTokenResponseDto[]>>;
     remove(token: string): Promise<ResponseDto<NotificationTokenResponseDto>>;
@@ -29,4 +35,12 @@ export declare class NotificationTokenService {
     updateRegionSettings(requestDto: UpdateNotificationRegionSettingsRequestDto): Promise<ResponseDto<NotificationSettingsResponseDto>>;
     sendServicePush(requestDto: SendPushRequestDto): Promise<ResponseDto<SendPushResponseDto>>;
     sendServicePushAll(requestDto: SendPushRequestDto): Promise<ResponseDto<SendPushResponseDto>>;
+    private _normalizeRegions;
+    private _parseRegion;
+    private _distanceKm;
+    private _filterRegionsByDistance;
+    private _resolveDiscount;
+    private _buildRegionAdTargets;
+    previewRegionAd(dto: RegionAdRequestDto): Promise<ResponseDto<RegionAdPreviewResponseDto>>;
+    sendRegionAd(dto: RegionAdRequestDto): Promise<ResponseDto<SendPushResponseDto>>;
 }

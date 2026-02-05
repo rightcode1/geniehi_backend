@@ -8,6 +8,8 @@ import { NotificationTokenRegionSetting } from './entities/notification-token-re
 import { Interest } from '../interest/entities/interest.entity';
 import { FirebaseAdminService } from '../../../shared/lib/firebase-admin/firebase-admin.service';
 import { NotificationLog } from '../notification-log/entities/notification-log.entity';
+import { Discount } from '../discount/entities/discount.entity';
+import { Area } from '../area/entities/area.entity';
 
 @Module({
   imports: [
@@ -16,6 +18,8 @@ import { NotificationLog } from '../notification-log/entities/notification-log.e
       NotificationTokenRegionSetting,
       Interest,
       NotificationLog,
+      Discount,
+      Area,
     ]),
   ],
   controllers: [NotificationTokenController],

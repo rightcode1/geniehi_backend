@@ -27,6 +27,8 @@ const notification_settings_response_dto_1 = require("./dto/res/notification-set
 const send_push_request_dto_1 = require("./dto/req/send-push-request.dto");
 const send_push_response_dto_1 = require("./dto/res/send-push-response.dto");
 const role_enum_1 = require("../../../shared/enum/role.enum");
+const region_ad_request_dto_1 = require("./dto/req/region-ad-request.dto");
+const region_ad_preview_response_dto_1 = require("./dto/res/region-ad-preview-response.dto");
 let NotificationTokenController = class NotificationTokenController {
     constructor(notificationTokenService) {
         this.notificationTokenService = notificationTokenService;
@@ -54,6 +56,12 @@ let NotificationTokenController = class NotificationTokenController {
     }
     sendServicePushAll(requestDto) {
         return this.notificationTokenService.sendServicePushAll(requestDto);
+    }
+    previewRegionAd(requestDto) {
+        return this.notificationTokenService.previewRegionAd(requestDto);
+    }
+    sendRegionAd(requestDto) {
+        return this.notificationTokenService.sendRegionAd(requestDto);
     }
 };
 exports.NotificationTokenController = NotificationTokenController;
@@ -160,6 +168,32 @@ __decorate([
     __metadata("design:paramtypes", [send_push_request_dto_1.SendPushRequestDto]),
     __metadata("design:returntype", void 0)
 ], NotificationTokenController.prototype, "sendServicePushAll", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[BUSINESS] 지역 할인 광고 대상 수 조회',
+        description: '선택한 지역/거리 기준으로 광고 대상 토큰 수를 조회한다.',
+    }),
+    (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(region_ad_preview_response_dto_1.RegionAdPreviewResponseDto),
+    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.BUSINESS),
+    (0, common_1.Post)('region-ad/preview'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [region_ad_request_dto_1.RegionAdRequestDto]),
+    __metadata("design:returntype", void 0)
+], NotificationTokenController.prototype, "previewRegionAd", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[BUSINESS] 지역 할인 광고 발송',
+        description: '선택한 지역/거리 기준으로 광고 푸시를 발송한다.',
+    }),
+    (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(send_push_response_dto_1.SendPushResponseDto),
+    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.BUSINESS),
+    (0, common_1.Post)('region-ad/send'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [region_ad_request_dto_1.RegionAdRequestDto]),
+    __metadata("design:returntype", void 0)
+], NotificationTokenController.prototype, "sendRegionAd", null);
 exports.NotificationTokenController = NotificationTokenController = __decorate([
     (0, swagger_1.ApiTags)('NotificationToken - FCM 알림 토큰'),
     (0, common_1.Controller)('notification-token'),

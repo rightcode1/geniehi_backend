@@ -14,6 +14,7 @@ export class FirebaseAdminService {
     message: string,
     registrationTokens: string[],
     data?: any,
+    title?: string,
   ): Promise<AppPushResult> {
     try {
       let chunks;
@@ -26,7 +27,7 @@ export class FirebaseAdminService {
       // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
       if (chunks?.length > 0) {
         for (const tokens of chunks) {
-          const res = await this.appPush(message, tokens, data);
+          const res = await this.appPush(message, tokens, data, title);
           successCount += res.successCount;
           failureCount += res.failureCount;
           errorCodes.push(...res.errorCodes);
@@ -34,6 +35,7 @@ export class FirebaseAdminService {
       } else {
         const msg: any = {
           notification: {
+            ...(title ? { title } : {}),
             body: message,
           },
           tokens: registrationTokens,
