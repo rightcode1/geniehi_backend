@@ -38,6 +38,12 @@ let AreaController = class AreaController {
     findNearby(queries) {
         return this.areaService.findNearby(queries);
     }
+    importSgisDong() {
+        return this.areaService.importSgisDong();
+    }
+    removeWithoutDong() {
+        return this.areaService.removeWithoutDong();
+    }
     findOne(id) {
         return this.areaService.findOne(+id);
     }
@@ -88,6 +94,28 @@ __decorate([
     __metadata("design:paramtypes", [query_area_near_request_dto_1.QueryAreaNearRequestDto]),
     __metadata("design:returntype", void 0)
 ], AreaController.prototype, "findNearby", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[PUBLIC] SGIS 동 중심좌표 반영',
+        description: 'sgis_* 원천 테이블을 사용해 area 테이블에 동 중심좌표를 반영한다.',
+    }),
+    (0, auth_decorator_1.AuthPublic)(),
+    (0, common_1.Post)('import-sgis-dong'),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", void 0)
+], AreaController.prototype, "importSgisDong", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[PUBLIC] 동 없는 지역 삭제',
+        description: 'area 테이블에서 dong이 비어있는 데이터를 삭제한다.',
+    }),
+    (0, auth_decorator_1.AuthPublic)(),
+    (0, common_1.Delete)('without-dong'),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", void 0)
+], AreaController.prototype, "removeWithoutDong", null);
 __decorate([
     (0, swagger_1.ApiOperation)({
         summary: '[USER] 지역 상세보기',

@@ -59,6 +59,26 @@ export class AreaController {
   }
 
   @ApiOperation({
+    summary: '[PUBLIC] SGIS 동 중심좌표 반영',
+    description: 'sgis_* 원천 테이블을 사용해 area 테이블에 동 중심좌표를 반영한다.',
+  })
+  @AuthPublic()
+  @Post('import-sgis-dong')
+  importSgisDong() {
+    return this.areaService.importSgisDong();
+  }
+
+  @ApiOperation({
+    summary: '[PUBLIC] 동 없는 지역 삭제',
+    description: 'area 테이블에서 dong이 비어있는 데이터를 삭제한다.',
+  })
+  @AuthPublic()
+  @Delete('without-dong')
+  removeWithoutDong() {
+    return this.areaService.removeWithoutDong();
+  }
+
+  @ApiOperation({
     summary: '[USER] 지역 상세보기',
     description: '지역 상세보기를 조회한다.',
   })

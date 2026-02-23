@@ -11,9 +11,17 @@ export declare class AreaService {
     constructor(areaRepository: Repository<Area>);
     private _distanceKm;
     private _extractDongFromAddress;
+    private _quoteIdent;
+    private _pickColumn;
     create(requestDto: CreateAreaRequestDto): Promise<ResponseDto<AreaResponseDto>>;
     findAll(queries: QueryAreaRequestDto): Promise<ResponseDto<AreaResponseDto[]>>;
     findNearby(queries: QueryAreaNearRequestDto): Promise<ResponseDto<AreaResponseDto[]>>;
+    importSgisDong(): Promise<ResponseDto<{
+        insertedCount: number;
+    }>>;
+    removeWithoutDong(): Promise<ResponseDto<{
+        deletedCount: number;
+    }>>;
     findOne(id: number): Promise<ResponseDto<AreaResponseDto>>;
     update(id: number, requestDto: UpdateAreaRequestDto): Promise<ResponseDto<AreaResponseDto>>;
     remove(id: number): Promise<ResponseDto<AreaResponseDto>>;

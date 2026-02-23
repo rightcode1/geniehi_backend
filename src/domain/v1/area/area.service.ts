@@ -41,6 +41,41 @@ export class AreaService {
     return parts[2];
   }
 
+  private _quoteIdent(name: string) {
+    if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name)) {
+      throw new Error(`Invalid identifier: ${name}`);
+    }
+    return `"${name}"`;
+  }
+
+  private async _pickColumn(
+    table: string,
+    candidates: string[],
+  ): Promise<string | null> {
+    const rows = await this.areaRepository.manager.query(
+      `
+        SELECT column_name
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = $1
+      `,
+      [table],
+    );
+
+    const available = new Set<string>(
+      (rows as Array<{ column_name: string }>).map((r) =>
+        String(r.column_name).toLowerCase(),
+      ),
+    );
+
+    for (const c of candidates) {
+      if (available.has(c.toLowerCase())) {
+        return c;
+      }
+    }
+    return null;
+  }
+
   async create(
     requestDto: CreateAreaRequestDto,
   ): Promise<ResponseDto<AreaResponseDto>> {
@@ -159,6 +194,150 @@ export class AreaService {
         excludeExtraneousValues: true,
       }),
     );
+  }
+
+  async importSgisDong(): Promise<ResponseDto<{ insertedCount: number }>> {
+    const manager = this.areaRepository.manager;
+
+    const dongNameCol = await this._pickColumn('sgis_dong_raw', [
+      'adm_nm',
+      'adm_dr_nm',
+      'emd_nm',
+      'dong_nm',
+    ]);
+    const dongGeomCol = await this._pickColumn('sgis_dong_raw', ['geom', 'wkb_geometry']);
+
+    const sigunguNameCol = await this._pickColumn('sgis_sigungu_raw', [
+      'adm_nm',
+      'sgg_nm',
+      'sigungu_nm',
+      'signgu_nm',
+    ]);
+    const sigunguGeomCol = await this._pickColumn('sgis_sigungu_raw', [
+      'geom',
+      'wkb_geometry',
+    ]);
+
+    const sidoNameCol = await this._pickColumn('sgis_sido_raw', [
+      'adm_nm',
+      'sido_nm',
+      'ctprvn_nm',
+    ]);
+    const sidoGeomCol = await this._pickColumn('sgis_sido_raw', ['geom', 'wkb_geometry']);
+
+    if (
+      !dongNameCol ||
+      !dongGeomCol ||
+      !sigunguNameCol ||
+      !sigunguGeomCol ||
+      !sidoNameCol ||
+      !sidoGeomCol
+    ) {
+      throw new NotFoundException(
+        'SGIS 원천 테이블/컬럼을 찾을 수 없습니다. sgis_dong_raw, sgis_sigungu_raw, sgis_sido_raw 적재 상태를 확인해주세요.',
+      );
+    }
+
+    const dName = this._quoteIdent(dongNameCol);
+    const dGeom = this._quoteIdent(dongGeomCol);
+    const gName = this._quoteIdent(sigunguNameCol);
+    const gGeom = this._quoteIdent(sigunguGeomCol);
+    const sName = this._quoteIdent(sidoNameCol);
+    const sGeom = this._quoteIdent(sidoGeomCol);
+
+    // 코드 조인이 가능하면 공간 조인보다 훨씬 빠르고 안정적이다.
+    const dongCodeCol = await this._pickColumn('sgis_dong_raw', ['adm_cd', 'adm_dr_cd', 'emd_cd']);
+    const sigunguCodeCol = await this._pickColumn('sgis_sigungu_raw', [
+      'sgg_cd',
+      'sigungu_cd',
+      'adm_cd',
+    ]);
+    const sidoCodeCol = await this._pickColumn('sgis_sido_raw', [
+      'sido_cd',
+      'ctprvn_cd',
+      'adm_cd',
+    ]);
+
+    await manager.query('DELETE FROM area WHERE dong IS NOT NULL');
+
+    // PK 중복 방지: 시퀀스를 현재 최대 id 기준으로 재동기화
+    await manager.query(
+      "SELECT setval(pg_get_serial_sequence('area', 'id'), COALESCE(MAX(id), 0) + 1, false) FROM area",
+    );
+
+    if (dongCodeCol && sigunguCodeCol && sidoCodeCol) {
+      const dCode = this._quoteIdent(dongCodeCol);
+      const gCode = this._quoteIdent(sigunguCodeCol);
+      const sCode = this._quoteIdent(sidoCodeCol);
+
+      await manager.query(`
+        WITH dong_points AS (
+          SELECT
+            ${dName}::text AS dong_name,
+            ${dCode}::text AS dong_code,
+            ST_PointOnSurface(${dGeom}) AS pt
+          FROM sgis_dong_raw
+          WHERE ${dGeom} IS NOT NULL
+            AND ${dCode} IS NOT NULL
+        )
+        INSERT INTO area (si, gu, dong, address, latitude, longitude)
+        SELECT
+          s.${sName}::text AS si,
+          g.${gName}::text AS gu,
+          d.dong_name AS dong,
+          CONCAT_WS(' ', s.${sName}::text, g.${gName}::text, d.dong_name) AS address,
+          ST_Y(ST_Transform(d.pt, 4326)) AS latitude,
+          ST_X(ST_Transform(d.pt, 4326)) AS longitude
+        FROM dong_points d
+        JOIN sgis_sigungu_raw g ON LEFT(d.dong_code, 5) = g.${gCode}::text
+        JOIN sgis_sido_raw s ON LEFT(d.dong_code, 2) = s.${sCode}::text
+        WHERE d.dong_name IS NOT NULL
+          AND d.dong_name <> ''
+      `);
+    } else {
+      await manager.query(`
+        WITH dong_points AS (
+          SELECT
+            ${dName}::text AS dong_name,
+            ST_PointOnSurface(${dGeom}) AS pt
+          FROM sgis_dong_raw
+          WHERE ${dGeom} IS NOT NULL
+        )
+        INSERT INTO area (si, gu, dong, address, latitude, longitude)
+        SELECT
+          ${sName}::text AS si,
+          ${gName}::text AS gu,
+          d.dong_name AS dong,
+          CONCAT_WS(' ', ${sName}::text, ${gName}::text, d.dong_name) AS address,
+          ST_Y(ST_Transform(d.pt, 4326)) AS latitude,
+          ST_X(ST_Transform(d.pt, 4326)) AS longitude
+        FROM dong_points d
+        JOIN sgis_sigungu_raw g ON ST_Intersects(g.${gGeom}, d.pt)
+        JOIN sgis_sido_raw s ON ST_Intersects(s.${sGeom}, d.pt)
+        WHERE d.dong_name IS NOT NULL
+          AND d.dong_name <> ''
+      `);
+    }
+
+    const rows = await manager.query(
+      'SELECT COUNT(*)::int AS count FROM area WHERE dong IS NOT NULL',
+    );
+
+    return new ResponseDto({ insertedCount: Number(rows?.[0]?.count ?? 0) });
+  }
+
+  async removeWithoutDong(): Promise<ResponseDto<{ deletedCount: number }>> {
+    const manager = this.areaRepository.manager;
+    const rows = await manager.query(`
+      WITH deleted AS (
+        DELETE FROM area
+        WHERE dong IS NULL OR btrim(dong) = ''
+        RETURNING id
+      )
+      SELECT COUNT(*)::int AS count FROM deleted
+    `);
+
+    return new ResponseDto({ deletedCount: Number(rows?.[0]?.count ?? 0) });
   }
 
   async findOne(id: number): Promise<ResponseDto<AreaResponseDto>> {

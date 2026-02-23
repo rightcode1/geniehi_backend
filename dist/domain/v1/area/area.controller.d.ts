@@ -10,6 +10,12 @@ export declare class AreaController {
     create(requestDto: CreateAreaRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<AreaResponseDto>>;
     findAll(queries: QueryAreaRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<AreaResponseDto[]>>;
     findNearby(queries: QueryAreaNearRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<AreaResponseDto[]>>;
+    importSgisDong(): Promise<import("../../../shared/dto/response.dto").ResponseDto<{
+        insertedCount: number;
+    }>>;
+    removeWithoutDong(): Promise<import("../../../shared/dto/response.dto").ResponseDto<{
+        deletedCount: number;
+    }>>;
     findOne(id: string): Promise<import("../../../shared/dto/response.dto").ResponseDto<AreaResponseDto>>;
     update(id: string, requestDto: UpdateAreaRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<AreaResponseDto>>;
     remove(id: string): Promise<import("../../../shared/dto/response.dto").ResponseDto<AreaResponseDto>>;
