@@ -18,6 +18,7 @@ let Area = class Area extends custom_base_entity_1.CustomBaseEntity {
         if (props) {
             this.si = props.si;
             this.gu = props.gu;
+            this.dong = props.dong ?? null;
             this.address = props.address;
             this.latitude = props.latitude;
             this.longitude = props.longitude;
@@ -26,6 +27,7 @@ let Area = class Area extends custom_base_entity_1.CustomBaseEntity {
     async update(requestDto) {
         this.si = requestDto.si ?? this.si;
         this.gu = requestDto.gu ?? this.gu;
+        this.dong = requestDto.dong ?? this.dong;
         this.address = requestDto.address ?? this.address;
         this.latitude = requestDto.latitude ?? this.latitude;
         this.longitude = requestDto.longitude ?? this.longitude;
@@ -41,6 +43,10 @@ __decorate([
     (0, typeorm_1.Column)({ type: 'varchar', length: 50, nullable: false, comment: '구' }),
     __metadata("design:type", String)
 ], Area.prototype, "gu", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'varchar', length: 50, nullable: true, comment: '동' }),
+    __metadata("design:type", Object)
+], Area.prototype, "dong", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'varchar', length: 255, nullable: false, comment: '주소' }),
     __metadata("design:type", String)

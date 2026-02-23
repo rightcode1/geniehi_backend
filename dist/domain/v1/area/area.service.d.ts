@@ -9,6 +9,8 @@ import { AreaResponseDto } from './dto/res/area-response.dto';
 export declare class AreaService {
     private readonly areaRepository;
     constructor(areaRepository: Repository<Area>);
+    private _distanceKm;
+    private _extractDongFromAddress;
     create(requestDto: CreateAreaRequestDto): Promise<ResponseDto<AreaResponseDto>>;
     findAll(queries: QueryAreaRequestDto): Promise<ResponseDto<AreaResponseDto[]>>;
     findNearby(queries: QueryAreaNearRequestDto): Promise<ResponseDto<AreaResponseDto[]>>;

@@ -15,6 +15,10 @@ export class AreaResponseDto extends BaseResponseDto {
   @Expose()
   gu: string;
 
+  @ApiProperty({ description: '동', required: false })
+  @Expose()
+  dong?: string;
+
   @ApiProperty({ description: '주소' })
   @Expose()
   address: string;

@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNumber, IsOptional } from 'class-validator';
+import { IsIn, IsNumber, IsOptional } from 'class-validator';
 import { Transform } from 'class-transformer';
 
 export class QueryAreaNearRequestDto {
@@ -18,4 +18,9 @@ export class QueryAreaNearRequestDto {
   @IsNumber()
   @Transform((params) => Number(params.value))
   readonly limit?: number;
+
+  @ApiProperty({ description: '집계 단위 (gu|dong)', required: false, default: 'dong' })
+  @IsOptional()
+  @IsIn(['gu', 'dong'])
+  readonly unit?: 'gu' | 'dong';
 }

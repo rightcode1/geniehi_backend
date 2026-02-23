@@ -22,4 +22,16 @@ __decorate([
     (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
 ], QueryAreaRequestDto.prototype, "si", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '구', required: false }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], QueryAreaRequestDto.prototype, "gu", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '동', required: false }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], QueryAreaRequestDto.prototype, "dong", void 0);
 //# sourceMappingURL=query-area-request.dto.js.map

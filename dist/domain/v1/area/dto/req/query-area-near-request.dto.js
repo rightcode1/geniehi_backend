@@ -35,4 +35,10 @@ __decorate([
     (0, class_transformer_1.Transform)((params) => Number(params.value)),
     __metadata("design:type", Number)
 ], QueryAreaNearRequestDto.prototype, "limit", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '집계 단위 (gu|dong)', required: false, default: 'dong' }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsIn)(['gu', 'dong']),
+    __metadata("design:type", String)
+], QueryAreaNearRequestDto.prototype, "unit", void 0);
 //# sourceMappingURL=query-area-near-request.dto.js.map

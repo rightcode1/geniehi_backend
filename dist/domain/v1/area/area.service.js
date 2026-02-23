@@ -24,6 +24,27 @@ let AreaService = class AreaService {
     constructor(areaRepository) {
         this.areaRepository = areaRepository;
     }
+    _distanceKm(lat1, lon1, lat2, lon2) {
+        const toRad = (v) => (v * Math.PI) / 180;
+        const R = 6371;
+        const dLat = toRad(lat2 - lat1);
+        const dLon = toRad(lon2 - lon1);
+        const a = Math.sin(dLat / 2) ** 2 +
+            Math.cos(toRad(lat1)) *
+                Math.cos(toRad(lat2)) *
+                Math.sin(dLon / 2) ** 2;
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return R * c;
+    }
+    _extractDongFromAddress(address) {
+        const parts = (address ?? '')
+            .trim()
+            .split(/\s+/)
+            .filter(Boolean);
+        if (parts.length < 3)
+            return '';
+        return parts[2];
+    }
     async create(requestDto) {
         const saved = await this.areaRepository.save(requestDto.toEntity());
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(area_response_dto_1.AreaResponseDto, saved, {
@@ -32,9 +53,16 @@ let AreaService = class AreaService {
     }
     async findAll(queries) {
         const { skip, take } = queries.getPagingProps();
+        const where = {};
+        if (queries.si)
+            where.si = queries.si;
+        if (queries.gu)
+            where.gu = queries.gu;
+        if (queries.dong)
+            where.dong = queries.dong;
         const [entities, totalCount] = await this.areaRepository.findAndCount({
-            where: queries.si ? { si: queries.si } : {},
-            order: { si: 'asc', gu: 'asc' },
+            where,
+            order: { si: 'asc', gu: 'asc', dong: 'asc' },
             skip,
             take,
         });
@@ -44,14 +72,54 @@ let AreaService = class AreaService {
     }
     async findNearby(queries) {
         const take = Math.min(Math.max(queries.limit ?? 50, 1), 100);
-        const qb = this.areaRepository
-            .createQueryBuilder('area')
-            .addSelect('6371 * acos(cos(radians(:lat)) * cos(radians(area.latitude)) * cos(radians(area.longitude) - radians(:lng)) + sin(radians(:lat)) * sin(radians(area.latitude)))', 'distance')
-            .orderBy('distance', 'ASC')
-            .setParameters({ lat: queries.latitude, lng: queries.longitude })
-            .take(take);
-        const entities = await qb.getMany();
-        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(area_response_dto_1.AreaResponseDto, entities, {
+        const unit = queries.unit === 'gu' ? 'gu' : 'dong';
+        const entities = await this.areaRepository.find();
+        const buckets = new Map();
+        for (const a of entities) {
+            const si = (a.si ?? '').trim();
+            const gu = (a.gu ?? '').trim();
+            const dong = ((a.dong ?? '').trim() || this._extractDongFromAddress(a.address)).trim();
+            if (!si || !gu)
+                continue;
+            const key = unit === 'dong' ? `${si}|${gu}|${dong}` : `${si}|${gu}`;
+            const cur = buckets.get(key);
+            if (!cur) {
+                buckets.set(key, {
+                    id: a.id,
+                    si,
+                    gu,
+                    dong,
+                    address: a.address,
+                    sumLat: a.latitude,
+                    sumLng: a.longitude,
+                    count: 1,
+                });
+                continue;
+            }
+            cur.sumLat += a.latitude;
+            cur.sumLng += a.longitude;
+            cur.count += 1;
+        }
+        const rows = Array.from(buckets.values())
+            .map((b) => {
+            const latitude = b.sumLat / b.count;
+            const longitude = b.sumLng / b.count;
+            const distance = this._distanceKm(queries.latitude, queries.longitude, latitude, longitude);
+            return {
+                id: b.id,
+                si: b.si,
+                gu: b.gu,
+                dong: b.dong,
+                address: b.address,
+                latitude,
+                longitude,
+                distance,
+            };
+        })
+            .sort((a, b) => a.distance - b.distance)
+            .slice(0, take)
+            .map(({ distance, ...rest }) => rest);
+        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(area_response_dto_1.AreaResponseDto, rows, {
             excludeExtraneousValues: true,
         }));
     }

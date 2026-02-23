@@ -224,10 +224,20 @@ let NotificationTokenService = class NotificationTokenService {
     }
     _parseRegion(region) {
         const parts = region.trim().split(' ').filter(Boolean);
-        if (parts.length < 2) {
-            return { si: region.trim(), gu: '' };
+        if (parts.length === 0) {
+            return { si: '', gu: '', dong: '' };
         }
-        return { si: parts[0], gu: parts.slice(1).join(' ') };
+        if (parts.length === 1) {
+            return { si: parts[0], gu: '', dong: '' };
+        }
+        if (parts.length === 2) {
+            return { si: parts[0], gu: parts[1], dong: '' };
+        }
+        return {
+            si: parts[0],
+            gu: parts[1],
+            dong: parts.slice(2).join(' '),
+        };
     }
     _distanceKm(lat1, lon1, lat2, lon2) {
         const toRad = (v) => (v * Math.PI) / 180;
@@ -252,11 +262,29 @@ let NotificationTokenService = class NotificationTokenService {
             .filter((p) => p.si.length > 0);
         if (pairs.length === 0)
             return [];
+        const parseDongFromAddress = (address) => {
+            const parts = (address ?? '')
+                .trim()
+                .split(/\s+/)
+                .filter(Boolean);
+            if (parts.length < 3)
+                return '';
+            return parts[2];
+        };
         const qb = this.areaRepository.createQueryBuilder('area');
         pairs.forEach((p, idx) => {
             const siKey = `si${idx}`;
             const guKey = `gu${idx}`;
-            if (p.gu) {
+            const dongKey = `dong${idx}`;
+            if (p.dong) {
+                qb.orWhere(`(area.si = :${siKey} AND area.gu = :${guKey} AND (area.dong = :${dongKey} OR area.address LIKE :${dongKey}Addr))`, {
+                    [siKey]: p.si,
+                    [guKey]: p.gu,
+                    [dongKey]: p.dong,
+                    [`${dongKey}Addr`]: `%${p.dong}%`,
+                });
+            }
+            else if (p.gu) {
                 qb.orWhere(`(area.si = :${siKey} AND area.gu = :${guKey})`, {
                     [siKey]: p.si,
                     [guKey]: p.gu,
@@ -269,14 +297,40 @@ let NotificationTokenService = class NotificationTokenService {
             }
         });
         const areas = await qb.getMany();
-        const areaMap = new Map(areas.map((a) => [`${a.si} ${a.gu}`.trim(), a]));
+        const centerMap = new Map();
+        const addCenter = (key, lat, lng) => {
+            if (!key)
+                return;
+            const cur = centerMap.get(key);
+            if (!cur) {
+                centerMap.set(key, { sumLat: lat, sumLng: lng, count: 1 });
+                return;
+            }
+            cur.sumLat += lat;
+            cur.sumLng += lng;
+            cur.count += 1;
+        };
+        for (const a of areas) {
+            const si = (a.si ?? '').trim();
+            const gu = (a.gu ?? '').trim();
+            const dong = ((a.dong ?? '').trim() || parseDongFromAddress(a.address)).trim();
+            if (!si)
+                continue;
+            addCenter(`${si}||`, a.latitude, a.longitude);
+            if (gu)
+                addCenter(`${si}|${gu}|`, a.latitude, a.longitude);
+            if (gu && dong)
+                addCenter(`${si}|${gu}|${dong}`, a.latitude, a.longitude);
+        }
         const filtered = [];
         for (const p of pairs) {
-            const key = `${p.si} ${p.gu}`.trim();
-            const area = areaMap.get(key);
-            if (!area)
+            const key = `${p.si}|${p.gu}|${p.dong}`;
+            const center = centerMap.get(key);
+            if (!center)
                 continue;
-            const d = this._distanceKm(centerLat, centerLng, area.latitude, area.longitude);
+            const lat = center.sumLat / center.count;
+            const lng = center.sumLng / center.count;
+            const d = this._distanceKm(centerLat, centerLng, lat, lng);
             if (d <= distanceKm) {
                 filtered.push(p.region);
             }

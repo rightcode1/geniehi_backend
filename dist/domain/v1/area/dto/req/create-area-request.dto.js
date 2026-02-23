@@ -19,6 +19,7 @@ class CreateAreaRequestDto {
         return new area_entity_1.Area({
             si: this.si,
             gu: this.gu,
+            dong: this.dong,
             address: this.address,
             latitude: this.latitude,
             longitude: this.longitude,
@@ -38,6 +39,12 @@ __decorate([
     (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
 ], CreateAreaRequestDto.prototype, "gu", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '동', required: false }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], CreateAreaRequestDto.prototype, "dong", void 0);
 __decorate([
     (0, swagger_1.ApiProperty)({ description: '주소' }),
     (0, class_validator_1.IsNotEmpty)(),

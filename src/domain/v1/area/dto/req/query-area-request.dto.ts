@@ -7,4 +7,14 @@ export class QueryAreaRequestDto extends PageRequestDto {
   @IsOptional()
   @IsString()
   readonly si?: string;
+
+  @ApiProperty({ description: '구', required: false })
+  @IsOptional()
+  @IsString()
+  readonly gu?: string;
+
+  @ApiProperty({ description: '동', required: false })
+  @IsOptional()
+  @IsString()
+  readonly dong?: string;
 }
