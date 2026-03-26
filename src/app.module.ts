@@ -28,6 +28,7 @@ import { InquiryModule } from './domain/v1/inquiry/inquiry.module';
 import { PointModule } from './domain/v1/point/point.module';
 import { AreaModule } from './domain/v1/area/area.module';
 import { NotificationLogModule } from './domain/v1/notification-log/notification-log.module';
+import { MapModule } from './domain/v1/map/map.module';
 
 @Module({
   imports: [
@@ -92,6 +93,7 @@ import { NotificationLogModule } from './domain/v1/notification-log/notification
     NotificationLogModule,
     PointModule,
     AreaModule,
+    MapModule,
   ],
   controllers: [],
   providers: [

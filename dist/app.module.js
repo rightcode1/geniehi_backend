@@ -70,6 +70,7 @@ const inquiry_module_1 = require("./domain/v1/inquiry/inquiry.module");
 const point_module_1 = require("./domain/v1/point/point.module");
 const area_module_1 = require("./domain/v1/area/area.module");
 const notification_log_module_1 = require("./domain/v1/notification-log/notification-log.module");
+const map_module_1 = require("./domain/v1/map/map.module");
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
@@ -132,6 +133,7 @@ exports.AppModule = AppModule = __decorate([
             notification_log_module_1.NotificationLogModule,
             point_module_1.PointModule,
             area_module_1.AreaModule,
+            map_module_1.MapModule,
         ],
         controllers: [],
         providers: [
