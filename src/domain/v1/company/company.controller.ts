@@ -23,6 +23,7 @@ import {
 import { RoleEnum } from '../../../shared/enum/role.enum';
 import { CustomApiOkResponse } from '../../../shared/decorator/custom-api-ok-response.decorator';
 import { QueryFindAllCompanyRequestDto } from './dto/req/query-find-all-company-request.dto';
+import { QueryCompanyNearbyRequestDto } from './dto/req/query-company-nearby-request.dto';
 import { QueryCompanyStatRequestDto } from './dto/req/query-company-stat-request.dto';
 import { CompanyStatResponseDto } from './dto/res/company-stat-response.dto';
 import { CustomApiFileRequest } from '../../../shared/decorator/custom-api-file-request.decorator';
@@ -55,6 +56,17 @@ export class CompanyController {
   @Get()
   findAll(@Query() queries: QueryFindAllCompanyRequestDto) {
     return this.companyService.findAll(queries);
+  }
+
+  @ApiOperation({
+    summary: '[NONE] 주변 업체 조회',
+    description: '위도/경도와 반경 기준으로 주변 업체를 조회한다.',
+  })
+  @CustomApiOkResponse(CompanyResponseDto, true)
+  @AuthPublic()
+  @Get('nearby')
+  findNearby(@Query() queries: QueryCompanyNearbyRequestDto) {
+    return this.companyService.findNearby(queries);
   }
 
   @ApiOperation({

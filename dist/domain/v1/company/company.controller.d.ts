@@ -3,6 +3,7 @@ import { CreateCompanyRequestDto } from './dto/req/create-company-request.dto';
 import { UpdateCompanyRequestDto } from './dto/req/update-company-request.dto';
 import { CompanyResponseDto } from './dto/res/company-response.dto';
 import { QueryFindAllCompanyRequestDto } from './dto/req/query-find-all-company-request.dto';
+import { QueryCompanyNearbyRequestDto } from './dto/req/query-company-nearby-request.dto';
 import { QueryCompanyStatRequestDto } from './dto/req/query-company-stat-request.dto';
 import { ResponseDto } from '../../../shared/dto/response.dto';
 export declare class CompanyController {
@@ -10,6 +11,26 @@ export declare class CompanyController {
     constructor(companyService: CompanyService);
     create(requestDto: CreateCompanyRequestDto): Promise<ResponseDto<CompanyResponseDto>>;
     findAll(queries: QueryFindAllCompanyRequestDto): Promise<ResponseDto<{
+        discountCount: number;
+        impressionCount: number;
+        clickCount: number;
+        id: number;
+        userId: number;
+        category: string;
+        name: string;
+        description: string;
+        address: string;
+        addressDetail: string;
+        latitude: number;
+        longitude: number;
+        tel: string;
+        actionButtonType?: string;
+        actionButtonUrl?: string;
+        images: import("../../../shared/dto/common-image-response.dto").CommonImageResponseDto[];
+        createdAt: string;
+        updatedAt: string;
+    }[]>>;
+    findNearby(queries: QueryCompanyNearbyRequestDto): Promise<ResponseDto<{
         discountCount: number;
         impressionCount: number;
         clickCount: number;

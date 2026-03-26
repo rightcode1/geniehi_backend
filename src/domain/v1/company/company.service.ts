@@ -13,6 +13,7 @@ import { ResponseDto } from '../../../shared/dto/response.dto';
 import { plainToInstance } from 'class-transformer';
 import { CompanyResponseDto } from './dto/res/company-response.dto';
 import { QueryFindAllCompanyRequestDto } from './dto/req/query-find-all-company-request.dto';
+import { QueryCompanyNearbyRequestDto } from './dto/req/query-company-nearby-request.dto';
 import dayjs from 'dayjs';
 import { CompanyImage } from './entities/company-image.entity';
 import { Discount } from '../discount/entities/discount.entity';
@@ -33,6 +34,69 @@ export class CompanyService {
     @InjectRepository(DiscountStat)
     private readonly discountStatRepository: Repository<DiscountStat>,
   ) {}
+
+  private distanceKm(lat1: number, lon1: number, lat2: number, lon2: number) {
+    const toRad = (value: number) => (value * Math.PI) / 180;
+    const radius = 6371;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(lat1)) *
+        Math.cos(toRad(lat2)) *
+        Math.sin(dLon / 2) ** 2;
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return radius * c;
+  }
+
+  private async enrichCompanies(entities: Company[]) {
+    const companyIds = entities.map((e) => e.id);
+    const discountCountMap = new Map<number, number>();
+    const impressionCountMap = new Map<number, number>();
+    const clickCountMap = new Map<number, number>();
+
+    if (companyIds.length > 0) {
+      const discountCounts = await this.discountRepository
+        .createQueryBuilder('d')
+        .select('d.companyId', 'companyId')
+        .addSelect('COUNT(*)', 'cnt')
+        .where('d.companyId IN (:...ids)', { ids: companyIds })
+        .groupBy('d.companyId')
+        .getRawMany<{ companyId: string; cnt: string }>();
+
+      for (const r of discountCounts) {
+        discountCountMap.set(Number(r.companyId), Number(r.cnt));
+      }
+
+      const statRows = await this.discountStatRepository
+        .createQueryBuilder('s')
+        .innerJoin(Discount, 'd', 'd.id = s.discountId')
+        .select('d.companyId', 'companyId')
+        .addSelect('SUM(s.impressionCount)', 'impressionCount')
+        .addSelect('SUM(s.clickCount)', 'clickCount')
+        .where('d.companyId IN (:...ids)', { ids: companyIds })
+        .groupBy('d.companyId')
+        .getRawMany<{
+          companyId: string;
+          impressionCount: string;
+          clickCount: string;
+        }>();
+
+      for (const r of statRows) {
+        impressionCountMap.set(Number(r.companyId), Number(r.impressionCount) || 0);
+        clickCountMap.set(Number(r.companyId), Number(r.clickCount) || 0);
+      }
+    }
+
+    return plainToInstance(CompanyResponseDto, entities, {
+      excludeExtraneousValues: true,
+    }).map((c) => ({
+      ...c,
+      discountCount: discountCountMap.get(c.id) ?? 0,
+      impressionCount: impressionCountMap.get(c.id) ?? 0,
+      clickCount: clickCountMap.get(c.id) ?? 0,
+    }));
+  }
 
   async create(requestDto: CreateCompanyRequestDto) {
     const userEntity = await this.userRepository.findOne({
@@ -109,50 +173,74 @@ export class CompanyService {
 
     const [entities, totalCount] = await queryBuilder.getManyAndCount();
 
-    const companyIds = entities.map((e) => e.id);
-    const discountCountMap = new Map<number, number>();
-    const impressionCountMap = new Map<number, number>();
-    const clickCountMap = new Map<number, number>();
-
-    if (companyIds.length > 0) {
-      const discountCounts = await this.discountRepository
-        .createQueryBuilder('d')
-        .select('d.companyId', 'companyId')
-        .addSelect('COUNT(*)', 'cnt')
-        .where('d.companyId IN (:...ids)', { ids: companyIds })
-        .groupBy('d.companyId')
-        .getRawMany<{ companyId: string; cnt: string }>();
-
-      for (const r of discountCounts) {
-        discountCountMap.set(Number(r.companyId), Number(r.cnt));
-      }
-
-      const statRows = await this.discountStatRepository
-        .createQueryBuilder('s')
-        .innerJoin(Discount, 'd', 'd.id = s.discountId')
-        .select('d.companyId', 'companyId')
-        .addSelect('SUM(s.impressionCount)', 'impressionCount')
-        .addSelect('SUM(s.clickCount)', 'clickCount')
-        .where('d.companyId IN (:...ids)', { ids: companyIds })
-        .groupBy('d.companyId')
-        .getRawMany<{ companyId: string; impressionCount: string; clickCount: string }>();
-
-      for (const r of statRows) {
-        impressionCountMap.set(Number(r.companyId), Number(r.impressionCount) || 0);
-        clickCountMap.set(Number(r.companyId), Number(r.clickCount) || 0);
-      }
-    }
-
-    const dto = plainToInstance(CompanyResponseDto, entities, {
-      excludeExtraneousValues: true,
-    }).map((c) => ({
-      ...c,
-      discountCount: discountCountMap.get(c.id) ?? 0,
-      impressionCount: impressionCountMap.get(c.id) ?? 0,
-      clickCount: clickCountMap.get(c.id) ?? 0,
-    }));
+    const dto = await this.enrichCompanies(entities);
 
     return new ResponseDto(dto, queries.getMeta(totalCount));
+  }
+
+  async findNearby(queries: QueryCompanyNearbyRequestDto) {
+    const radiusKm = Math.min(Math.max(queries.radiusKm ?? 10, 1), 100);
+    const limit = Math.min(Math.max(queries.limit ?? 100, 1), 200);
+
+    const latDelta = radiusKm / 111;
+    const lngDelta =
+      radiusKm /
+      (111 * Math.max(Math.cos((queries.latitude * Math.PI) / 180), 0.01));
+
+    const queryBuilder = this.companyRepository
+      .createQueryBuilder('company')
+      .leftJoinAndSelect('company.images', 'images')
+      .where('company.latitude BETWEEN :minLat AND :maxLat', {
+        minLat: queries.latitude - latDelta,
+        maxLat: queries.latitude + latDelta,
+      })
+      .andWhere('company.longitude BETWEEN :minLng AND :maxLng', {
+        minLng: queries.longitude - lngDelta,
+        maxLng: queries.longitude + lngDelta,
+      });
+
+    if (queries.search) {
+      queryBuilder.andWhere(
+        new Brackets((qb) => {
+          qb.where('company.name LIKE :search', {
+            search: `%${queries.search}%`,
+          })
+            .orWhere('company.description LIKE :search', {
+              search: `%${queries.search}%`,
+            })
+            .orWhere('company.address LIKE :search', {
+              search: `%${queries.search}%`,
+            });
+        }),
+      );
+    }
+
+    if (queries.category) {
+      queryBuilder.andWhere('company.category = :category', {
+        category: queries.category,
+      });
+    }
+
+    const candidates = await queryBuilder.getMany();
+
+    const nearby = candidates
+      .map((company) => ({
+        company,
+        distanceKm: this.distanceKm(
+          queries.latitude,
+          queries.longitude,
+          company.latitude,
+          company.longitude,
+        ),
+      }))
+      .filter((item) => item.distanceKm <= radiusKm)
+      .sort((a, b) => a.distanceKm - b.distanceKm)
+      .slice(0, limit)
+      .map((item) => item.company);
+
+    const dto = await this.enrichCompanies(nearby);
+
+    return new ResponseDto(dto);
   }
 
   async findOne(id: number) {

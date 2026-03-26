@@ -24,6 +24,7 @@ const auth_decorator_1 = require("../../../shared/decorator/auth.decorator");
 const role_enum_1 = require("../../../shared/enum/role.enum");
 const custom_api_ok_response_decorator_1 = require("../../../shared/decorator/custom-api-ok-response.decorator");
 const query_find_all_company_request_dto_1 = require("./dto/req/query-find-all-company-request.dto");
+const query_company_nearby_request_dto_1 = require("./dto/req/query-company-nearby-request.dto");
 const query_company_stat_request_dto_1 = require("./dto/req/query-company-stat-request.dto");
 const company_stat_response_dto_1 = require("./dto/res/company-stat-response.dto");
 const custom_api_file_request_decorator_1 = require("../../../shared/decorator/custom-api-file-request.decorator");
@@ -39,6 +40,9 @@ let CompanyController = class CompanyController {
     }
     findAll(queries) {
         return this.companyService.findAll(queries);
+    }
+    findNearby(queries) {
+        return this.companyService.findNearby(queries);
     }
     getStats(id, queries) {
         return this.companyService.getStats(+id, queries.startDate, queries.endDate);
@@ -86,6 +90,19 @@ __decorate([
     __metadata("design:paramtypes", [query_find_all_company_request_dto_1.QueryFindAllCompanyRequestDto]),
     __metadata("design:returntype", void 0)
 ], CompanyController.prototype, "findAll", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[NONE] 주변 업체 조회',
+        description: '위도/경도와 반경 기준으로 주변 업체를 조회한다.',
+    }),
+    (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(company_response_dto_1.CompanyResponseDto, true),
+    (0, auth_decorator_1.AuthPublic)(),
+    (0, common_1.Get)('nearby'),
+    __param(0, (0, common_1.Query)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [query_company_nearby_request_dto_1.QueryCompanyNearbyRequestDto]),
+    __metadata("design:returntype", void 0)
+], CompanyController.prototype, "findNearby", null);
 __decorate([
     (0, swagger_1.ApiOperation)({
         summary: '[ADMIN] 업체 통계 조회',

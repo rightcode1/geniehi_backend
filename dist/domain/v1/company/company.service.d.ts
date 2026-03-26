@@ -6,6 +6,7 @@ import { User } from '../user/entities/user.entity';
 import { ResponseDto } from '../../../shared/dto/response.dto';
 import { CompanyResponseDto } from './dto/res/company-response.dto';
 import { QueryFindAllCompanyRequestDto } from './dto/req/query-find-all-company-request.dto';
+import { QueryCompanyNearbyRequestDto } from './dto/req/query-company-nearby-request.dto';
 import { CompanyImage } from './entities/company-image.entity';
 import { Discount } from '../discount/entities/discount.entity';
 import { DiscountStat } from '../discount/entities/discount-stat.entity';
@@ -16,8 +17,30 @@ export declare class CompanyService {
     private readonly discountRepository;
     private readonly discountStatRepository;
     constructor(userRepository: Repository<User>, companyRepository: Repository<Company>, companyImageRepository: Repository<CompanyImage>, discountRepository: Repository<Discount>, discountStatRepository: Repository<DiscountStat>);
+    private distanceKm;
+    private enrichCompanies;
     create(requestDto: CreateCompanyRequestDto): Promise<ResponseDto<CompanyResponseDto>>;
     findAll(queries: QueryFindAllCompanyRequestDto): Promise<ResponseDto<{
+        discountCount: number;
+        impressionCount: number;
+        clickCount: number;
+        id: number;
+        userId: number;
+        category: string;
+        name: string;
+        description: string;
+        address: string;
+        addressDetail: string;
+        latitude: number;
+        longitude: number;
+        tel: string;
+        actionButtonType?: string;
+        actionButtonUrl?: string;
+        images: import("../../../shared/dto/common-image-response.dto").CommonImageResponseDto[];
+        createdAt: string;
+        updatedAt: string;
+    }[]>>;
+    findNearby(queries: QueryCompanyNearbyRequestDto): Promise<ResponseDto<{
         discountCount: number;
         impressionCount: number;
         clickCount: number;
