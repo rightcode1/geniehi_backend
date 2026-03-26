@@ -17,7 +17,7 @@ class CreateNotificationTokenRequestDto {
     toEntity(userId) {
         return new notification_token_entity_1.NotificationToken({
             userId,
-            ...this,
+            token: this.token,
         });
     }
 }
@@ -28,4 +28,13 @@ __decorate([
     (0, class_validator_1.IsNotEmpty)(),
     __metadata("design:type", String)
 ], CreateNotificationTokenRequestDto.prototype, "token", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({
+        description: '이전 알림 토큰(토큰 교체 시 관심지역 이관용)',
+        required: false,
+    }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], CreateNotificationTokenRequestDto.prototype, "previousToken", void 0);
 //# sourceMappingURL=create-notification-token-request.dto.js.map

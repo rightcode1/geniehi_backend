@@ -46,6 +46,44 @@ export class NotificationTokenService {
     private readonly firebaseAdminService: FirebaseAdminService,
   ) {}
 
+  private async syncInterestTokenBindings(params: {
+    token: string;
+    previousToken?: string;
+    userId?: number;
+  }) {
+    const { token, previousToken, userId } = params;
+    const normalizedPrevToken =
+      previousToken && previousToken !== token ? previousToken : undefined;
+
+    if (!userId && !normalizedPrevToken) {
+      return;
+    }
+
+    const updatePayload: Partial<Interest> = {
+      token,
+      ...(userId ? { userId } : {}),
+    };
+
+    await this.interestRepository
+      .createQueryBuilder()
+      .update(Interest)
+      .set(updatePayload)
+      .where('"deletedAt" IS NULL')
+      .andWhere(
+        new Brackets((qb) => {
+          if (userId) {
+            qb.orWhere('"userId" = :userId', { userId });
+          }
+          if (normalizedPrevToken) {
+            qb.orWhere('token = :previousToken', {
+              previousToken: normalizedPrevToken,
+            });
+          }
+        }),
+      )
+      .execute();
+  }
+
   async create(
     requestDto: CreateNotificationTokenRequestDto,
     user?: CustomJwtPayload,
@@ -65,6 +103,12 @@ export class NotificationTokenService {
         console.log('===> 토큰이 존재합니다. 등록하지 않습니다.');
       }
 
+      await this.syncInterestTokenBindings({
+        token: requestDto.token,
+        previousToken: requestDto.previousToken,
+        userId: user?.sub,
+      });
+
       return new ResponseDto(
         plainToInstance(NotificationTokenResponseDto, tokenEntity, {
           excludeExtraneousValues: true,
@@ -76,6 +120,12 @@ export class NotificationTokenService {
     const entity = await this.notificationTokenRepository.save(
       requestDto.toEntity(user?.sub),
     );
+
+    await this.syncInterestTokenBindings({
+      token: requestDto.token,
+      previousToken: requestDto.previousToken,
+      userId: user?.sub,
+    });
 
     return new ResponseDto(
       plainToInstance(NotificationTokenResponseDto, entity, {

@@ -28,6 +28,7 @@ export declare class NotificationTokenService {
     private readonly pointRepository;
     private readonly firebaseAdminService;
     constructor(notificationTokenRepository: Repository<NotificationToken>, regionSettingRepository: Repository<NotificationTokenRegionSetting>, interestRepository: Repository<Interest>, notificationLogRepository: Repository<NotificationLog>, discountRepository: Repository<Discount>, areaRepository: Repository<Area>, pointRepository: Repository<Point>, firebaseAdminService: FirebaseAdminService);
+    private syncInterestTokenBindings;
     create(requestDto: CreateNotificationTokenRequestDto, user?: CustomJwtPayload): Promise<ResponseDto<NotificationTokenResponseDto>>;
     findAll(user: CustomJwtPayload): Promise<ResponseDto<NotificationTokenResponseDto[]>>;
     remove(token: string): Promise<ResponseDto<NotificationTokenResponseDto>>;

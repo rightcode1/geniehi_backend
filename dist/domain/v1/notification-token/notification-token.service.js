@@ -41,6 +41,33 @@ let NotificationTokenService = class NotificationTokenService {
         this.pointRepository = pointRepository;
         this.firebaseAdminService = firebaseAdminService;
     }
+    async syncInterestTokenBindings(params) {
+        const { token, previousToken, userId } = params;
+        const normalizedPrevToken = previousToken && previousToken !== token ? previousToken : undefined;
+        if (!userId && !normalizedPrevToken) {
+            return;
+        }
+        const updatePayload = {
+            token,
+            ...(userId ? { userId } : {}),
+        };
+        await this.interestRepository
+            .createQueryBuilder()
+            .update(interest_entity_1.Interest)
+            .set(updatePayload)
+            .where('"deletedAt" IS NULL')
+            .andWhere(new typeorm_2.Brackets((qb) => {
+            if (userId) {
+                qb.orWhere('"userId" = :userId', { userId });
+            }
+            if (normalizedPrevToken) {
+                qb.orWhere('token = :previousToken', {
+                    previousToken: normalizedPrevToken,
+                });
+            }
+        }))
+            .execute();
+    }
     async create(requestDto, user) {
         const tokenEntity = await this.notificationTokenRepository.findOneBy({
             token: requestDto.token,
@@ -53,12 +80,22 @@ let NotificationTokenService = class NotificationTokenService {
             else {
                 console.log('===> 토큰이 존재합니다. 등록하지 않습니다.');
             }
+            await this.syncInterestTokenBindings({
+                token: requestDto.token,
+                previousToken: requestDto.previousToken,
+                userId: user?.sub,
+            });
             return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(notification_token_response_dto_1.NotificationTokenResponseDto, tokenEntity, {
                 excludeExtraneousValues: true,
             }));
         }
         console.log('===> 토큰이 존재하지 않습니다. 등록합니다.');
         const entity = await this.notificationTokenRepository.save(requestDto.toEntity(user?.sub));
+        await this.syncInterestTokenBindings({
+            token: requestDto.token,
+            previousToken: requestDto.previousToken,
+            userId: user?.sub,
+        });
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(notification_token_response_dto_1.NotificationTokenResponseDto, entity, {
             excludeExtraneousValues: true,
         }));
