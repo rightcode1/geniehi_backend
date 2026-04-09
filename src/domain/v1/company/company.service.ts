@@ -18,6 +18,7 @@ import dayjs from 'dayjs';
 import { CompanyImage } from './entities/company-image.entity';
 import { Discount } from '../discount/entities/discount.entity';
 import { DiscountStat } from '../discount/entities/discount-stat.entity';
+import { CommonImageResponseDto } from '../../../shared/dto/common-image-response.dto';
 
 @Injectable()
 export class CompanyService {
@@ -167,6 +168,7 @@ export class CompanyService {
           }
         }),
       )
+      .addOrderBy('images.displayOrder', 'ASC')
       .orderBy('company.id', 'DESC')
       .skip(queries.getPagingProps().skip)
       .take(queries.getPagingProps().take);
@@ -198,6 +200,7 @@ export class CompanyService {
         minLng: queries.longitude - lngDelta,
         maxLng: queries.longitude + lngDelta,
       });
+    queryBuilder.addOrderBy('images.displayOrder', 'ASC');
 
     if (queries.search) {
       queryBuilder.andWhere(
@@ -247,6 +250,7 @@ export class CompanyService {
     const entity = await this.companyRepository.findOne({
       where: { id },
       relations: { images: true },
+      order: { images: { displayOrder: 'ASC' } },
     });
 
     if (!entity) {
@@ -308,25 +312,36 @@ export class CompanyService {
     }
 
     /* 파일의 개수만큼의 이미지를 테이블에 등록한다. */
-    const fileEntities = files.map((file) => {
+      const fileEntities = files.map((file) => {
       const imageEntity = new CompanyImage();
       imageEntity.companyId = companyId;
       imageEntity.url = file.location;
       imageEntity.name = file.originalname;
       imageEntity.size = file.size;
       imageEntity.type = file.contentType;
+      imageEntity.displayOrder = 0;
 
       return imageEntity;
     });
 
-    await this.companyImageRepository
-      .createQueryBuilder()
-      .insert()
-      .into(CompanyImage)
-      .values(fileEntities)
-      .execute();
+    const maxOrderRow = await this.companyImageRepository
+      .createQueryBuilder('image')
+      .select('COALESCE(MAX(image.displayOrder), -1)', 'maxOrder')
+      .where('image.companyId = :companyId', { companyId })
+      .getRawOne<{ maxOrder: string }>();
 
-    return new ResponseDto();
+    const startOrder = Number(maxOrderRow?.maxOrder ?? -1) + 1;
+    fileEntities.forEach((entity, index) => {
+      entity.displayOrder = startOrder + index;
+    });
+
+    const savedEntities = await this.companyImageRepository.save(fileEntities);
+
+    return new ResponseDto(
+      plainToInstance(CommonImageResponseDto, savedEntities, {
+        excludeExtraneousValues: true,
+      }),
+    );
   }
 
   async removeFile(id: number) {
@@ -341,6 +356,30 @@ export class CompanyService {
     }
 
     await this.companyImageRepository.softRemove(entity);
+
+    return new ResponseDto();
+  }
+
+  async updateFileOrders(companyId: number, imageIds: number[]) {
+    const entities = await this.companyImageRepository.find({
+      where: {
+        id: In(imageIds),
+        companyId,
+      },
+    });
+
+    if (entities.length !== imageIds.length) {
+      throw new NotFoundException('일부 업체 이미지를 찾을 수 없습니다.');
+    }
+
+    const entityMap = new Map(entities.map((entity) => [entity.id, entity]));
+    const orderedEntities = imageIds.map((id, index) => {
+      const entity = entityMap.get(id)!;
+      entity.displayOrder = index;
+      return entity;
+    });
+
+    await this.companyImageRepository.save(orderedEntities);
 
     return new ResponseDto();
   }

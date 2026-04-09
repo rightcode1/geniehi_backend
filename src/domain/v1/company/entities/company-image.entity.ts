@@ -12,6 +12,13 @@ export class CompanyImage extends CustomBaseFileEntity {
   })
   companyId: number;
 
+  @Column({
+    nullable: false,
+    default: 0,
+    comment: '노출 순서',
+  })
+  displayOrder: number;
+
   @JoinColumn({ name: 'companyId' })
   @ManyToOne(() => Company, (company) => company.images)
   company: Company;

@@ -6,6 +6,8 @@ import { QueryFindAllCompanyRequestDto } from './dto/req/query-find-all-company-
 import { QueryCompanyNearbyRequestDto } from './dto/req/query-company-nearby-request.dto';
 import { QueryCompanyStatRequestDto } from './dto/req/query-company-stat-request.dto';
 import { ResponseDto } from '../../../shared/dto/response.dto';
+import { UpdateCompanyImageOrderRequestDto } from './dto/req/update-company-image-order-request.dto';
+import { CommonImageResponseDto } from '../../../shared/dto/common-image-response.dto';
 export declare class CompanyController {
     private readonly companyService;
     constructor(companyService: CompanyService);
@@ -26,7 +28,7 @@ export declare class CompanyController {
         tel: string;
         actionButtonType?: string;
         actionButtonUrl?: string;
-        images: import("../../../shared/dto/common-image-response.dto").CommonImageResponseDto[];
+        images: CommonImageResponseDto[];
         createdAt: string;
         updatedAt: string;
     }[]>>;
@@ -46,7 +48,7 @@ export declare class CompanyController {
         tel: string;
         actionButtonType?: string;
         actionButtonUrl?: string;
-        images: import("../../../shared/dto/common-image-response.dto").CommonImageResponseDto[];
+        images: CommonImageResponseDto[];
         createdAt: string;
         updatedAt: string;
     }[]>>;
@@ -78,7 +80,8 @@ export declare class CompanyController {
     }>>;
     findOne(id: string): Promise<ResponseDto<CompanyResponseDto>>;
     update(id: string, requestDto: UpdateCompanyRequestDto): Promise<ResponseDto<CompanyResponseDto>>;
-    registerFiles(files: Express.MulterS3.File[], companyId: number): Promise<ResponseDto<unknown>>;
+    registerFiles(files: Express.MulterS3.File[], companyId: number): Promise<ResponseDto<CommonImageResponseDto[]>>;
+    updateFileOrders(id: string, requestDto: UpdateCompanyImageOrderRequestDto): Promise<ResponseDto<unknown>>;
     removeFiles(id: string): Promise<ResponseDto<unknown>>;
     remove(id: string): Promise<ResponseDto<CompanyResponseDto>>;
 }

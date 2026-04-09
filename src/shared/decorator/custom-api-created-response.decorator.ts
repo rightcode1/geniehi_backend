@@ -8,6 +8,7 @@ import {
 
 export const CustomApiCreatedResponse = <TModel extends Type<unknown> | null>(
   model?: TModel,
+  isArray: boolean = false,
 ) => {
   const schemaProperties: Record<string, any> = {
     statusCode: {
@@ -28,8 +29,10 @@ export const CustomApiCreatedResponse = <TModel extends Type<unknown> | null>(
     data: model
       ? {
           description: 'data',
-          type: 'object',
-          $ref: getSchemaPath(model),
+          type: isArray ? 'array' : 'object',
+          ...(isArray
+            ? { items: { $ref: getSchemaPath(model) } }
+            : { $ref: getSchemaPath(model) }),
         }
       : {
           description: 'data (모델이 없음)',

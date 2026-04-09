@@ -17,4 +17,8 @@ export class CommonImageResponseDto {
   @ApiProperty({ description: '파일 경로' })
   @Expose()
   url: string;
+
+  @ApiProperty({ description: '노출 순서', required: false })
+  @Expose()
+  displayOrder?: number;
 }

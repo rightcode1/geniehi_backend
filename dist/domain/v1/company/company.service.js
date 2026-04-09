@@ -28,6 +28,7 @@ const dayjs_1 = __importDefault(require("dayjs"));
 const company_image_entity_1 = require("./entities/company-image.entity");
 const discount_entity_1 = require("../discount/entities/discount.entity");
 const discount_stat_entity_1 = require("../discount/entities/discount-stat.entity");
+const common_image_response_dto_1 = require("../../../shared/dto/common-image-response.dto");
 let CompanyService = class CompanyService {
     constructor(userRepository, companyRepository, companyImageRepository, discountRepository, discountStatRepository) {
         this.userRepository = userRepository;
@@ -141,6 +142,7 @@ let CompanyService = class CompanyService {
                 });
             }
         }))
+            .addOrderBy('images.displayOrder', 'ASC')
             .orderBy('company.id', 'DESC')
             .skip(queries.getPagingProps().skip)
             .take(queries.getPagingProps().take);
@@ -165,6 +167,7 @@ let CompanyService = class CompanyService {
             minLng: queries.longitude - lngDelta,
             maxLng: queries.longitude + lngDelta,
         });
+        queryBuilder.addOrderBy('images.displayOrder', 'ASC');
         if (queries.search) {
             queryBuilder.andWhere(new typeorm_2.Brackets((qb) => {
                 qb.where('company.name LIKE :search', {
@@ -200,6 +203,7 @@ let CompanyService = class CompanyService {
         const entity = await this.companyRepository.findOne({
             where: { id },
             relations: { images: true },
+            order: { images: { displayOrder: 'ASC' } },
         });
         if (!entity) {
             throw new common_1.NotFoundException(`해당 회사를 찾을 수 없습니다. id=${id}`);
@@ -250,15 +254,22 @@ let CompanyService = class CompanyService {
             imageEntity.name = file.originalname;
             imageEntity.size = file.size;
             imageEntity.type = file.contentType;
+            imageEntity.displayOrder = 0;
             return imageEntity;
         });
-        await this.companyImageRepository
-            .createQueryBuilder()
-            .insert()
-            .into(company_image_entity_1.CompanyImage)
-            .values(fileEntities)
-            .execute();
-        return new response_dto_1.ResponseDto();
+        const maxOrderRow = await this.companyImageRepository
+            .createQueryBuilder('image')
+            .select('COALESCE(MAX(image.displayOrder), -1)', 'maxOrder')
+            .where('image.companyId = :companyId', { companyId })
+            .getRawOne();
+        const startOrder = Number(maxOrderRow?.maxOrder ?? -1) + 1;
+        fileEntities.forEach((entity, index) => {
+            entity.displayOrder = startOrder + index;
+        });
+        const savedEntities = await this.companyImageRepository.save(fileEntities);
+        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(common_image_response_dto_1.CommonImageResponseDto, savedEntities, {
+            excludeExtraneousValues: true,
+        }));
     }
     async removeFile(id) {
         const entity = await this.companyImageRepository.findOne({
@@ -268,6 +279,25 @@ let CompanyService = class CompanyService {
             throw new common_1.NotFoundException(`해당하는 게시글 이미지를 찾을 수 없습니다. Id=${id}`);
         }
         await this.companyImageRepository.softRemove(entity);
+        return new response_dto_1.ResponseDto();
+    }
+    async updateFileOrders(companyId, imageIds) {
+        const entities = await this.companyImageRepository.find({
+            where: {
+                id: (0, typeorm_2.In)(imageIds),
+                companyId,
+            },
+        });
+        if (entities.length !== imageIds.length) {
+            throw new common_1.NotFoundException('일부 업체 이미지를 찾을 수 없습니다.');
+        }
+        const entityMap = new Map(entities.map((entity) => [entity.id, entity]));
+        const orderedEntities = imageIds.map((id, index) => {
+            const entity = entityMap.get(id);
+            entity.displayOrder = index;
+            return entity;
+        });
+        await this.companyImageRepository.save(orderedEntities);
         return new response_dto_1.ResponseDto();
     }
     async remove(id) {

@@ -30,6 +30,8 @@ import { CustomApiFileRequest } from '../../../shared/decorator/custom-api-file-
 import { ResponseDto } from '../../../shared/dto/response.dto';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { S3Utils } from '../../../shared/utils/s3.utils';
+import { UpdateCompanyImageOrderRequestDto } from './dto/req/update-company-image-order-request.dto';
+import { CommonImageResponseDto } from '../../../shared/dto/common-image-response.dto';
 
 @ApiTags('Company - 업체')
 @Controller('company')
@@ -111,7 +113,7 @@ export class CompanyController {
       '업체 고유키를 전달받아 해당 내역에 대한 이미지를 등록한다.\n\n배열로 전달받아 여러 장의 이미지를 등록할 수 있다.',
   })
   @CustomApiFileRequest({ isArray: true })
-  @CustomApiCreatedResponse(ResponseDto)
+  @CustomApiCreatedResponse(CommonImageResponseDto, true)
   @AuthRoles(RoleEnum.ADMIN, RoleEnum.BUSINESS)
   @Post('files')
   @UseInterceptors(
@@ -122,6 +124,20 @@ export class CompanyController {
     @Query('companyId') companyId: number,
   ) {
     return this.companyService.registerFiles(companyId, files);
+  }
+
+  @ApiOperation({
+    summary: '[ADMIN, USER] 업체 이미지 순서 변경',
+    description: '업체 이미지 노출 순서를 변경한다.',
+  })
+  @CustomApiOkResponse(ResponseDto)
+  @AuthRoles(RoleEnum.ADMIN, RoleEnum.BUSINESS)
+  @Patch(':id/files/order')
+  async updateFileOrders(
+    @Param('id') id: string,
+    @Body() requestDto: UpdateCompanyImageOrderRequestDto,
+  ) {
+    return this.companyService.updateFileOrders(+id, requestDto.imageIds);
   }
 
   @ApiOperation({

@@ -31,6 +31,8 @@ const custom_api_file_request_decorator_1 = require("../../../shared/decorator/c
 const response_dto_1 = require("../../../shared/dto/response.dto");
 const platform_express_1 = require("@nestjs/platform-express");
 const s3_utils_1 = require("../../../shared/utils/s3.utils");
+const update_company_image_order_request_dto_1 = require("./dto/req/update-company-image-order-request.dto");
+const common_image_response_dto_1 = require("../../../shared/dto/common-image-response.dto");
 let CompanyController = class CompanyController {
     constructor(companyService) {
         this.companyService = companyService;
@@ -55,6 +57,9 @@ let CompanyController = class CompanyController {
     }
     async registerFiles(files, companyId) {
         return this.companyService.registerFiles(companyId, files);
+    }
+    async updateFileOrders(id, requestDto) {
+        return this.companyService.updateFileOrders(+id, requestDto.imageIds);
     }
     async removeFiles(id) {
         return this.companyService.removeFile(+id);
@@ -150,7 +155,7 @@ __decorate([
         description: '업체 고유키를 전달받아 해당 내역에 대한 이미지를 등록한다.\n\n배열로 전달받아 여러 장의 이미지를 등록할 수 있다.',
     }),
     (0, custom_api_file_request_decorator_1.CustomApiFileRequest)({ isArray: true }),
-    (0, custom_api_created_response_decorator_1.CustomApiCreatedResponse)(response_dto_1.ResponseDto),
+    (0, custom_api_created_response_decorator_1.CustomApiCreatedResponse)(common_image_response_dto_1.CommonImageResponseDto, true),
     (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.ADMIN, role_enum_1.RoleEnum.BUSINESS),
     (0, common_1.Post)('files'),
     (0, common_1.UseInterceptors)((0, platform_express_1.FilesInterceptor)('image', 10, s3_utils_1.S3Utils.multerConfig('company/'))),
@@ -160,6 +165,20 @@ __decorate([
     __metadata("design:paramtypes", [Array, Number]),
     __metadata("design:returntype", Promise)
 ], CompanyController.prototype, "registerFiles", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[ADMIN, USER] 업체 이미지 순서 변경',
+        description: '업체 이미지 노출 순서를 변경한다.',
+    }),
+    (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(response_dto_1.ResponseDto),
+    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.ADMIN, role_enum_1.RoleEnum.BUSINESS),
+    (0, common_1.Patch)(':id/files/order'),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, update_company_image_order_request_dto_1.UpdateCompanyImageOrderRequestDto]),
+    __metadata("design:returntype", Promise)
+], CompanyController.prototype, "updateFileOrders", null);
 __decorate([
     (0, swagger_1.ApiOperation)({
         summary: '[ADMIN, USER] 업체 이미지 삭제',

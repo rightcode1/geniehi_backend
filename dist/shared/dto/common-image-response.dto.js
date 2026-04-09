@@ -25,4 +25,9 @@ __decorate([
     (0, class_transformer_1.Expose)(),
     __metadata("design:type", String)
 ], CommonImageResponseDto.prototype, "url", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '노출 순서', required: false }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", Number)
+], CommonImageResponseDto.prototype, "displayOrder", void 0);
 //# sourceMappingURL=common-image-response.dto.js.map

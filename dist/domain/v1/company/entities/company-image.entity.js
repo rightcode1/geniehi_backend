@@ -24,6 +24,14 @@ __decorate([
     __metadata("design:type", Number)
 ], CompanyImage.prototype, "companyId", void 0);
 __decorate([
+    (0, typeorm_1.Column)({
+        nullable: false,
+        default: 0,
+        comment: '노출 순서',
+    }),
+    __metadata("design:type", Number)
+], CompanyImage.prototype, "displayOrder", void 0);
+__decorate([
     (0, typeorm_1.JoinColumn)({ name: 'companyId' }),
     (0, typeorm_1.ManyToOne)(() => company_entity_1.Company, (company) => company.images),
     __metadata("design:type", company_entity_1.Company)

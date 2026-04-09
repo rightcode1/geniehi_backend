@@ -10,6 +10,7 @@ import { QueryCompanyNearbyRequestDto } from './dto/req/query-company-nearby-req
 import { CompanyImage } from './entities/company-image.entity';
 import { Discount } from '../discount/entities/discount.entity';
 import { DiscountStat } from '../discount/entities/discount-stat.entity';
+import { CommonImageResponseDto } from '../../../shared/dto/common-image-response.dto';
 export declare class CompanyService {
     private readonly userRepository;
     private readonly companyRepository;
@@ -36,7 +37,7 @@ export declare class CompanyService {
         tel: string;
         actionButtonType?: string;
         actionButtonUrl?: string;
-        images: import("../../../shared/dto/common-image-response.dto").CommonImageResponseDto[];
+        images: CommonImageResponseDto[];
         createdAt: string;
         updatedAt: string;
     }[]>>;
@@ -56,14 +57,15 @@ export declare class CompanyService {
         tel: string;
         actionButtonType?: string;
         actionButtonUrl?: string;
-        images: import("../../../shared/dto/common-image-response.dto").CommonImageResponseDto[];
+        images: CommonImageResponseDto[];
         createdAt: string;
         updatedAt: string;
     }[]>>;
     findOne(id: number): Promise<ResponseDto<CompanyResponseDto>>;
     update(id: number, requestDto: UpdateCompanyRequestDto): Promise<ResponseDto<CompanyResponseDto>>;
-    registerFiles(companyId: number, files: Express.MulterS3.File[]): Promise<ResponseDto<unknown>>;
+    registerFiles(companyId: number, files: Express.MulterS3.File[]): Promise<ResponseDto<CommonImageResponseDto[]>>;
     removeFile(id: number): Promise<ResponseDto<unknown>>;
+    updateFileOrders(companyId: number, imageIds: number[]): Promise<ResponseDto<unknown>>;
     remove(id: number): Promise<ResponseDto<CompanyResponseDto>>;
     private kstDateString;
     getStats(companyId: number, startDate?: string, endDate?: string): Promise<ResponseDto<{
