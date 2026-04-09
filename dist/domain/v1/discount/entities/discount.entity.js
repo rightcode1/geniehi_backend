@@ -60,7 +60,7 @@ __decorate([
 ], Discount.prototype, "url", void 0);
 __decorate([
     (0, typeorm_1.Column)({
-        type: 'datetime',
+        type: 'timestamp',
         nullable: true,
         comment: '최근 광고 시작 시각',
     }),

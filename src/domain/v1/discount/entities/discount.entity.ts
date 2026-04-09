@@ -46,7 +46,7 @@ export class Discount extends CustomBaseEntity {
   url: string;
 
   @Column({
-    type: 'datetime',
+    type: 'timestamp',
     nullable: true,
     comment: '최근 광고 시작 시각',
   })
