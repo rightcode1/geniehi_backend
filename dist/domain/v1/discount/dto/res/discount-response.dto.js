@@ -66,6 +66,11 @@ __decorate([
     __metadata("design:type", String)
 ], DiscountResponseDto.prototype, "url", void 0);
 __decorate([
+    (0, swagger_1.ApiProperty)({ description: '최근 광고 시작 시각', required: false }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", Object)
+], DiscountResponseDto.prototype, "adStartedAt", void 0);
+__decorate([
     (0, swagger_1.ApiProperty)({ description: '이미지 리스트', type: [common_image_response_dto_1.CommonImageResponseDto] }),
     (0, class_transformer_1.Expose)(),
     (0, class_transformer_1.Type)(() => common_image_response_dto_1.CommonImageResponseDto),

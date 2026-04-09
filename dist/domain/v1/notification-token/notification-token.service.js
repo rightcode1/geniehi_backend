@@ -506,6 +506,9 @@ let NotificationTokenService = class NotificationTokenService {
                 failureCount: 0,
             }));
         }
+        await this.discountRepository.update(discount.id, {
+            adStartedAt: new Date(),
+        });
         const title = '직할시 할인이 도착했어요';
         const body = `${discount.name} ${discount.discountPrice}원`;
         const imageUrl = discount.images?.[0]?.url;

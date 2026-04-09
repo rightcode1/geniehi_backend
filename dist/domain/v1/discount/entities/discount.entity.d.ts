@@ -11,6 +11,7 @@ export declare class Discount extends CustomBaseEntity {
     price: number;
     discountPrice: number;
     url: string;
+    adStartedAt?: Date | null;
     priority: number;
     company: Company;
     images: DiscountImage[];

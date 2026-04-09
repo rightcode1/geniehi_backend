@@ -45,6 +45,10 @@ export class DiscountResponseDto extends BaseResponseDto {
   @Expose()
   url: string;
 
+  @ApiProperty({ description: '최근 광고 시작 시각', required: false })
+  @Expose()
+  adStartedAt?: Date | null;
+
   @ApiProperty({ description: '이미지 리스트', type: [CommonImageResponseDto] })
   @Expose()
   @Type(() => CommonImageResponseDto)

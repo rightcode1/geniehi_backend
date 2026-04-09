@@ -59,6 +59,14 @@ __decorate([
     __metadata("design:type", String)
 ], Discount.prototype, "url", void 0);
 __decorate([
+    (0, typeorm_1.Column)({
+        type: 'datetime',
+        nullable: true,
+        comment: '최근 광고 시작 시각',
+    }),
+    __metadata("design:type", Object)
+], Discount.prototype, "adStartedAt", void 0);
+__decorate([
     (0, typeorm_1.Column)({ type: 'int', default: 0, nullable: false, comment: '우선순위' }),
     __metadata("design:type", Number)
 ], Discount.prototype, "priority", void 0);

@@ -28,6 +28,7 @@ export declare class DiscountController {
         price: number;
         discountPrice: number;
         url: string;
+        adStartedAt?: Date | null;
         images: import("../../../shared/dto/common-image-response.dto").CommonImageResponseDto[];
         createdAt: string;
         updatedAt: string;
@@ -58,6 +59,7 @@ export declare class DiscountController {
         price: number;
         discountPrice: number;
         url: string;
+        adStartedAt?: Date | null;
         images: import("../../../shared/dto/common-image-response.dto").CommonImageResponseDto[];
         createdAt: string;
         updatedAt: string;

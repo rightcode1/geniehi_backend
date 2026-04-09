@@ -45,6 +45,13 @@ export class Discount extends CustomBaseEntity {
   @Column({ nullable: false, comment: 'URL' })
   url: string;
 
+  @Column({
+    type: 'datetime',
+    nullable: true,
+    comment: '최근 광고 시작 시각',
+  })
+  adStartedAt?: Date | null;
+
   // (선택) 할인 자체의 전역 우선순위
   @Column({ type: 'int', default: 0, nullable: false, comment: '우선순위' })
   priority: number;
