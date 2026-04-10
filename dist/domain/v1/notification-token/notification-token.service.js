@@ -289,8 +289,9 @@ let NotificationTokenService = class NotificationTokenService {
         return R * c;
     }
     async _filterRegionsByDistance(regions, distanceKm, centerLat, centerLng) {
-        if (distanceKm == null)
-            return regions;
+        if (distanceKm == null || distanceKm <= 0) {
+            return this._normalizeRegions(regions);
+        }
         const targetRegions = this._normalizeRegions(regions);
         if (targetRegions.length === 0)
             return [];
