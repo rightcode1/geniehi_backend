@@ -37,11 +37,11 @@ export class AreaController {
   }
 
   @ApiOperation({
-    summary: '[USER] 지역 리스트',
+    summary: '[PUBLIC] 지역 리스트',
     description: '지역 리스트를 조회한다.',
   })
   @CustomApiOkResponse(AreaResponseDto, true)
-  @AuthRoles(RoleEnum.USER)
+  @AuthPublic()
   @Get()
   findAll(@Query() queries: QueryAreaRequestDto) {
     return this.areaService.findAll(queries);

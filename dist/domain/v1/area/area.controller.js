@@ -70,11 +70,11 @@ __decorate([
 ], AreaController.prototype, "create", null);
 __decorate([
     (0, swagger_1.ApiOperation)({
-        summary: '[USER] 지역 리스트',
+        summary: '[PUBLIC] 지역 리스트',
         description: '지역 리스트를 조회한다.',
     }),
     (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(area_response_dto_1.AreaResponseDto, true),
-    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.USER),
+    (0, auth_decorator_1.AuthPublic)(),
     (0, common_1.Get)(),
     __param(0, (0, common_1.Query)()),
     __metadata("design:type", Function),
