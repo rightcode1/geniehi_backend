@@ -17,6 +17,12 @@ class QueryAreaRequestDto extends page_request_dto_1.PageRequestDto {
 }
 exports.QueryAreaRequestDto = QueryAreaRequestDto;
 __decorate([
+    (0, swagger_1.ApiProperty)({ description: '검색어', required: false }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], QueryAreaRequestDto.prototype, "search", void 0);
+__decorate([
     (0, swagger_1.ApiProperty)({ description: '시', required: false }),
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsString)(),

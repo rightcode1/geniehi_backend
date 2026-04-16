@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Brackets, Repository } from 'typeorm';
 import { plainToInstance } from 'class-transformer';
 
 import { Area } from './entities/area.entity';
@@ -92,18 +92,40 @@ export class AreaService {
     queries: QueryAreaRequestDto,
   ): Promise<ResponseDto<AreaResponseDto[]>> {
     const { skip, take } = queries.getPagingProps();
-    const where: { si?: string; gu?: string; dong?: string } = {};
+    const qb = this.areaRepository
+      .createQueryBuilder('area')
+      .orderBy('area.si', 'ASC')
+      .addOrderBy('area.gu', 'ASC')
+      .addOrderBy('area.dong', 'ASC')
+      .skip(skip)
+      .take(take);
 
-    if (queries.si) where.si = queries.si;
-    if (queries.gu) where.gu = queries.gu;
-    if (queries.dong) where.dong = queries.dong;
+    if (queries.si) {
+      qb.andWhere('area.si = :si', { si: queries.si });
+    }
 
-    const [entities, totalCount] = await this.areaRepository.findAndCount({
-      where,
-      order: { si: 'asc', gu: 'asc', dong: 'asc' },
-      skip,
-      take,
-    });
+    if (queries.gu) {
+      qb.andWhere('area.gu = :gu', { gu: queries.gu });
+    }
+
+    if (queries.dong) {
+      qb.andWhere('area.dong = :dong', { dong: queries.dong });
+    }
+
+    if (queries.search?.trim()) {
+      const keyword = `%${queries.search.trim()}%`;
+      qb.andWhere(
+        new Brackets((where) => {
+          where
+            .where('area.si LIKE :keyword', { keyword })
+            .orWhere('area.gu LIKE :keyword', { keyword })
+            .orWhere('area.dong LIKE :keyword', { keyword })
+            .orWhere('area.address LIKE :keyword', { keyword });
+        }),
+      );
+    }
+
+    const [entities, totalCount] = await qb.getManyAndCount();
 
     return new ResponseDto(
       plainToInstance(AreaResponseDto, entities, {

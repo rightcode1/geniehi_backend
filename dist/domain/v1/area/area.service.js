@@ -74,19 +74,33 @@ let AreaService = class AreaService {
     }
     async findAll(queries) {
         const { skip, take } = queries.getPagingProps();
-        const where = {};
-        if (queries.si)
-            where.si = queries.si;
-        if (queries.gu)
-            where.gu = queries.gu;
-        if (queries.dong)
-            where.dong = queries.dong;
-        const [entities, totalCount] = await this.areaRepository.findAndCount({
-            where,
-            order: { si: 'asc', gu: 'asc', dong: 'asc' },
-            skip,
-            take,
-        });
+        const qb = this.areaRepository
+            .createQueryBuilder('area')
+            .orderBy('area.si', 'ASC')
+            .addOrderBy('area.gu', 'ASC')
+            .addOrderBy('area.dong', 'ASC')
+            .skip(skip)
+            .take(take);
+        if (queries.si) {
+            qb.andWhere('area.si = :si', { si: queries.si });
+        }
+        if (queries.gu) {
+            qb.andWhere('area.gu = :gu', { gu: queries.gu });
+        }
+        if (queries.dong) {
+            qb.andWhere('area.dong = :dong', { dong: queries.dong });
+        }
+        if (queries.search?.trim()) {
+            const keyword = `%${queries.search.trim()}%`;
+            qb.andWhere(new typeorm_2.Brackets((where) => {
+                where
+                    .where('area.si LIKE :keyword', { keyword })
+                    .orWhere('area.gu LIKE :keyword', { keyword })
+                    .orWhere('area.dong LIKE :keyword', { keyword })
+                    .orWhere('area.address LIKE :keyword', { keyword });
+            }));
+        }
+        const [entities, totalCount] = await qb.getManyAndCount();
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(area_response_dto_1.AreaResponseDto, entities, {
             excludeExtraneousValues: true,
         }), queries.getMeta(totalCount));
