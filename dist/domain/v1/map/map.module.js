@@ -17,6 +17,7 @@ exports.MapModule = MapModule = __decorate([
     (0, common_1.Module)({
         controllers: [map_controller_1.MapController],
         providers: [map_service_1.MapService],
+        exports: [map_service_1.MapService],
     })
 ], MapModule);
 //# sourceMappingURL=map.module.js.map

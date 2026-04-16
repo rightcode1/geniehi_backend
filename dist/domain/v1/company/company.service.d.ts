@@ -11,13 +11,16 @@ import { CompanyImage } from './entities/company-image.entity';
 import { Discount } from '../discount/entities/discount.entity';
 import { DiscountStat } from '../discount/entities/discount-stat.entity';
 import { CommonImageResponseDto } from '../../../shared/dto/common-image-response.dto';
+import { MapService } from '../map/map.service';
 export declare class CompanyService {
     private readonly userRepository;
     private readonly companyRepository;
     private readonly companyImageRepository;
     private readonly discountRepository;
     private readonly discountStatRepository;
-    constructor(userRepository: Repository<User>, companyRepository: Repository<Company>, companyImageRepository: Repository<CompanyImage>, discountRepository: Repository<Discount>, discountStatRepository: Repository<DiscountStat>);
+    private readonly mapService;
+    constructor(userRepository: Repository<User>, companyRepository: Repository<Company>, companyImageRepository: Repository<CompanyImage>, discountRepository: Repository<Discount>, discountStatRepository: Repository<DiscountStat>, mapService: MapService);
+    private fillCoordinatesFromAddress;
     private distanceKm;
     private enrichCompanies;
     create(requestDto: CreateCompanyRequestDto): Promise<ResponseDto<CompanyResponseDto>>;

@@ -19,6 +19,7 @@ import { CompanyImage } from './entities/company-image.entity';
 import { Discount } from '../discount/entities/discount.entity';
 import { DiscountStat } from '../discount/entities/discount-stat.entity';
 import { CommonImageResponseDto } from '../../../shared/dto/common-image-response.dto';
+import { MapService } from '../map/map.service';
 
 @Injectable()
 export class CompanyService {
@@ -34,7 +35,32 @@ export class CompanyService {
     private readonly discountRepository: Repository<Discount>,
     @InjectRepository(DiscountStat)
     private readonly discountStatRepository: Repository<DiscountStat>,
+    private readonly mapService: MapService,
   ) {}
+
+  private async fillCoordinatesFromAddress<T extends { address?: string; latitude?: number; longitude?: number }>(
+    payload: T,
+    fallbackAddress?: string,
+    force = false,
+  ): Promise<T> {
+    const address = payload.address?.trim() || fallbackAddress?.trim();
+    const hasCoordinates =
+      typeof payload.latitude === 'number' &&
+      !Number.isNaN(payload.latitude) &&
+      typeof payload.longitude === 'number' &&
+      !Number.isNaN(payload.longitude);
+
+    if (!address || (!force && hasCoordinates)) {
+      return payload;
+    }
+
+    const geocode = await this.mapService.resolveGeocode(address);
+    return {
+      ...payload,
+      latitude: geocode.latitude,
+      longitude: geocode.longitude,
+    };
+  }
 
   private distanceKm(lat1: number, lon1: number, lat2: number, lon2: number) {
     const toRad = (value: number) => (value * Math.PI) / 180;
@@ -110,7 +136,17 @@ export class CompanyService {
       );
     }
 
-    const entity = await this.companyRepository.save(requestDto.toEntity());
+    const payload = await this.fillCoordinatesFromAddress(
+      {
+        ...requestDto,
+      },
+      undefined,
+      true,
+    );
+
+    const entity = await this.companyRepository.save(
+      Object.assign(new Company(), payload),
+    );
 
     return new ResponseDto(
       plainToInstance(CompanyResponseDto, entity, {
@@ -286,7 +322,20 @@ export class CompanyService {
       throw new NotFoundException(`해당 회사를 찾을 수 없습니다. id=${id}`);
     }
 
-    await this.companyRepository.update(id, requestDto);
+    const shouldResolve =
+      requestDto.address !== undefined ||
+      requestDto.latitude !== undefined ||
+      requestDto.longitude !== undefined;
+
+    const payload = await this.fillCoordinatesFromAddress(
+      {
+        ...requestDto,
+      },
+      entity.address,
+      shouldResolve,
+    );
+
+    await this.companyRepository.update(id, payload);
     await entity.reload();
 
     return new ResponseDto(

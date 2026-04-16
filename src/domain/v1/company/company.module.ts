@@ -7,9 +7,13 @@ import { User } from '../user/entities/user.entity';
 import { CompanyImage } from './entities/company-image.entity';
 import { Discount } from '../discount/entities/discount.entity';
 import { DiscountStat } from '../discount/entities/discount-stat.entity';
+import { MapModule } from '../map/map.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Company, User, CompanyImage, Discount, DiscountStat])],
+  imports: [
+    TypeOrmModule.forFeature([Company, User, CompanyImage, Discount, DiscountStat]),
+    MapModule,
+  ],
   controllers: [CompanyController],
   providers: [CompanyService],
 })

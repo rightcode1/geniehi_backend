@@ -29,13 +29,31 @@ const company_image_entity_1 = require("./entities/company-image.entity");
 const discount_entity_1 = require("../discount/entities/discount.entity");
 const discount_stat_entity_1 = require("../discount/entities/discount-stat.entity");
 const common_image_response_dto_1 = require("../../../shared/dto/common-image-response.dto");
+const map_service_1 = require("../map/map.service");
 let CompanyService = class CompanyService {
-    constructor(userRepository, companyRepository, companyImageRepository, discountRepository, discountStatRepository) {
+    constructor(userRepository, companyRepository, companyImageRepository, discountRepository, discountStatRepository, mapService) {
         this.userRepository = userRepository;
         this.companyRepository = companyRepository;
         this.companyImageRepository = companyImageRepository;
         this.discountRepository = discountRepository;
         this.discountStatRepository = discountStatRepository;
+        this.mapService = mapService;
+    }
+    async fillCoordinatesFromAddress(payload, fallbackAddress, force = false) {
+        const address = payload.address?.trim() || fallbackAddress?.trim();
+        const hasCoordinates = typeof payload.latitude === 'number' &&
+            !Number.isNaN(payload.latitude) &&
+            typeof payload.longitude === 'number' &&
+            !Number.isNaN(payload.longitude);
+        if (!address || (!force && hasCoordinates)) {
+            return payload;
+        }
+        const geocode = await this.mapService.resolveGeocode(address);
+        return {
+            ...payload,
+            latitude: geocode.latitude,
+            longitude: geocode.longitude,
+        };
     }
     distanceKm(lat1, lon1, lat2, lon2) {
         const toRad = (value) => (value * Math.PI) / 180;
@@ -95,7 +113,10 @@ let CompanyService = class CompanyService {
         if (!userEntity) {
             throw new common_1.NotFoundException(`해당하는 유저를 찾을 수 없습니다. userId=${requestDto.userId}`);
         }
-        const entity = await this.companyRepository.save(requestDto.toEntity());
+        const payload = await this.fillCoordinatesFromAddress({
+            ...requestDto,
+        }, undefined, true);
+        const entity = await this.companyRepository.save(Object.assign(new company_entity_1.Company(), payload));
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(company_response_dto_1.CompanyResponseDto, entity, {
             excludeExtraneousValues: true,
         }));
@@ -231,7 +252,13 @@ let CompanyService = class CompanyService {
         if (!entity) {
             throw new common_1.NotFoundException(`해당 회사를 찾을 수 없습니다. id=${id}`);
         }
-        await this.companyRepository.update(id, requestDto);
+        const shouldResolve = requestDto.address !== undefined ||
+            requestDto.latitude !== undefined ||
+            requestDto.longitude !== undefined;
+        const payload = await this.fillCoordinatesFromAddress({
+            ...requestDto,
+        }, entity.address, shouldResolve);
+        await this.companyRepository.update(id, payload);
         await entity.reload();
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(company_response_dto_1.CompanyResponseDto, entity, {
             excludeExtraneousValues: true,
@@ -402,6 +429,7 @@ exports.CompanyService = CompanyService = __decorate([
         typeorm_2.Repository,
         typeorm_2.Repository,
         typeorm_2.Repository,
-        typeorm_2.Repository])
+        typeorm_2.Repository,
+        map_service_1.MapService])
 ], CompanyService);
 //# sourceMappingURL=company.service.js.map

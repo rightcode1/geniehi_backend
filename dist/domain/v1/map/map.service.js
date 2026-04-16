@@ -10,7 +10,7 @@ exports.MapService = void 0;
 const common_1 = require("@nestjs/common");
 const response_dto_1 = require("../../../shared/dto/response.dto");
 let MapService = class MapService {
-    async geocode(query) {
+    async resolveGeocode(query) {
         const normalizedQuery = query.trim();
         if (!normalizedQuery) {
             throw new common_1.NotFoundException('검색어를 입력해주세요.');
@@ -36,12 +36,15 @@ let MapService = class MapService {
         if (first == null || first.x == null || first.y == null) {
             throw new common_1.NotFoundException('검색 결과를 찾을 수 없습니다.');
         }
-        const result = {
+        return {
             query: normalizedQuery,
             address: first.roadAddress || first.jibunAddress || normalizedQuery,
             latitude: Number(first.y),
             longitude: Number(first.x),
         };
+    }
+    async geocode(query) {
+        const result = await this.resolveGeocode(query);
         return new response_dto_1.ResponseDto(result);
     }
 };

@@ -20,7 +20,7 @@ type NaverGeocodeResponse = {
 
 @Injectable()
 export class MapService {
-  async geocode(query: string) {
+  async resolveGeocode(query: string): Promise<GeocodeResponseDto> {
     const normalizedQuery = query.trim();
     if (!normalizedQuery) {
       throw new NotFoundException('검색어를 입력해주세요.');
@@ -59,13 +59,16 @@ export class MapService {
       throw new NotFoundException('검색 결과를 찾을 수 없습니다.');
     }
 
-    const result: GeocodeResponseDto = {
+    return {
       query: normalizedQuery,
       address: first.roadAddress || first.jibunAddress || normalizedQuery,
       latitude: Number(first.y),
       longitude: Number(first.x),
     };
+  }
 
+  async geocode(query: string) {
+    const result = await this.resolveGeocode(query);
     return new ResponseDto(result);
   }
 }
