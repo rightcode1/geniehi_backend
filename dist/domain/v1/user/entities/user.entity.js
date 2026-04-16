@@ -31,7 +31,7 @@ let User = class User extends custom_base_entity_1.CustomBaseEntity {
             this.provider = props.provider;
             this.name = props.name;
             this.gender = props.gender;
-            this.affiliationName = props.affiliationName;
+            this.affiliationName = props.affiliationName ?? null;
         }
     }
     async adminUpdate(requestDto) {
@@ -105,6 +105,7 @@ __decorate([
 ], User.prototype, "gender", void 0);
 __decorate([
     (0, typeorm_1.Column)({
+        type: 'varchar',
         nullable: true,
         comment: '소속단체명',
     }),
