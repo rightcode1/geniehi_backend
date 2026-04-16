@@ -15,30 +15,30 @@ let MapService = class MapService {
         if (!normalizedQuery) {
             throw new common_1.NotFoundException('검색어를 입력해주세요.');
         }
-        const keyId = process.env.NAVER_MAP_GEOCODE_KEY_ID;
-        const key = process.env.NAVER_MAP_GEOCODE_KEY;
-        if (!keyId || !key) {
-            throw new common_1.InternalServerErrorException('NAVER_MAP_GEOCODE_KEY_ID 또는 NAVER_MAP_GEOCODE_KEY가 설정되지 않았습니다.');
+        const key = process.env.KAKAO_REST_API_KEY;
+        if (!key) {
+            throw new common_1.InternalServerErrorException('KAKAO_REST_API_KEY가 설정되지 않았습니다.');
         }
-        const url = new URL('https://maps.apigw.ntruss.com/map-geocode/v2/geocode');
+        const url = new URL('https://dapi.kakao.com/v2/local/search/address.json');
         url.searchParams.set('query', normalizedQuery);
         const response = await fetch(url, {
             headers: {
-                'X-NCP-APIGW-API-KEY-ID': keyId,
-                'X-NCP-APIGW-API-KEY': key,
+                Authorization: `KakaoAK ${key}`,
             },
         });
         if (!response.ok) {
-            throw new common_1.BadGatewayException('네이버 지오코드 API 호출에 실패했습니다.');
+            throw new common_1.BadGatewayException('카카오 지오코드 API 호출에 실패했습니다.');
         }
         const data = (await response.json());
-        const first = data.addresses?.find((item) => Boolean(item.x?.length) && Boolean(item.y?.length)) ?? data.addresses?.[0];
+        const first = data.documents?.find((item) => Boolean(item.x?.length) && Boolean(item.y?.length)) ?? data.documents?.[0];
         if (first == null || first.x == null || first.y == null) {
             throw new common_1.NotFoundException('검색 결과를 찾을 수 없습니다.');
         }
         return {
             query: normalizedQuery,
-            address: first.roadAddress || first.jibunAddress || normalizedQuery,
+            address: first.road_address?.address_name ||
+                first.address?.address_name ||
+                normalizedQuery,
             latitude: Number(first.y),
             longitude: Number(first.x),
         };

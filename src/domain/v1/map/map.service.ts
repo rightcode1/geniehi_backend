@@ -7,15 +7,23 @@ import {
 import { GeocodeResponseDto } from './dto/res/geocode-response.dto';
 import { ResponseDto } from '../../../shared/dto/response.dto';
 
-type NaverGeocodeItem = {
-  roadAddress?: string;
-  jibunAddress?: string;
+type KakaoAddress = {
+  address_name?: string;
+};
+
+type KakaoRoadAddress = {
+  address_name?: string;
+};
+
+type KakaoGeocodeItem = {
+  address?: KakaoAddress;
+  road_address?: KakaoRoadAddress;
   x?: string;
   y?: string;
 };
 
-type NaverGeocodeResponse = {
-  addresses?: NaverGeocodeItem[];
+type KakaoGeocodeResponse = {
+  documents?: KakaoGeocodeItem[];
 };
 
 @Injectable()
@@ -26,34 +34,32 @@ export class MapService {
       throw new NotFoundException('검색어를 입력해주세요.');
     }
 
-    const keyId = process.env.NAVER_MAP_GEOCODE_KEY_ID;
-    const key = process.env.NAVER_MAP_GEOCODE_KEY;
+    const key = process.env.KAKAO_REST_API_KEY;
 
-    if (!keyId || !key) {
+    if (!key) {
       throw new InternalServerErrorException(
-        'NAVER_MAP_GEOCODE_KEY_ID 또는 NAVER_MAP_GEOCODE_KEY가 설정되지 않았습니다.',
+        'KAKAO_REST_API_KEY가 설정되지 않았습니다.',
       );
     }
 
-    const url = new URL('https://maps.apigw.ntruss.com/map-geocode/v2/geocode');
+    const url = new URL('https://dapi.kakao.com/v2/local/search/address.json');
     url.searchParams.set('query', normalizedQuery);
 
     const response = await fetch(url, {
       headers: {
-        'X-NCP-APIGW-API-KEY-ID': keyId,
-        'X-NCP-APIGW-API-KEY': key,
+        Authorization: `KakaoAK ${key}`,
       },
     });
 
     if (!response.ok) {
-      throw new BadGatewayException('네이버 지오코드 API 호출에 실패했습니다.');
+      throw new BadGatewayException('카카오 지오코드 API 호출에 실패했습니다.');
     }
 
-    const data = (await response.json()) as NaverGeocodeResponse;
+    const data = (await response.json()) as KakaoGeocodeResponse;
     const first =
-      data.addresses?.find(
+      data.documents?.find(
         (item) => Boolean(item.x?.length) && Boolean(item.y?.length),
-      ) ?? data.addresses?.[0];
+      ) ?? data.documents?.[0];
 
     if (first == null || first.x == null || first.y == null) {
       throw new NotFoundException('검색 결과를 찾을 수 없습니다.');
@@ -61,7 +67,10 @@ export class MapService {
 
     return {
       query: normalizedQuery,
-      address: first.roadAddress || first.jibunAddress || normalizedQuery,
+      address:
+        first.road_address?.address_name ||
+        first.address?.address_name ||
+        normalizedQuery,
       latitude: Number(first.y),
       longitude: Number(first.x),
     };
