@@ -48,6 +48,11 @@ __decorate([
     __metadata("design:type", String)
 ], SignUpAuthResponseDto.prototype, "name", void 0);
 __decorate([
+    (0, swagger_1.ApiProperty)({ description: '소속단체명', required: false }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", String)
+], SignUpAuthResponseDto.prototype, "affiliationName", void 0);
+__decorate([
     (0, swagger_1.ApiProperty)({ description: '성별' }),
     (0, class_transformer_1.Expose)(),
     __metadata("design:type", String)

@@ -28,6 +28,7 @@ class SignUpAuthRequestDto {
             tel: await cipher_utils_1.CipherUtils.encryptWithAES256CTR(this.tel),
             name: this.name,
             gender: this.gender,
+            affiliationName: this.affiliationName?.trim() || undefined,
         });
     }
 }
@@ -67,6 +68,12 @@ __decorate([
     (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
 ], SignUpAuthRequestDto.prototype, "name", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '소속단체명', required: false }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], SignUpAuthRequestDto.prototype, "affiliationName", void 0);
 __decorate([
     (0, swagger_1.ApiProperty)({ description: '성별', enum: user_gender_enum_1.UserGenderEnum }),
     (0, class_validator_1.IsEnum)(user_gender_enum_1.UserGenderEnum),

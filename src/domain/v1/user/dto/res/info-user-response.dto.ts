@@ -30,6 +30,10 @@ export class InfoUserResponseDto {
   @Expose()
   name: string;
 
+  @ApiProperty({ description: '소속단체명', required: false })
+  @Expose()
+  affiliationName?: string;
+
   @ApiProperty({ description: '성별', enum: UserGenderEnum })
   @Expose()
   gender: UserGenderEnum;

@@ -7,6 +7,7 @@ export declare class SignUpAuthResponseDto {
     provider: SnsTypeEnum;
     tel: string;
     name: string;
+    affiliationName?: string;
     birth: string;
     isActive: boolean;
 }

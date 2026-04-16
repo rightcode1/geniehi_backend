@@ -50,6 +50,11 @@ __decorate([
     __metadata("design:type", String)
 ], InfoUserResponseDto.prototype, "name", void 0);
 __decorate([
+    (0, swagger_1.ApiProperty)({ description: '소속단체명', required: false }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", String)
+], InfoUserResponseDto.prototype, "affiliationName", void 0);
+__decorate([
     (0, swagger_1.ApiProperty)({ description: '성별', enum: user_gender_enum_1.UserGenderEnum }),
     (0, class_transformer_1.Expose)(),
     __metadata("design:type", String)

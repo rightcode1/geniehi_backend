@@ -31,6 +31,7 @@ let User = class User extends custom_base_entity_1.CustomBaseEntity {
             this.provider = props.provider;
             this.name = props.name;
             this.gender = props.gender;
+            this.affiliationName = props.affiliationName;
         }
     }
     async adminUpdate(requestDto) {
@@ -102,6 +103,13 @@ __decorate([
     }),
     __metadata("design:type", String)
 ], User.prototype, "gender", void 0);
+__decorate([
+    (0, typeorm_1.Column)({
+        nullable: true,
+        comment: '소속단체명',
+    }),
+    __metadata("design:type", Object)
+], User.prototype, "affiliationName", void 0);
 __decorate([
     (0, typeorm_1.Column)({ nullable: false, default: true, comment: '앱 푸시 여부' }),
     __metadata("design:type", Boolean)

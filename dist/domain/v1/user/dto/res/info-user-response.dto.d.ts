@@ -8,6 +8,7 @@ export declare class InfoUserResponseDto {
     role: RoleEnum;
     tel: string;
     name: string;
+    affiliationName?: string;
     gender: UserGenderEnum;
     companies: CompanyResponseDto[];
     interestRegions?: string[];

@@ -15,6 +15,7 @@ export declare class User extends CustomBaseEntity {
         tel: string;
         name: string;
         gender: UserGenderEnum;
+        affiliationName?: string;
     });
     username: string;
     password: string;
@@ -23,6 +24,7 @@ export declare class User extends CustomBaseEntity {
     tel: string;
     name: string;
     gender: UserGenderEnum;
+    affiliationName?: string | null;
     isPush: boolean;
     isActive: boolean;
     isBlacked: boolean;

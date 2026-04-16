@@ -1,6 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { RoleEnum } from '../../../../../shared/enum/role.enum';
-import { IsEnum, IsNotEmpty, IsString, Matches } from 'class-validator';
+import {
+  IsEnum,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Matches,
+} from 'class-validator';
 import { User } from '../../../user/entities/user.entity';
 import { BcryptUtils } from '../../../../../shared/utils/bcrypt.utils';
 import { CipherUtils } from '../../../../../shared/utils/cipher.utils';
@@ -45,6 +51,11 @@ export class SignUpAuthRequestDto {
   @IsString()
   readonly name: string;
 
+  @ApiProperty({ description: '소속단체명', required: false })
+  @IsOptional()
+  @IsString()
+  readonly affiliationName?: string;
+
   @ApiProperty({ description: '성별', enum: UserGenderEnum })
   @IsEnum(UserGenderEnum)
   readonly gender: UserGenderEnum;
@@ -58,6 +69,7 @@ export class SignUpAuthRequestDto {
       tel: await CipherUtils.encryptWithAES256CTR(this.tel),
       name: this.name,
       gender: this.gender,
+      affiliationName: this.affiliationName?.trim() || undefined,
     });
   }
 }

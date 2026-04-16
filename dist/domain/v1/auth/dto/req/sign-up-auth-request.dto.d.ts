@@ -8,6 +8,7 @@ export declare class SignUpAuthRequestDto {
     readonly provider: SnsTypeEnum;
     readonly tel: string;
     readonly name: string;
+    readonly affiliationName?: string;
     readonly gender: UserGenderEnum;
     toEntity(): Promise<User>;
 }

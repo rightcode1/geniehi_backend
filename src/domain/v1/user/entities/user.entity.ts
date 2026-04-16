@@ -22,6 +22,7 @@ export class User extends CustomBaseEntity {
     tel: string;
     name: string;
     gender: UserGenderEnum;
+    affiliationName?: string;
   }) {
     super();
 
@@ -33,6 +34,7 @@ export class User extends CustomBaseEntity {
       this.provider = props.provider;
       this.name = props.name;
       this.gender = props.gender;
+      this.affiliationName = props.affiliationName;
     }
   }
 
@@ -83,6 +85,12 @@ export class User extends CustomBaseEntity {
     comment: '성별',
   })
   gender: UserGenderEnum;
+
+  @Column({
+    nullable: true,
+    comment: '소속단체명',
+  })
+  affiliationName?: string | null;
 
   @Column({ nullable: false, default: true, comment: '앱 푸시 여부' })
   isPush: boolean;
