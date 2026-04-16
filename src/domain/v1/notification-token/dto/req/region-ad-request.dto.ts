@@ -1,6 +1,27 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsArray, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import {
+  ArrayMinSize,
+  IsArray,
+  IsInt,
+  IsString,
+  Max,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+
+export class RegionAdTargetRequestDto {
+  @ApiProperty({ description: '지역명' })
+  @IsString()
+  region: string;
+
+  @ApiProperty({ description: '제한 거리(km)' })
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(400)
+  distanceKm: number;
+}
 
 export class RegionAdRequestDto {
   @ApiProperty({ description: '할인 ID' })
@@ -8,16 +29,13 @@ export class RegionAdRequestDto {
   @IsInt()
   discountId: number;
 
-  @ApiProperty({ description: '지역 목록', type: [String] })
+  @ApiProperty({
+    description: '광고 타겟 지역 목록',
+    type: [RegionAdTargetRequestDto],
+  })
   @IsArray()
-  @IsString({ each: true })
-  regions: string[];
-
-  @ApiProperty({ description: '제한 거리(km)', required: false })
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  @Max(400)
-  @IsOptional()
-  distanceKm?: number;
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => RegionAdTargetRequestDto)
+  targets: RegionAdTargetRequestDto[];
 }

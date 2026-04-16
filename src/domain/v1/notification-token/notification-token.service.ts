@@ -22,7 +22,10 @@ import { SendPushResponseDto } from './dto/res/send-push-response.dto';
 import { NotificationLog } from '../notification-log/entities/notification-log.entity';
 import { Discount } from '../discount/entities/discount.entity';
 import { Area } from '../area/entities/area.entity';
-import { RegionAdRequestDto } from './dto/req/region-ad-request.dto';
+import {
+  RegionAdRequestDto,
+  RegionAdTargetRequestDto,
+} from './dto/req/region-ad-request.dto';
 import { RegionAdPreviewResponseDto } from './dto/res/region-ad-preview-response.dto';
 import { Point } from '../point/entities/point.entity';
 
@@ -350,17 +353,20 @@ export class NotificationTokenService {
   // 지역 할인 광고 (BUSINESS)
   // --------------------------------------------------------------------------
 
-  private _normalizeRegions(regions: string[]) {
-    const out: string[] = [];
-    for (const r of regions) {
-      if (!r) continue;
-      const parts = r
-        .split(',')
-        .map((v) => v.trim())
-        .filter((v) => v.length > 0);
-      out.push(...parts);
+  private _normalizeTargetRegions(targets: RegionAdTargetRequestDto[]) {
+    const map = new Map<string, number>();
+
+    for (const target of targets) {
+      const region = (target.region ?? '').trim();
+      if (!region) continue;
+      const snapped = Math.max(0, Math.min(400, Math.round(target.distanceKm ?? 0)));
+      map.set(region, snapped);
     }
-    return Array.from(new Set(out));
+
+    return Array.from(map.entries()).map(([region, distanceKm]) => ({
+      region,
+      distanceKm,
+    }));
   }
 
   private _parseRegion(region: string) {
@@ -402,23 +408,23 @@ export class NotificationTokenService {
     return R * c;
   }
 
-  private async _filterRegionsByDistance(
-    regions: string[],
-    distanceKm: number | undefined,
-    centerLat: number,
-    centerLng: number,
-  ) {
-    if (distanceKm == null || distanceKm <= 0) {
-      return this._normalizeRegions(regions);
-    }
-    const targetRegions = this._normalizeRegions(regions);
-    if (targetRegions.length === 0) return [];
+  private async _resolveRegionCenters(regions: string[]) {
+    const targetRegions = Array.from(
+      new Set(
+        regions
+          .map((region) => region.trim())
+          .filter((region) => region.length > 0),
+      ),
+    );
+    if (targetRegions.length === 0) return new Map<string, { latitude: number; longitude: number }>();
 
     const pairs = targetRegions
       .map((r) => ({ region: r, ...this._parseRegion(r) }))
       .filter((p) => p.si.length > 0);
 
-    if (pairs.length === 0) return [];
+    if (pairs.length === 0) {
+      return new Map<string, { latitude: number; longitude: number }>();
+    }
 
     const parseDongFromAddress = (address?: string) => {
       const parts = (address ?? '')
@@ -485,22 +491,19 @@ export class NotificationTokenService {
       if (gu && dong) addCenter(`${si}|${gu}|${dong}`, a.latitude, a.longitude);
     }
 
-    const filtered: string[] = [];
+    const centerByRegion = new Map<string, { latitude: number; longitude: number }>();
     for (const p of pairs) {
       const key = `${p.si}|${p.gu}|${p.dong}`;
       const center = centerMap.get(key);
       if (!center) continue;
 
-      const lat = center.sumLat / center.count;
-      const lng = center.sumLng / center.count;
-      const d = this._distanceKm(centerLat, centerLng, lat, lng);
-
-      if (d <= distanceKm) {
-        filtered.push(p.region);
-      }
+      centerByRegion.set(p.region, {
+        latitude: center.sumLat / center.count,
+        longitude: center.sumLng / center.count,
+      });
     }
 
-    return Array.from(new Set(filtered));
+    return centerByRegion;
   }
 
   private async _resolveDiscount(discountId: number) {
@@ -523,18 +526,24 @@ export class NotificationTokenService {
 
   private async _buildRegionAdTargets(dto: RegionAdRequestDto) {
     const discount = await this._resolveDiscount(dto.discountId);
-    const centerLat = discount.company.latitude;
-    const centerLng = discount.company.longitude;
+    const normalizedTargets = this._normalizeTargetRegions(dto.targets ?? []);
 
-    const normalizedRegions = this._normalizeRegions(dto.regions ?? []);
-    const filteredRegions = await this._filterRegionsByDistance(
-      normalizedRegions,
-      dto.distanceKm,
-      centerLat,
-      centerLng,
+    if (normalizedTargets.length === 0) {
+      return {
+        discount,
+        regions: [],
+        tokens: [],
+      };
+    }
+
+    const targetCenters = await this._resolveRegionCenters(
+      normalizedTargets.map((target) => target.region),
+    );
+    const targets = normalizedTargets.filter((target) =>
+      targetCenters.has(target.region),
     );
 
-    if (filteredRegions.length === 0) {
+    if (targets.length === 0) {
       return {
         discount,
         regions: [],
@@ -547,22 +556,23 @@ export class NotificationTokenService {
       .select(['interest.token', 'interest.region'])
       .where('interest.token IS NOT NULL');
 
-    interestQb.andWhere(
-      new Brackets((or) => {
-        filteredRegions.forEach((r, idx) => {
-          or.orWhere(`interest.region LIKE :r${idx}`, {
-            [`r${idx}`]: `%${r}%`,
-          });
-        });
-      }),
-    );
-
     const interestRows = await interestQb.getRawMany<{
       interest_token: string;
       interest_region: string;
     }>();
 
-    const regionSet = new Set(filteredRegions);
+    const interestRegions = Array.from(
+      new Set(
+        interestRows.flatMap((row) =>
+          (row.interest_region ?? '')
+            .split(',')
+            .map((v) => v.trim())
+            .filter(Boolean),
+        ),
+      ),
+    );
+    const interestCenters = await this._resolveRegionCenters(interestRegions);
+
     const tokenRegions = new Map<string, Set<string>>();
     for (const row of interestRows) {
       const token = row.interest_token;
@@ -572,7 +582,22 @@ export class NotificationTokenService {
         .map((v) => v.trim())
         .filter(Boolean);
       for (const r of regions) {
-        if (!regionSet.has(r)) continue;
+        const interestCenter = interestCenters.get(r);
+        if (!interestCenter) continue;
+
+        const matched = targets.some((target) => {
+          const targetCenter = targetCenters.get(target.region);
+          if (!targetCenter) return false;
+          const distance = this._distanceKm(
+            targetCenter.latitude,
+            targetCenter.longitude,
+            interestCenter.latitude,
+            interestCenter.longitude,
+          );
+          return distance <= target.distanceKm;
+        });
+
+        if (!matched) continue;
         const set = tokenRegions.get(token) ?? new Set<string>();
         set.add(r);
         tokenRegions.set(token, set);
@@ -583,7 +608,7 @@ export class NotificationTokenService {
     if (candidateTokens.length === 0) {
       return {
         discount,
-        regions: filteredRegions,
+        regions: targets.map((target) => target.region),
         tokens: [],
       };
     }
@@ -591,6 +616,9 @@ export class NotificationTokenService {
     const tokenEntities = await this.notificationTokenRepository.find({
       where: { token: In(candidateTokens) },
     });
+    const tokenUserMap = new Map(
+      tokenEntities.map((entity) => [entity.token, entity.userId ?? null]),
+    );
     const enabledTokens = tokenEntities
       .filter((t) => (t.allEnabled ?? true) && (t.serviceEnabled ?? true))
       .map((t) => t.token);
@@ -598,15 +626,22 @@ export class NotificationTokenService {
     if (enabledTokens.length === 0) {
       return {
         discount,
-        regions: filteredRegions,
+        regions: targets.map((target) => target.region),
         tokens: [],
       };
     }
 
+    const matchedRegions = Array.from(
+      new Set(
+        Array.from(tokenRegions.values()).flatMap((regions) =>
+          Array.from(regions),
+        ),
+      ),
+    );
     const regionSettings = await this.regionSettingRepository.find({
       where: {
         token: In(enabledTokens),
-        region: In(filteredRegions),
+        region: In(matchedRegions),
       },
     });
     const settingMap = new Map<string, Map<string, boolean>>();
@@ -632,10 +667,19 @@ export class NotificationTokenService {
       if (ok) finalTokens.push(token);
     }
 
+    const targetUserIds = Array.from(
+      new Set(
+        finalTokens
+            .map((token) => tokenUserMap.get(token))
+            .filter((userId): userId is number => userId != null),
+      ),
+    );
+
     return {
       discount,
-      regions: filteredRegions,
+      regions: targets.map((target) => target.region),
       tokens: finalTokens,
+      targetUserCount: targetUserIds.length,
     };
   }
 
@@ -644,7 +688,7 @@ export class NotificationTokenService {
     return new ResponseDto(
       plainToInstance(
         RegionAdPreviewResponseDto,
-        { targetCount: res.tokens.length },
+        { targetCount: res.targetUserCount ?? 0 },
         { excludeExtraneousValues: true },
       ),
     );
@@ -696,8 +740,8 @@ export class NotificationTokenService {
       successCount: pushResult.successCount,
     });
 
-    const normalizedRegions = this._normalizeRegions(dto.regions ?? []);
-    const regionName = normalizedRegions[0] ?? '광고';
+    const normalizedTargets = this._normalizeTargetRegions(dto.targets ?? []);
+    const regionName = normalizedTargets[0]?.region ?? '광고';
     const point = this.pointRepository.create({
       userId,
       title: `${regionName} 광고 사용`,
@@ -708,7 +752,7 @@ export class NotificationTokenService {
 
     return new ResponseDto(
       plainToInstance(SendPushResponseDto, {
-        targetCount: tokens.length,
+        targetCount: res.targetUserCount ?? 0,
         successCount: pushResult.successCount,
         failureCount: pushResult.failureCount,
         errorCodes: pushResult.errorCodes,

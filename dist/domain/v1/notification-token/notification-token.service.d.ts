@@ -38,10 +38,10 @@ export declare class NotificationTokenService {
     updateRegionSettings(requestDto: UpdateNotificationRegionSettingsRequestDto): Promise<ResponseDto<NotificationSettingsResponseDto>>;
     sendServicePush(requestDto: SendPushRequestDto): Promise<ResponseDto<SendPushResponseDto>>;
     sendServicePushAll(requestDto: SendPushRequestDto): Promise<ResponseDto<SendPushResponseDto>>;
-    private _normalizeRegions;
+    private _normalizeTargetRegions;
     private _parseRegion;
     private _distanceKm;
-    private _filterRegionsByDistance;
+    private _resolveRegionCenters;
     private _resolveDiscount;
     private _buildRegionAdTargets;
     previewRegionAd(dto: RegionAdRequestDto): Promise<ResponseDto<RegionAdPreviewResponseDto>>;

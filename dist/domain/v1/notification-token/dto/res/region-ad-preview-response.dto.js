@@ -16,7 +16,7 @@ class RegionAdPreviewResponseDto {
 }
 exports.RegionAdPreviewResponseDto = RegionAdPreviewResponseDto;
 __decorate([
-    (0, swagger_1.ApiProperty)({ description: '대상 토큰 수' }),
+    (0, swagger_1.ApiProperty)({ description: '대상 유저 수' }),
     (0, class_transformer_1.Expose)(),
     __metadata("design:type", Number)
 ], RegionAdPreviewResponseDto.prototype, "targetCount", void 0);
