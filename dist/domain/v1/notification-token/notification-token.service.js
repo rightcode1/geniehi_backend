@@ -258,6 +258,9 @@ let NotificationTokenService = class NotificationTokenService {
     _normalizeDistanceKm(distanceKm) {
         return Math.max(0, Math.min(400, Math.round(distanceKm ?? 0)));
     }
+    _hasCoordinate(value) {
+        return typeof value === 'number' && Number.isFinite(value);
+    }
     _resolveRequestMode(dto) {
         if (dto.adType === 'radius' || dto.adType === 'dong') {
             return dto.adType;
@@ -421,14 +424,11 @@ let NotificationTokenService = class NotificationTokenService {
         return rows.filter((row) => this._interestCategoryMatches(row.interest_category ?? '', discountCategories));
     }
     async _buildRadiusRegionAdTargets(dto, discount) {
-        const centerRegion = this._normalizeRegionName(dto.centerRegion);
+        const centerLatitude = dto.centerLatitude;
+        const centerLongitude = dto.centerLongitude;
         const distanceKm = this._normalizeDistanceKm(dto.distanceKm);
-        if (!centerRegion) {
-            return { discount, regions: [], tokens: [], targetUserCount: 0 };
-        }
-        const targetCenters = await this._resolveRegionCenters([centerRegion]);
-        const center = targetCenters.get(centerRegion);
-        if (!center) {
+        if (!this._hasCoordinate(centerLatitude) ||
+            !this._hasCoordinate(centerLongitude)) {
             return { discount, regions: [], tokens: [], targetUserCount: 0 };
         }
         const interestRows = await this._queryCategoryMatchedInterestRows(discount);
@@ -443,7 +443,7 @@ let NotificationTokenService = class NotificationTokenService {
                 const interestCenter = interestCenters.get(region);
                 if (!interestCenter)
                     return false;
-                const currentDistance = this._distanceKm(center.latitude, center.longitude, interestCenter.latitude, interestCenter.longitude);
+                const currentDistance = this._distanceKm(centerLatitude, centerLongitude, interestCenter.latitude, interestCenter.longitude);
                 return currentDistance <= distanceKm;
             });
             if (matchedRegions.length === 0)
@@ -453,7 +453,7 @@ let NotificationTokenService = class NotificationTokenService {
         return this._finalizeRegionAdTargets({
             discount,
             tokenRegions,
-            selectedRegions: [centerRegion],
+            selectedRegions: [],
         });
     }
     async _buildDongRegionAdTargets(dto, discount) {
@@ -553,9 +553,23 @@ let NotificationTokenService = class NotificationTokenService {
         if (mode === 'dong') {
             return this._buildDongRegionAdTargets(dto, discount);
         }
-        if (!dto.centerRegion && dto.targets?.length) {
+        if (!this._hasCoordinate(dto.centerLatitude) &&
+            !this._hasCoordinate(dto.centerLongitude) &&
+            dto.targets?.length) {
             dto.centerRegion = dto.targets[0]?.region;
             dto.distanceKm = dto.targets[0]?.distanceKm;
+        }
+        if (!this._hasCoordinate(dto.centerLatitude) ||
+            !this._hasCoordinate(dto.centerLongitude)) {
+            const centerRegion = this._normalizeRegionName(dto.centerRegion);
+            if (centerRegion) {
+                const targetCenters = await this._resolveRegionCenters([centerRegion]);
+                const center = targetCenters.get(centerRegion);
+                if (center) {
+                    dto.centerLatitude = center.latitude;
+                    dto.centerLongitude = center.longitude;
+                }
+            }
         }
         return this._buildRadiusRegionAdTargets(dto, discount);
     }

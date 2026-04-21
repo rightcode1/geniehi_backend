@@ -33,13 +33,24 @@ __decorate([
 ], RegionAdRequestDto.prototype, "adType", void 0);
 __decorate([
     (0, swagger_1.ApiProperty)({
-        description: '반경 광고 중심 지역명',
+        description: '반경 광고 중심 위도',
         required: false,
     }),
     (0, class_validator_1.ValidateIf)((o) => o.adType === 'radius'),
-    (0, class_validator_1.IsString)(),
-    __metadata("design:type", String)
-], RegionAdRequestDto.prototype, "centerRegion", void 0);
+    (0, class_transformer_1.Type)(() => Number),
+    (0, class_validator_1.IsLatitude)(),
+    __metadata("design:type", Number)
+], RegionAdRequestDto.prototype, "centerLatitude", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({
+        description: '반경 광고 중심 경도',
+        required: false,
+    }),
+    (0, class_validator_1.ValidateIf)((o) => o.adType === 'radius'),
+    (0, class_transformer_1.Type)(() => Number),
+    (0, class_validator_1.IsLongitude)(),
+    __metadata("design:type", Number)
+], RegionAdRequestDto.prototype, "centerLongitude", void 0);
 __decorate([
     (0, swagger_1.ApiProperty)({
         description: '반경 광고 거리(km)',
@@ -73,4 +84,13 @@ __decorate([
     (0, class_validator_1.IsOptional)(),
     __metadata("design:type", Array)
 ], RegionAdRequestDto.prototype, "targets", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({
+        description: '하위 호환용 기존 반경 광고 중심 지역명',
+        required: false,
+        deprecated: true,
+    }),
+    (0, class_validator_1.IsOptional)(),
+    __metadata("design:type", String)
+], RegionAdRequestDto.prototype, "centerRegion", void 0);
 //# sourceMappingURL=region-ad-request.dto.js.map

@@ -3,6 +3,8 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
+  IsLatitude,
+  IsLongitude,
   IsIn,
   IsInt,
   IsOptional,
@@ -27,12 +29,22 @@ export class RegionAdRequestDto {
   adType: 'radius' | 'dong';
 
   @ApiProperty({
-    description: '반경 광고 중심 지역명',
+    description: '반경 광고 중심 위도',
     required: false,
   })
   @ValidateIf((o: RegionAdRequestDto) => o.adType === 'radius')
-  @IsString()
-  centerRegion?: string;
+  @Type(() => Number)
+  @IsLatitude()
+  centerLatitude?: number;
+
+  @ApiProperty({
+    description: '반경 광고 중심 경도',
+    required: false,
+  })
+  @ValidateIf((o: RegionAdRequestDto) => o.adType === 'radius')
+  @Type(() => Number)
+  @IsLongitude()
+  centerLongitude?: number;
 
   @ApiProperty({
     description: '반경 광고 거리(km)',
@@ -63,4 +75,12 @@ export class RegionAdRequestDto {
   })
   @IsOptional()
   targets?: Array<{ region?: string; distanceKm?: number }>;
+
+  @ApiProperty({
+    description: '하위 호환용 기존 반경 광고 중심 지역명',
+    required: false,
+    deprecated: true,
+  })
+  @IsOptional()
+  centerRegion?: string;
 }

@@ -41,6 +41,7 @@ export declare class NotificationTokenService {
     private _normalizeRegionName;
     private _normalizeRegionList;
     private _normalizeDistanceKm;
+    private _hasCoordinate;
     private _resolveRequestMode;
     private _discountCategorySet;
     private _interestCategoryMatches;
