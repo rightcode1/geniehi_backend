@@ -1,8 +1,11 @@
-export declare class RegionAdTargetRequestDto {
-    region: string;
-    distanceKm: number;
-}
 export declare class RegionAdRequestDto {
     discountId: number;
-    targets: RegionAdTargetRequestDto[];
+    adType: 'radius' | 'dong';
+    centerRegion?: string;
+    distanceKm?: number;
+    regions?: string[];
+    targets?: Array<{
+        region?: string;
+        distanceKm?: number;
+    }>;
 }

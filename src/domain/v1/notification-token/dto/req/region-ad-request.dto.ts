@@ -3,25 +3,14 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
+  IsIn,
   IsInt,
+  IsOptional,
   IsString,
   Max,
   Min,
-  ValidateNested,
+  ValidateIf,
 } from 'class-validator';
-
-export class RegionAdTargetRequestDto {
-  @ApiProperty({ description: '지역명' })
-  @IsString()
-  region: string;
-
-  @ApiProperty({ description: '제한 거리(km)' })
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  @Max(400)
-  distanceKm: number;
-}
 
 export class RegionAdRequestDto {
   @ApiProperty({ description: '할인 ID' })
@@ -30,12 +19,48 @@ export class RegionAdRequestDto {
   discountId: number;
 
   @ApiProperty({
-    description: '광고 타겟 지역 목록',
-    type: [RegionAdTargetRequestDto],
+    description: '광고 방식',
+    enum: ['radius', 'dong'],
   })
+  @IsString()
+  @IsIn(['radius', 'dong'])
+  adType: 'radius' | 'dong';
+
+  @ApiProperty({
+    description: '반경 광고 중심 지역명',
+    required: false,
+  })
+  @ValidateIf((o: RegionAdRequestDto) => o.adType === 'radius')
+  @IsString()
+  centerRegion?: string;
+
+  @ApiProperty({
+    description: '반경 광고 거리(km)',
+    required: false,
+  })
+  @ValidateIf((o: RegionAdRequestDto) => o.adType === 'radius')
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(400)
+  distanceKm?: number;
+
+  @ApiProperty({
+    description: '동네 기반 광고 대상 지역 목록',
+    type: [String],
+    required: false,
+  })
+  @ValidateIf((o: RegionAdRequestDto) => o.adType === 'dong')
   @IsArray()
   @ArrayMinSize(1)
-  @ValidateNested({ each: true })
-  @Type(() => RegionAdTargetRequestDto)
-  targets: RegionAdTargetRequestDto[];
+  @IsString({ each: true })
+  regions?: string[];
+
+  @ApiProperty({
+    description: '하위 호환용 기존 타겟 목록',
+    required: false,
+    deprecated: true,
+  })
+  @IsOptional()
+  targets?: Array<{ region?: string; distanceKm?: number }>;
 }

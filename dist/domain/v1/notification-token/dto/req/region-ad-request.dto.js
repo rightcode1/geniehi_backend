@@ -9,26 +9,10 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.RegionAdRequestDto = exports.RegionAdTargetRequestDto = void 0;
+exports.RegionAdRequestDto = void 0;
 const swagger_1 = require("@nestjs/swagger");
 const class_transformer_1 = require("class-transformer");
 const class_validator_1 = require("class-validator");
-class RegionAdTargetRequestDto {
-}
-exports.RegionAdTargetRequestDto = RegionAdTargetRequestDto;
-__decorate([
-    (0, swagger_1.ApiProperty)({ description: '지역명' }),
-    (0, class_validator_1.IsString)(),
-    __metadata("design:type", String)
-], RegionAdTargetRequestDto.prototype, "region", void 0);
-__decorate([
-    (0, swagger_1.ApiProperty)({ description: '제한 거리(km)' }),
-    (0, class_transformer_1.Type)(() => Number),
-    (0, class_validator_1.IsInt)(),
-    (0, class_validator_1.Min)(0),
-    (0, class_validator_1.Max)(400),
-    __metadata("design:type", Number)
-], RegionAdTargetRequestDto.prototype, "distanceKm", void 0);
 class RegionAdRequestDto {
 }
 exports.RegionAdRequestDto = RegionAdRequestDto;
@@ -40,13 +24,53 @@ __decorate([
 ], RegionAdRequestDto.prototype, "discountId", void 0);
 __decorate([
     (0, swagger_1.ApiProperty)({
-        description: '광고 타겟 지역 목록',
-        type: [RegionAdTargetRequestDto],
+        description: '광고 방식',
+        enum: ['radius', 'dong'],
     }),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.IsIn)(['radius', 'dong']),
+    __metadata("design:type", String)
+], RegionAdRequestDto.prototype, "adType", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({
+        description: '반경 광고 중심 지역명',
+        required: false,
+    }),
+    (0, class_validator_1.ValidateIf)((o) => o.adType === 'radius'),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], RegionAdRequestDto.prototype, "centerRegion", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({
+        description: '반경 광고 거리(km)',
+        required: false,
+    }),
+    (0, class_validator_1.ValidateIf)((o) => o.adType === 'radius'),
+    (0, class_transformer_1.Type)(() => Number),
+    (0, class_validator_1.IsInt)(),
+    (0, class_validator_1.Min)(0),
+    (0, class_validator_1.Max)(400),
+    __metadata("design:type", Number)
+], RegionAdRequestDto.prototype, "distanceKm", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({
+        description: '동네 기반 광고 대상 지역 목록',
+        type: [String],
+        required: false,
+    }),
+    (0, class_validator_1.ValidateIf)((o) => o.adType === 'dong'),
     (0, class_validator_1.IsArray)(),
     (0, class_validator_1.ArrayMinSize)(1),
-    (0, class_validator_1.ValidateNested)({ each: true }),
-    (0, class_transformer_1.Type)(() => RegionAdTargetRequestDto),
+    (0, class_validator_1.IsString)({ each: true }),
+    __metadata("design:type", Array)
+], RegionAdRequestDto.prototype, "regions", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({
+        description: '하위 호환용 기존 타겟 목록',
+        required: false,
+        deprecated: true,
+    }),
+    (0, class_validator_1.IsOptional)(),
     __metadata("design:type", Array)
 ], RegionAdRequestDto.prototype, "targets", void 0);
 //# sourceMappingURL=region-ad-request.dto.js.map
