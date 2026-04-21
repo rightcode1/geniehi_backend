@@ -54,7 +54,7 @@ export class RegionAdRequestDto {
   @Type(() => Number)
   @IsInt()
   @Min(0)
-  @Max(400)
+  @Max(100)
   distanceKm?: number;
 
   @ApiProperty({
