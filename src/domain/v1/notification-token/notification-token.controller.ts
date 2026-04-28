@@ -26,6 +26,7 @@ import { SendPushResponseDto } from './dto/res/send-push-response.dto';
 import { RoleEnum } from '../../../shared/enum/role.enum';
 import { RegionAdRequestDto } from './dto/req/region-ad-request.dto';
 import { RegionAdPreviewResponseDto } from './dto/res/region-ad-preview-response.dto';
+import { UpdateNotificationTokenLocationRequestDto } from './dto/req/update-notification-token-location-request.dto';
 
 @ApiTags('NotificationToken - FCM 알림 토큰')
 @Controller('notification-token')
@@ -105,6 +106,18 @@ export class NotificationTokenController {
     @Body() requestDto: UpdateNotificationRegionSettingsRequestDto,
   ) {
     return this.notificationTokenService.updateRegionSettings(requestDto);
+  }
+
+  @ApiOperation({
+    summary: '[NONE] 토큰 현재 위치 업데이트',
+    description:
+      '토큰 기준 현재 위치를 최신값으로 저장한다. 비회원 유저도 토큰만 있으면 위치를 갱신할 수 있다.',
+  })
+  @CustomApiOkResponse(NotificationTokenResponseDto)
+  @AuthPublic()
+  @Patch('location')
+  updateLocation(@Body() requestDto: UpdateNotificationTokenLocationRequestDto) {
+    return this.notificationTokenService.updateLocation(requestDto);
   }
 
   @ApiOperation({

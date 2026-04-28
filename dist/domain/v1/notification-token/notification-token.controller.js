@@ -29,6 +29,7 @@ const send_push_response_dto_1 = require("./dto/res/send-push-response.dto");
 const role_enum_1 = require("../../../shared/enum/role.enum");
 const region_ad_request_dto_1 = require("./dto/req/region-ad-request.dto");
 const region_ad_preview_response_dto_1 = require("./dto/res/region-ad-preview-response.dto");
+const update_notification_token_location_request_dto_1 = require("./dto/req/update-notification-token-location-request.dto");
 let NotificationTokenController = class NotificationTokenController {
     constructor(notificationTokenService) {
         this.notificationTokenService = notificationTokenService;
@@ -50,6 +51,9 @@ let NotificationTokenController = class NotificationTokenController {
     }
     updateRegionSettings(requestDto) {
         return this.notificationTokenService.updateRegionSettings(requestDto);
+    }
+    updateLocation(requestDto) {
+        return this.notificationTokenService.updateLocation(requestDto);
     }
     sendServicePush(requestDto) {
         return this.notificationTokenService.sendServicePush(requestDto);
@@ -146,6 +150,19 @@ __decorate([
     __metadata("design:paramtypes", [update_notification_region_settings_request_dto_1.UpdateNotificationRegionSettingsRequestDto]),
     __metadata("design:returntype", void 0)
 ], NotificationTokenController.prototype, "updateRegionSettings", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[NONE] 토큰 현재 위치 업데이트',
+        description: '토큰 기준 현재 위치를 최신값으로 저장한다. 비회원 유저도 토큰만 있으면 위치를 갱신할 수 있다.',
+    }),
+    (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(notification_token_response_dto_1.NotificationTokenResponseDto),
+    (0, auth_decorator_1.AuthPublic)(),
+    (0, common_1.Patch)('location'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [update_notification_token_location_request_dto_1.UpdateNotificationTokenLocationRequestDto]),
+    __metadata("design:returntype", void 0)
+], NotificationTokenController.prototype, "updateLocation", null);
 __decorate([
     (0, swagger_1.ApiOperation)({
         summary: '[ADMIN] 서비스 알림 단건 발송',

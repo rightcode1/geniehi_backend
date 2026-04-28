@@ -18,6 +18,7 @@ import { Area } from '../area/entities/area.entity';
 import { RegionAdRequestDto } from './dto/req/region-ad-request.dto';
 import { RegionAdPreviewResponseDto } from './dto/res/region-ad-preview-response.dto';
 import { Point } from '../point/entities/point.entity';
+import { UpdateNotificationTokenLocationRequestDto } from './dto/req/update-notification-token-location-request.dto';
 export declare class NotificationTokenService {
     private readonly notificationTokenRepository;
     private readonly regionSettingRepository;
@@ -36,6 +37,7 @@ export declare class NotificationTokenService {
     getSettings(token: string): Promise<ResponseDto<NotificationSettingsResponseDto>>;
     updateSettings(requestDto: UpdateNotificationSettingsRequestDto): Promise<ResponseDto<NotificationSettingsResponseDto>>;
     updateRegionSettings(requestDto: UpdateNotificationRegionSettingsRequestDto): Promise<ResponseDto<NotificationSettingsResponseDto>>;
+    updateLocation(requestDto: UpdateNotificationTokenLocationRequestDto): Promise<ResponseDto<NotificationTokenResponseDto>>;
     sendServicePush(requestDto: SendPushRequestDto): Promise<ResponseDto<SendPushResponseDto>>;
     sendServicePushAll(requestDto: SendPushRequestDto): Promise<ResponseDto<SendPushResponseDto>>;
     private _normalizeRegionName;
@@ -52,7 +54,7 @@ export declare class NotificationTokenService {
     private _queryCategoryMatchedInterestRows;
     private _buildRadiusRegionAdTargets;
     private _buildDongRegionAdTargets;
-    private _finalizeRegionAdTargets;
+    private _finalizeFixedRegionAdTargets;
     private _buildRegionAdTargets;
     previewRegionAd(dto: RegionAdRequestDto): Promise<ResponseDto<RegionAdPreviewResponseDto>>;
     sendRegionAd(dto: RegionAdRequestDto, userId: number): Promise<ResponseDto<SendPushResponseDto>>;

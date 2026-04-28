@@ -19,10 +19,19 @@ let NotificationToken = class NotificationToken extends custom_base_entity_1.Cus
         if (props) {
             this.userId = props.userId ?? null;
             this.token = props.token;
+            this.lastLatitude = props.lastLatitude ?? null;
+            this.lastLongitude = props.lastLongitude ?? null;
+            this.lastLocationUpdatedAt = props.lastLocationUpdatedAt ?? null;
         }
     }
     async updateUserId(userId) {
         this.userId = userId;
+        await this.save();
+    }
+    async updateLastLocation(latitude, longitude) {
+        this.lastLatitude = latitude;
+        this.lastLongitude = longitude;
+        this.lastLocationUpdatedAt = new Date();
         await this.save();
     }
 };
@@ -55,6 +64,30 @@ __decorate([
     }),
     __metadata("design:type", Boolean)
 ], NotificationToken.prototype, "serviceEnabled", void 0);
+__decorate([
+    (0, typeorm_1.Column)({
+        type: 'double precision',
+        nullable: true,
+        comment: '마지막 위치 위도',
+    }),
+    __metadata("design:type", Object)
+], NotificationToken.prototype, "lastLatitude", void 0);
+__decorate([
+    (0, typeorm_1.Column)({
+        type: 'double precision',
+        nullable: true,
+        comment: '마지막 위치 경도',
+    }),
+    __metadata("design:type", Object)
+], NotificationToken.prototype, "lastLongitude", void 0);
+__decorate([
+    (0, typeorm_1.Column)({
+        type: 'timestamp',
+        nullable: true,
+        comment: '마지막 위치 갱신 시각',
+    }),
+    __metadata("design:type", Object)
+], NotificationToken.prototype, "lastLocationUpdatedAt", void 0);
 __decorate([
     (0, typeorm_1.ManyToOne)(() => user_entity_1.User, (user) => user.notificationTokens),
     (0, typeorm_1.JoinColumn)({ name: 'userId' }),
