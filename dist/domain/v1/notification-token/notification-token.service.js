@@ -270,7 +270,7 @@ let NotificationTokenService = class NotificationTokenService {
             .filter((region) => region.length > 0)));
     }
     _normalizeDistanceKm(distanceKm) {
-        return Math.max(0, Math.min(100, Math.round(distanceKm ?? 0)));
+        return Math.max(0, Math.min(400, Math.round(distanceKm ?? 0)));
     }
     _hasCoordinate(value) {
         return typeof value === 'number' && Number.isFinite(value);
