@@ -391,7 +391,7 @@ export class NotificationTokenService {
   }
 
   private _normalizeDistanceKm(distanceKm?: number | null) {
-    return Math.max(0, Math.min(100, Math.round(distanceKm ?? 0)));
+    return Math.max(0, Math.min(400, Math.round(distanceKm ?? 0)));
   }
 
   private _hasCoordinate(value?: number | null): value is number {
