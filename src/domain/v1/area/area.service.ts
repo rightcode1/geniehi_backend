@@ -41,6 +41,14 @@ export class AreaService {
     return parts[2];
   }
 
+  private _normalizeDongKeyword(value?: string) {
+    return (value ?? '')
+      .trim()
+      .replace(/\s+/g, ' ')
+      .replace(/(\D)\d+(동)/g, '$1$2')
+      .replace(/(^|\s)\d+(동)/g, '$1$2');
+  }
+
   private _quoteIdent(name: string) {
     if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name)) {
       throw new Error(`Invalid identifier: ${name}`);
@@ -113,14 +121,24 @@ export class AreaService {
     }
 
     if (queries.search?.trim()) {
-      const keyword = `%${queries.search.trim()}%`;
+      const search = queries.search.trim();
+      const keyword = `%${search}%`;
+      const normalizedKeyword = `%${this._normalizeDongKeyword(search)}%`;
       qb.andWhere(
         new Brackets((where) => {
           where
             .where('area.si LIKE :keyword', { keyword })
             .orWhere('area.gu LIKE :keyword', { keyword })
             .orWhere('area.dong LIKE :keyword', { keyword })
-            .orWhere('area.address LIKE :keyword', { keyword });
+            .orWhere('area.address LIKE :keyword', { keyword })
+            .orWhere(
+              "regexp_replace(area.dong, '(^|[^0-9])([0-9]+)(동)', '\\1\\3', 'g') LIKE :normalizedKeyword",
+              { normalizedKeyword },
+            )
+            .orWhere(
+              "regexp_replace(area.address, '(^|[^0-9])([0-9]+)(동)', '\\1\\3', 'g') LIKE :normalizedKeyword",
+              { normalizedKeyword },
+            );
         }),
       );
     }
