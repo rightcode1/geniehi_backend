@@ -41,6 +41,7 @@ export declare class NotificationTokenService {
     sendServicePush(requestDto: SendPushRequestDto): Promise<ResponseDto<SendPushResponseDto>>;
     sendServicePushAll(requestDto: SendPushRequestDto): Promise<ResponseDto<SendPushResponseDto>>;
     private _normalizeRegionName;
+    private _canonicalRegionToken;
     private _normalizeRegionList;
     private _normalizeDistanceKm;
     private _hasCoordinate;
