@@ -380,6 +380,10 @@ export class NotificationTokenService {
     return (region ?? '').trim().replace(/\s+/g, ' ');
   }
 
+  private _canonicalRegionToken(region?: string | null) {
+    return this._normalizeRegionName(region).replace(/[·.\s]/g, '');
+  }
+
   private _normalizeRegionList(regions: Array<string | null | undefined>) {
     return Array.from(
       new Set(
@@ -440,8 +444,8 @@ export class NotificationTokenService {
 
     return {
       si: parts[0],
-      gu: parts[1],
-      dong: parts.slice(2).join(' '),
+      gu: parts.slice(1, -1).join(' '),
+      dong: parts[parts.length - 1],
     };
   }
 
@@ -508,29 +512,57 @@ export class NotificationTokenService {
 
       if (p.isDongOnly) {
         qb.orWhere(
-          `(area.dong = :${dongKey} OR area.address LIKE :${dongKey}Addr)`,
+          `(
+            area.dong = :${dongKey}
+            OR REPLACE(REPLACE(REPLACE(area.dong, '·', ''), '.', ''), ' ', '') = :${dongKey}Canonical
+            OR area.address LIKE :${dongKey}Addr
+            OR REPLACE(REPLACE(REPLACE(area.address, '·', ''), '.', ''), ' ', '') LIKE :${dongKey}AddrCanonical
+          )`,
           {
             [dongKey]: p.si,
+            [`${dongKey}Canonical`]: this._canonicalRegionToken(p.si),
             [`${dongKey}Addr`]: `%${p.si}%`,
+            [`${dongKey}AddrCanonical`]: `%${this._canonicalRegionToken(p.si)}%`,
           },
         );
       } else if (p.isSiDong) {
         qb.orWhere(
-          `(area.si = :${siKey} AND (area.dong = :${guKey} OR area.address LIKE :${guKey}Addr))`,
+          `(
+            area.si = :${siKey}
+            AND (
+              area.dong = :${guKey}
+              OR REPLACE(REPLACE(REPLACE(area.dong, '·', ''), '.', ''), ' ', '') = :${guKey}Canonical
+              OR area.address LIKE :${guKey}Addr
+              OR REPLACE(REPLACE(REPLACE(area.address, '·', ''), '.', ''), ' ', '') LIKE :${guKey}AddrCanonical
+            )
+          )`,
           {
             [siKey]: p.si,
             [guKey]: p.gu,
+            [`${guKey}Canonical`]: this._canonicalRegionToken(p.gu),
             [`${guKey}Addr`]: `%${p.gu}%`,
+            [`${guKey}AddrCanonical`]: `%${this._canonicalRegionToken(p.gu)}%`,
           },
         );
       } else if (p.dong) {
         qb.orWhere(
-          `(area.si = :${siKey} AND area.gu = :${guKey} AND (area.dong = :${dongKey} OR area.address LIKE :${dongKey}Addr))`,
+          `(
+            area.si = :${siKey}
+            AND area.gu = :${guKey}
+            AND (
+              area.dong = :${dongKey}
+              OR REPLACE(REPLACE(REPLACE(area.dong, '·', ''), '.', ''), ' ', '') = :${dongKey}Canonical
+              OR area.address LIKE :${dongKey}Addr
+              OR REPLACE(REPLACE(REPLACE(area.address, '·', ''), '.', ''), ' ', '') LIKE :${dongKey}AddrCanonical
+            )
+          )`,
           {
             [siKey]: p.si,
             [guKey]: p.gu,
             [dongKey]: p.dong,
+            [`${dongKey}Canonical`]: this._canonicalRegionToken(p.dong),
             [`${dongKey}Addr`]: `%${p.dong}%`,
+            [`${dongKey}AddrCanonical`]: `%${this._canonicalRegionToken(p.dong)}%`,
           },
         );
       } else if (p.gu) {
@@ -575,6 +607,14 @@ export class NotificationTokenService {
       if (dong) addCenter(`${si}|${dong}`, a.latitude, a.longitude);
       if (gu && dong) addCenter(`${si}|${gu}|${dong}`, a.latitude, a.longitude);
       if (dong) addCenter(dong, a.latitude, a.longitude);
+      if (dong) addCenter(`${si}|${this._canonicalRegionToken(dong)}`, a.latitude, a.longitude);
+      if (gu && dong)
+        addCenter(
+          `${si}|${gu}|${this._canonicalRegionToken(dong)}`,
+          a.latitude,
+          a.longitude,
+        );
+      if (dong) addCenter(this._canonicalRegionToken(dong), a.latitude, a.longitude);
     }
 
     const centerByRegion = new Map<
@@ -583,10 +623,10 @@ export class NotificationTokenService {
     >();
     for (const p of pairs) {
       const key = p.isDongOnly
-        ? p.si
+        ? this._canonicalRegionToken(p.si)
         : p.isSiDong
-          ? `${p.si}|${p.gu}`
-          : `${p.si}|${p.gu}|${p.dong}`;
+          ? `${p.si}|${this._canonicalRegionToken(p.gu)}`
+          : `${p.si}|${p.gu}|${this._canonicalRegionToken(p.dong)}`;
       const center = centerMap.get(key);
       if (!center) continue;
 
@@ -793,7 +833,9 @@ export class NotificationTokenService {
       return { discount, regions: [], tokens: [], targetCount: 0 };
     }
 
-    const selectedRegionSet = new Set(selectedRegions);
+    const selectedRegionSet = new Set(
+      selectedRegions.map((region) => this._canonicalRegionToken(region)),
+    );
     const interestRows = await this._queryCategoryMatchedInterestRows(discount);
     const tokenRegions = new Map<string, Set<string>>();
 
@@ -803,7 +845,9 @@ export class NotificationTokenService {
 
       const matchedRegions = this._normalizeRegionList(
         (row.interest_region ?? '').split(','),
-      ).filter((region) => selectedRegionSet.has(region));
+      ).filter((region) =>
+        selectedRegionSet.has(this._canonicalRegionToken(region)),
+      );
 
       if (matchedRegions.length === 0) continue;
       tokenRegions.set(token, new Set(matchedRegions));

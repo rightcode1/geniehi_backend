@@ -48,6 +48,7 @@ export declare class NotificationTokenService {
     private _discountCategorySet;
     private _interestCategoryMatches;
     private _parseRegion;
+    private _looksLikeDongUnit;
     private _distanceKm;
     private _resolveRegionCenters;
     private _resolveDiscount;

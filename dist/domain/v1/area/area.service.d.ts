@@ -11,6 +11,7 @@ export declare class AreaService {
     constructor(areaRepository: Repository<Area>);
     private _distanceKm;
     private _extractDongFromAddress;
+    private _normalizeDongKeyword;
     private _quoteIdent;
     private _pickColumn;
     create(requestDto: CreateAreaRequestDto): Promise<ResponseDto<AreaResponseDto>>;

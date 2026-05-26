@@ -85,4 +85,88 @@ describe('NotificationTokenService', () => {
     expect(result.tokens).toEqual(['token-1']);
     expect(result.targetCount).toBe(1);
   });
+
+  it('matches radius targets when the requested dong omits middle dots', async () => {
+    const service = createService();
+
+    jest
+      .spyOn(service as any, '_queryCategoryMatchedInterestRows')
+      .mockResolvedValue([
+        {
+          interest_token: 'token-1',
+          interest_region: '충청북도 청주시 상당구 용담명암신성동',
+          interest_category: '카페',
+        },
+      ]);
+
+    notificationTokenRepository.find.mockResolvedValue([
+      {
+        token: 'token-1',
+        allEnabled: true,
+        serviceEnabled: true,
+        lastLatitude: null,
+        lastLongitude: null,
+      },
+    ]);
+    regionSettingRepository.find.mockResolvedValue([]);
+    areaQueryBuilder.getMany.mockResolvedValue([
+      {
+        si: '충청북도',
+        gu: '청주시 상당구',
+        dong: '용담·명암·신성동',
+        address: '충청북도 청주시 상당구 용담·명암·신성동',
+        latitude: 36.635,
+        longitude: 127.504,
+      },
+    ]);
+
+    const result = await (service as any)._buildRadiusRegionAdTargets(
+      {
+        centerLatitude: 36.6351,
+        centerLongitude: 127.5041,
+        distanceKm: 3,
+      },
+      {
+        category1: ['카페'],
+      },
+    );
+
+    expect(result.tokens).toEqual(['token-1']);
+    expect(result.targetCount).toBe(1);
+  });
+
+  it('matches dong targets when selected regions and interests differ by middle dots', async () => {
+    const service = createService();
+
+    jest
+      .spyOn(service as any, '_queryCategoryMatchedInterestRows')
+      .mockResolvedValue([
+        {
+          interest_token: 'token-1',
+          interest_region: '충청북도 청주시 상당구 용담·명암·신성동',
+          interest_category: '카페',
+        },
+      ]);
+
+    notificationTokenRepository.find.mockResolvedValue([
+      {
+        token: 'token-1',
+        allEnabled: true,
+        serviceEnabled: true,
+      },
+    ]);
+    regionSettingRepository.find.mockResolvedValue([]);
+
+    const result = await (service as any)._buildDongRegionAdTargets(
+      {
+        regions: ['충청북도 청주시 상당구 용담명암신성동'],
+      },
+      {
+        category1: ['카페'],
+      },
+    );
+
+    expect(result.tokens).toEqual(['token-1']);
+    expect(result.targetCount).toBe(1);
+  });
 });

@@ -312,6 +312,9 @@ let NotificationTokenService = class NotificationTokenService {
             dong: parts.slice(2).join(' '),
         };
     }
+    _looksLikeDongUnit(value) {
+        return /(동|읍|면|리)$/.test(value.trim());
+    }
     _distanceKm(lat1, lon1, lat2, lon2) {
         const toRad = (v) => (v * Math.PI) / 180;
         const R = 6371;
@@ -330,7 +333,18 @@ let NotificationTokenService = class NotificationTokenService {
             return new Map();
         }
         const pairs = targetRegions
-            .map((r) => ({ region: r, ...this._parseRegion(r) }))
+            .map((r) => {
+            const parsed = this._parseRegion(r);
+            const parts = r.trim().split(' ').filter(Boolean);
+            const isDongOnly = parts.length === 1 && this._looksLikeDongUnit(parts[0]);
+            const isSiDong = parts.length === 2 && this._looksLikeDongUnit(parts[1]);
+            return {
+                region: r,
+                ...parsed,
+                isDongOnly,
+                isSiDong,
+            };
+        })
             .filter((p) => p.si.length > 0);
         if (pairs.length === 0) {
             return new Map();
@@ -346,7 +360,20 @@ let NotificationTokenService = class NotificationTokenService {
             const siKey = `si${idx}`;
             const guKey = `gu${idx}`;
             const dongKey = `dong${idx}`;
-            if (p.dong) {
+            if (p.isDongOnly) {
+                qb.orWhere(`(area.dong = :${dongKey} OR area.address LIKE :${dongKey}Addr)`, {
+                    [dongKey]: p.si,
+                    [`${dongKey}Addr`]: `%${p.si}%`,
+                });
+            }
+            else if (p.isSiDong) {
+                qb.orWhere(`(area.si = :${siKey} AND (area.dong = :${guKey} OR area.address LIKE :${guKey}Addr))`, {
+                    [siKey]: p.si,
+                    [guKey]: p.gu,
+                    [`${guKey}Addr`]: `%${p.gu}%`,
+                });
+            }
+            else if (p.dong) {
                 qb.orWhere(`(area.si = :${siKey} AND area.gu = :${guKey} AND (area.dong = :${dongKey} OR area.address LIKE :${dongKey}Addr))`, {
                     [siKey]: p.si,
                     [guKey]: p.gu,
@@ -389,12 +416,20 @@ let NotificationTokenService = class NotificationTokenService {
             addCenter(`${si}||`, a.latitude, a.longitude);
             if (gu)
                 addCenter(`${si}|${gu}|`, a.latitude, a.longitude);
+            if (dong)
+                addCenter(`${si}|${dong}`, a.latitude, a.longitude);
             if (gu && dong)
                 addCenter(`${si}|${gu}|${dong}`, a.latitude, a.longitude);
+            if (dong)
+                addCenter(dong, a.latitude, a.longitude);
         }
         const centerByRegion = new Map();
         for (const p of pairs) {
-            const key = `${p.si}|${p.gu}|${p.dong}`;
+            const key = p.isDongOnly
+                ? p.si
+                : p.isSiDong
+                    ? `${p.si}|${p.gu}`
+                    : `${p.si}|${p.gu}|${p.dong}`;
             const center = centerMap.get(key);
             if (!center)
                 continue;
