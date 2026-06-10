@@ -85,6 +85,45 @@ export class NotificationTokenService {
       .execute();
   }
 
+  private async syncNotificationSettingsFromPreviousToken(params: {
+    tokenEntity: NotificationToken;
+    previousToken?: string;
+  }) {
+    const { tokenEntity, previousToken } = params;
+    const normalizedPrevToken =
+      previousToken && previousToken !== tokenEntity.token
+        ? previousToken
+        : undefined;
+    if (!normalizedPrevToken) return;
+
+    const previousEntity = await this.notificationTokenRepository.findOneBy({
+      token: normalizedPrevToken,
+    });
+    if (!previousEntity) return;
+
+    await this.notificationTokenRepository.update(tokenEntity.id, {
+      allEnabled: previousEntity.allEnabled ?? true,
+      serviceEnabled: previousEntity.serviceEnabled ?? true,
+    });
+
+    const previousRegionSettings = await this.regionSettingRepository.find({
+      where: { token: normalizedPrevToken },
+    });
+    if (previousRegionSettings.length === 0) return;
+
+    await this.regionSettingRepository.upsert(
+      previousRegionSettings.map((setting) => ({
+        token: tokenEntity.token,
+        region: setting.region,
+        enabled: setting.enabled,
+      })),
+      ['token', 'region'],
+    );
+
+    tokenEntity.allEnabled = previousEntity.allEnabled ?? true;
+    tokenEntity.serviceEnabled = previousEntity.serviceEnabled ?? true;
+  }
+
   async create(
     requestDto: CreateNotificationTokenRequestDto,
     user?: CustomJwtPayload,
@@ -121,6 +160,11 @@ export class NotificationTokenService {
     const entity = await this.notificationTokenRepository.save(
       requestDto.toEntity(user?.sub),
     );
+
+    await this.syncNotificationSettingsFromPreviousToken({
+      tokenEntity: entity,
+      previousToken: requestDto.previousToken,
+    });
 
     await this.syncInterestTokenBindings({
       token: requestDto.token,
@@ -192,14 +236,18 @@ export class NotificationTokenService {
       .orderBy('MAX(interest.id)', 'DESC')
       .getRawMany<{ region: string; maxId: string }>();
 
-    const regions = regionsRaw.map((r) => r.region);
+    const regions = this._normalizeRegionList(
+      regionsRaw.flatMap((r) => (r.region ?? '').split(',')),
+    );
 
     const settings = regions.length
       ? await this.regionSettingRepository.find({
           where: { token },
         })
       : [];
-    const settingMap = new Map(settings.map((s) => [s.region, s.enabled]));
+    const settingMap =
+      this._buildTokenRegionSettingMap(settings).get(token) ??
+      new Map<string, boolean>();
 
     const regionItems = regions.map((region) => ({
       region,
@@ -392,6 +440,25 @@ export class NotificationTokenService {
           .filter((region) => region.length > 0),
       ),
     );
+  }
+
+  private _buildTokenRegionSettingMap(
+    settings: NotificationTokenRegionSetting[],
+  ) {
+    const settingMap = new Map<string, Map<string, boolean>>();
+
+    for (const setting of settings) {
+      const tokenMap =
+        settingMap.get(setting.token) ?? new Map<string, boolean>();
+      for (const region of this._normalizeRegionList(
+        (setting.region ?? '').split(','),
+      )) {
+        tokenMap.set(region, setting.enabled);
+      }
+      settingMap.set(setting.token, tokenMap);
+    }
+
+    return settingMap;
   }
 
   private _normalizeDistanceKm(distanceKm?: number | null) {
@@ -765,16 +832,10 @@ export class NotificationTokenService {
       ? await this.regionSettingRepository.find({
           where: {
             token: In(enabledTokens),
-            region: In(interestRegions),
           },
         })
       : [];
-    const settingMap = new Map<string, Map<string, boolean>>();
-    for (const setting of regionSettings) {
-      const tokenMap = settingMap.get(setting.token) ?? new Map<string, boolean>();
-      tokenMap.set(setting.region, setting.enabled);
-      settingMap.set(setting.token, tokenMap);
-    }
+    const settingMap = this._buildTokenRegionSettingMap(regionSettings);
 
     const finalTokens: string[] = [];
     for (const tokenEntity of enabledTokenEntities) {
@@ -927,16 +988,10 @@ export class NotificationTokenService {
       ? await this.regionSettingRepository.find({
           where: {
             token: In(enabledTokens),
-            region: In(matchedRegions),
           },
         })
       : [];
-    const settingMap = new Map<string, Map<string, boolean>>();
-    for (const setting of regionSettings) {
-      const tokenMap = settingMap.get(setting.token) ?? new Map<string, boolean>();
-      tokenMap.set(setting.region, setting.enabled);
-      settingMap.set(setting.token, tokenMap);
-    }
+    const settingMap = this._buildTokenRegionSettingMap(regionSettings);
 
     const finalTokens: string[] = [];
     for (const token of enabledTokens) {
