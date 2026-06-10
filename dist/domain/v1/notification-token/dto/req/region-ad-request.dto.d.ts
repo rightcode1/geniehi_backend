@@ -4,6 +4,7 @@ export declare class RegionAdRequestDto {
     centerLatitude?: number;
     centerLongitude?: number;
     distanceKm?: number;
+    isNationwide?: boolean;
     regions?: string[];
     targets?: Array<{
         region?: string;

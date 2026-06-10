@@ -56,13 +56,23 @@ __decorate([
         description: '반경 광고 거리(km)',
         required: false,
     }),
-    (0, class_validator_1.ValidateIf)((o) => o.adType === 'radius'),
+    (0, class_validator_1.ValidateIf)((o) => o.adType === 'radius' && !o.isNationwide),
     (0, class_transformer_1.Type)(() => Number),
     (0, class_validator_1.IsInt)(),
     (0, class_validator_1.Min)(0),
     (0, class_validator_1.Max)(400),
     __metadata("design:type", Number)
 ], RegionAdRequestDto.prototype, "distanceKm", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({
+        description: '전국 광고 여부',
+        required: false,
+    }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_transformer_1.Type)(() => Boolean),
+    (0, class_validator_1.IsBoolean)(),
+    __metadata("design:type", Boolean)
+], RegionAdRequestDto.prototype, "isNationwide", void 0);
 __decorate([
     (0, swagger_1.ApiProperty)({
         description: '동네 기반 광고 대상 지역 목록',

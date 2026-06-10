@@ -30,6 +30,7 @@ export declare class NotificationTokenService {
     private readonly firebaseAdminService;
     constructor(notificationTokenRepository: Repository<NotificationToken>, regionSettingRepository: Repository<NotificationTokenRegionSetting>, interestRepository: Repository<Interest>, notificationLogRepository: Repository<NotificationLog>, discountRepository: Repository<Discount>, areaRepository: Repository<Area>, pointRepository: Repository<Point>, firebaseAdminService: FirebaseAdminService);
     private syncInterestTokenBindings;
+    private syncNotificationSettingsFromPreviousToken;
     create(requestDto: CreateNotificationTokenRequestDto, user?: CustomJwtPayload): Promise<ResponseDto<NotificationTokenResponseDto>>;
     findAll(user: CustomJwtPayload): Promise<ResponseDto<NotificationTokenResponseDto[]>>;
     remove(token: string): Promise<ResponseDto<NotificationTokenResponseDto>>;
@@ -43,7 +44,9 @@ export declare class NotificationTokenService {
     private _normalizeRegionName;
     private _canonicalRegionToken;
     private _normalizeRegionList;
+    private _buildTokenRegionSettingMap;
     private _normalizeDistanceKm;
+    private _isNationwideRadius;
     private _hasCoordinate;
     private _resolveRequestMode;
     private _discountCategorySet;

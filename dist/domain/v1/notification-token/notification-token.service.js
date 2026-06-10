@@ -68,6 +68,35 @@ let NotificationTokenService = class NotificationTokenService {
         }))
             .execute();
     }
+    async syncNotificationSettingsFromPreviousToken(params) {
+        const { tokenEntity, previousToken } = params;
+        const normalizedPrevToken = previousToken && previousToken !== tokenEntity.token
+            ? previousToken
+            : undefined;
+        if (!normalizedPrevToken)
+            return;
+        const previousEntity = await this.notificationTokenRepository.findOneBy({
+            token: normalizedPrevToken,
+        });
+        if (!previousEntity)
+            return;
+        await this.notificationTokenRepository.update(tokenEntity.id, {
+            allEnabled: previousEntity.allEnabled ?? true,
+            serviceEnabled: previousEntity.serviceEnabled ?? true,
+        });
+        const previousRegionSettings = await this.regionSettingRepository.find({
+            where: { token: normalizedPrevToken },
+        });
+        if (previousRegionSettings.length === 0)
+            return;
+        await this.regionSettingRepository.upsert(previousRegionSettings.map((setting) => ({
+            token: tokenEntity.token,
+            region: setting.region,
+            enabled: setting.enabled,
+        })), ['token', 'region']);
+        tokenEntity.allEnabled = previousEntity.allEnabled ?? true;
+        tokenEntity.serviceEnabled = previousEntity.serviceEnabled ?? true;
+    }
     async create(requestDto, user) {
         const tokenEntity = await this.notificationTokenRepository.findOneBy({
             token: requestDto.token,
@@ -91,6 +120,10 @@ let NotificationTokenService = class NotificationTokenService {
         }
         console.log('===> 토큰이 존재하지 않습니다. 등록합니다.');
         const entity = await this.notificationTokenRepository.save(requestDto.toEntity(user?.sub));
+        await this.syncNotificationSettingsFromPreviousToken({
+            tokenEntity: entity,
+            previousToken: requestDto.previousToken,
+        });
         await this.syncInterestTokenBindings({
             token: requestDto.token,
             previousToken: requestDto.previousToken,
@@ -139,13 +172,14 @@ let NotificationTokenService = class NotificationTokenService {
             .groupBy('interest.region')
             .orderBy('MAX(interest.id)', 'DESC')
             .getRawMany();
-        const regions = regionsRaw.map((r) => r.region);
+        const regions = this._normalizeRegionList(regionsRaw.flatMap((r) => (r.region ?? '').split(',')));
         const settings = regions.length
             ? await this.regionSettingRepository.find({
                 where: { token },
             })
             : [];
-        const settingMap = new Map(settings.map((s) => [s.region, s.enabled]));
+        const settingMap = this._buildTokenRegionSettingMap(settings).get(token) ??
+            new Map();
         const regionItems = regions.map((region) => ({
             region,
             enabled: settingMap.get(region) ?? true,
@@ -272,8 +306,22 @@ let NotificationTokenService = class NotificationTokenService {
             .map((region) => this._normalizeRegionName(region))
             .filter((region) => region.length > 0)));
     }
+    _buildTokenRegionSettingMap(settings) {
+        const settingMap = new Map();
+        for (const setting of settings) {
+            const tokenMap = settingMap.get(setting.token) ?? new Map();
+            for (const region of this._normalizeRegionList((setting.region ?? '').split(','))) {
+                tokenMap.set(region, setting.enabled);
+            }
+            settingMap.set(setting.token, tokenMap);
+        }
+        return settingMap;
+    }
     _normalizeDistanceKm(distanceKm) {
         return Math.max(0, Math.min(400, Math.round(distanceKm ?? 0)));
+    }
+    _isNationwideRadius(dto) {
+        return dto.adType === 'radius' && dto.isNationwide === true;
     }
     _hasCoordinate(value) {
         return typeof value === 'number' && Number.isFinite(value);
@@ -512,9 +560,13 @@ let NotificationTokenService = class NotificationTokenService {
     async _buildRadiusRegionAdTargets(dto, discount) {
         const centerLatitude = dto.centerLatitude;
         const centerLongitude = dto.centerLongitude;
-        const distanceKm = this._normalizeDistanceKm(dto.distanceKm);
-        if (!this._hasCoordinate(centerLatitude) ||
-            !this._hasCoordinate(centerLongitude)) {
+        const isNationwide = this._isNationwideRadius(dto);
+        const distanceKm = isNationwide
+            ? null
+            : this._normalizeDistanceKm(dto.distanceKm);
+        if (!isNationwide &&
+            (!this._hasCoordinate(centerLatitude) ||
+                !this._hasCoordinate(centerLongitude))) {
             return { discount, regions: [], tokens: [], targetCount: 0 };
         }
         const interestRows = await this._queryCategoryMatchedInterestRows(discount);
@@ -559,22 +611,27 @@ let NotificationTokenService = class NotificationTokenService {
             ? await this.regionSettingRepository.find({
                 where: {
                     token: (0, typeorm_2.In)(enabledTokens),
-                    region: (0, typeorm_2.In)(interestRegions),
                 },
             })
             : [];
-        const settingMap = new Map();
-        for (const setting of regionSettings) {
-            const tokenMap = settingMap.get(setting.token) ?? new Map();
-            tokenMap.set(setting.region, setting.enabled);
-            settingMap.set(setting.token, tokenMap);
-        }
+        const settingMap = this._buildTokenRegionSettingMap(regionSettings);
         const finalTokens = [];
         for (const tokenEntity of enabledTokenEntities) {
             const token = tokenEntity.token;
             const regions = tokenRegions.get(token);
             if (!regions || regions.size === 0)
                 continue;
+            const tokenSetting = settingMap.get(token);
+            if (isNationwide) {
+                const hasEnabledRegion = Array.from(regions).some((region) => {
+                    const enabled = tokenSetting?.get(region);
+                    return enabled !== false;
+                });
+                if (hasEnabledRegion) {
+                    finalTokens.push(token);
+                }
+                continue;
+            }
             const hasLiveLocation = this._hasCoordinate(tokenEntity.lastLatitude) &&
                 this._hasCoordinate(tokenEntity.lastLongitude);
             if (hasLiveLocation) {
@@ -584,7 +641,6 @@ let NotificationTokenService = class NotificationTokenService {
                     continue;
                 }
             }
-            const tokenSetting = settingMap.get(token);
             let matchedByInterestRegion = false;
             for (const region of regions) {
                 const enabled = tokenSetting?.get(region);
@@ -666,16 +722,10 @@ let NotificationTokenService = class NotificationTokenService {
             ? await this.regionSettingRepository.find({
                 where: {
                     token: (0, typeorm_2.In)(enabledTokens),
-                    region: (0, typeorm_2.In)(matchedRegions),
                 },
             })
             : [];
-        const settingMap = new Map();
-        for (const setting of regionSettings) {
-            const tokenMap = settingMap.get(setting.token) ?? new Map();
-            tokenMap.set(setting.region, setting.enabled);
-            settingMap.set(setting.token, tokenMap);
-        }
+        const settingMap = this._buildTokenRegionSettingMap(regionSettings);
         const finalTokens = [];
         for (const token of enabledTokens) {
             const regions = tokenRegions.get(token);
