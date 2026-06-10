@@ -257,6 +257,51 @@ describe('NotificationTokenService', () => {
     expect(result.targetCount).toBe(0);
   });
 
+  it('does not let live location bypass disabled region notification settings', async () => {
+    const service = createService();
+
+    jest
+      .spyOn(service as any, '_queryCategoryMatchedInterestRows')
+      .mockResolvedValue([
+        {
+          interest_token: 'token-1',
+          interest_region: '서울특별시 강남구 신사동',
+          interest_category: '카페',
+        },
+      ]);
+
+    notificationTokenRepository.find.mockResolvedValue([
+      {
+        token: 'token-1',
+        allEnabled: true,
+        serviceEnabled: true,
+        lastLatitude: 37.521,
+        lastLongitude: 127.023,
+      },
+    ]);
+    regionSettingRepository.find.mockResolvedValue([
+      {
+        token: 'token-1',
+        region: '서울특별시 강남구 신사동',
+        enabled: false,
+      },
+    ]);
+
+    const result = await (service as any)._buildRadiusRegionAdTargets(
+      {
+        centerLatitude: 37.52,
+        centerLongitude: 127.02,
+        distanceKm: 10,
+      },
+      {
+        category1: ['카페'],
+      },
+    );
+
+    expect(result.tokens).toEqual([]);
+    expect(result.targetCount).toBe(0);
+  });
+
   it('matches radius targets when the requested dong omits middle dots', async () => {
     const service = createService();
 

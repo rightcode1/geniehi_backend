@@ -843,15 +843,14 @@ export class NotificationTokenService {
       const regions = tokenRegions.get(token);
       if (!regions || regions.size === 0) continue;
       const tokenSetting = settingMap.get(token);
+      const hasEnabledRegion = Array.from(regions).some((region) => {
+        const enabled = tokenSetting?.get(region);
+        return enabled !== false;
+      });
+      if (!hasEnabledRegion) continue;
 
       if (isNationwide) {
-        const hasEnabledRegion = Array.from(regions).some((region) => {
-          const enabled = tokenSetting?.get(region);
-          return enabled !== false;
-        });
-        if (hasEnabledRegion) {
-          finalTokens.push(token);
-        }
+        finalTokens.push(token);
         continue;
       }
 
