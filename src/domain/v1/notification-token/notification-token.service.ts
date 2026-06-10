@@ -398,6 +398,10 @@ export class NotificationTokenService {
     return Math.max(0, Math.min(400, Math.round(distanceKm ?? 0)));
   }
 
+  private _isNationwideRadius(dto: RegionAdRequestDto) {
+    return dto.adType === 'radius' && dto.isNationwide === true;
+  }
+
   private _hasCoordinate(value?: number | null): value is number {
     return typeof value === 'number' && Number.isFinite(value);
   }
@@ -698,10 +702,14 @@ export class NotificationTokenService {
   ) {
     const centerLatitude = dto.centerLatitude;
     const centerLongitude = dto.centerLongitude;
-    const distanceKm = this._normalizeDistanceKm(dto.distanceKm);
+    const isNationwide = this._isNationwideRadius(dto);
+    const distanceKm = isNationwide
+      ? null
+      : this._normalizeDistanceKm(dto.distanceKm);
     if (
-      !this._hasCoordinate(centerLatitude) ||
-      !this._hasCoordinate(centerLongitude)
+      !isNationwide &&
+      (!this._hasCoordinate(centerLatitude) ||
+        !this._hasCoordinate(centerLongitude))
     ) {
       return { discount, regions: [], tokens: [], targetCount: 0 };
     }
@@ -773,24 +781,35 @@ export class NotificationTokenService {
       const token = tokenEntity.token;
       const regions = tokenRegions.get(token);
       if (!regions || regions.size === 0) continue;
+      const tokenSetting = settingMap.get(token);
+
+      if (isNationwide) {
+        const hasEnabledRegion = Array.from(regions).some((region) => {
+          const enabled = tokenSetting?.get(region);
+          return enabled !== false;
+        });
+        if (hasEnabledRegion) {
+          finalTokens.push(token);
+        }
+        continue;
+      }
 
       const hasLiveLocation =
         this._hasCoordinate(tokenEntity.lastLatitude) &&
         this._hasCoordinate(tokenEntity.lastLongitude);
       if (hasLiveLocation) {
         const liveDistance = this._distanceKm(
-          centerLatitude,
-          centerLongitude,
+          centerLatitude!,
+          centerLongitude!,
           tokenEntity.lastLatitude!,
           tokenEntity.lastLongitude!,
         );
-        if (liveDistance <= distanceKm) {
+        if (liveDistance <= distanceKm!) {
           finalTokens.push(token);
           continue;
         }
       }
 
-      const tokenSetting = settingMap.get(token);
       let matchedByInterestRegion = false;
       for (const region of regions) {
         const enabled = tokenSetting?.get(region);
@@ -800,12 +819,12 @@ export class NotificationTokenService {
         if (!interestCenter) continue;
 
         const currentDistance = this._distanceKm(
-          centerLatitude,
-          centerLongitude,
+          centerLatitude!,
+          centerLongitude!,
           interestCenter.latitude,
           interestCenter.longitude,
         );
-        if (currentDistance <= distanceKm) {
+        if (currentDistance <= distanceKm!) {
           matchedByInterestRegion = true;
           break;
         }

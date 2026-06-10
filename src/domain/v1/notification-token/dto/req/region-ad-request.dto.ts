@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsLatitude,
   IsLongitude,
   IsIn,
@@ -50,12 +51,23 @@ export class RegionAdRequestDto {
     description: '반경 광고 거리(km)',
     required: false,
   })
-  @ValidateIf((o: RegionAdRequestDto) => o.adType === 'radius')
+  @ValidateIf(
+    (o: RegionAdRequestDto) => o.adType === 'radius' && !o.isNationwide,
+  )
   @Type(() => Number)
   @IsInt()
   @Min(0)
   @Max(400)
   distanceKm?: number;
+
+  @ApiProperty({
+    description: '전국 광고 여부',
+    required: false,
+  })
+  @IsOptional()
+  @Type(() => Boolean)
+  @IsBoolean()
+  isNationwide?: boolean;
 
   @ApiProperty({
     description: '동네 기반 광고 대상 지역 목록',

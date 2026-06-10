@@ -135,6 +135,56 @@ describe('NotificationTokenService', () => {
     expect(result.targetCount).toBe(1);
   });
 
+  it('matches nationwide radius targets without distance filtering', async () => {
+    const service = createService();
+
+    jest
+      .spyOn(service as any, '_queryCategoryMatchedInterestRows')
+      .mockResolvedValue([
+        {
+          interest_token: 'token-1',
+          interest_region: '부산광역시 해운대구 우동',
+          interest_category: '카페',
+        },
+        {
+          interest_token: 'token-2',
+          interest_region: '서울특별시 강남구 역삼동',
+          interest_category: '카페',
+        },
+      ]);
+
+    notificationTokenRepository.find.mockResolvedValue([
+      {
+        token: 'token-1',
+        allEnabled: true,
+        serviceEnabled: true,
+        lastLatitude: null,
+        lastLongitude: null,
+      },
+      {
+        token: 'token-2',
+        allEnabled: true,
+        serviceEnabled: false,
+        lastLatitude: null,
+        lastLongitude: null,
+      },
+    ]);
+    regionSettingRepository.find.mockResolvedValue([]);
+
+    const result = await (service as any)._buildRadiusRegionAdTargets(
+      {
+        adType: 'radius',
+        isNationwide: true,
+      },
+      {
+        category1: ['카페'],
+      },
+    );
+
+    expect(result.tokens).toEqual(['token-1']);
+    expect(result.targetCount).toBe(1);
+  });
+
   it('matches dong targets when selected regions and interests differ by middle dots', async () => {
     const service = createService();
 
