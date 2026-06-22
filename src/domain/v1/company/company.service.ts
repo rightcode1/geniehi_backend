@@ -20,6 +20,7 @@ import { Discount } from '../discount/entities/discount.entity';
 import { DiscountStat } from '../discount/entities/discount-stat.entity';
 import { CommonImageResponseDto } from '../../../shared/dto/common-image-response.dto';
 import { MapService } from '../map/map.service';
+import { Coupon } from '../coupon/entities/coupon.entity';
 
 @Injectable()
 export class CompanyService {
@@ -35,6 +36,8 @@ export class CompanyService {
     private readonly discountRepository: Repository<Discount>,
     @InjectRepository(DiscountStat)
     private readonly discountStatRepository: Repository<DiscountStat>,
+    @InjectRepository(Coupon)
+    private readonly couponRepository: Repository<Coupon>,
     private readonly mapService: MapService,
   ) {}
 
@@ -79,6 +82,7 @@ export class CompanyService {
   private async enrichCompanies(entities: Company[]) {
     const companyIds = entities.map((e) => e.id);
     const discountCountMap = new Map<number, number>();
+    const couponCountMap = new Map<number, number>();
     const impressionCountMap = new Map<number, number>();
     const clickCountMap = new Map<number, number>();
 
@@ -93,6 +97,18 @@ export class CompanyService {
 
       for (const r of discountCounts) {
         discountCountMap.set(Number(r.companyId), Number(r.cnt));
+      }
+
+      const couponCounts = await this.couponRepository
+        .createQueryBuilder('c')
+        .select('c.companyId', 'companyId')
+        .addSelect('COUNT(*)', 'cnt')
+        .where('c.companyId IN (:...ids)', { ids: companyIds })
+        .groupBy('c.companyId')
+        .getRawMany<{ companyId: string; cnt: string }>();
+
+      for (const r of couponCounts) {
+        couponCountMap.set(Number(r.companyId), Number(r.cnt));
       }
 
       const statRows = await this.discountStatRepository
@@ -120,6 +136,7 @@ export class CompanyService {
     }).map((c) => ({
       ...c,
       discountCount: discountCountMap.get(c.id) ?? 0,
+      couponCount: couponCountMap.get(c.id) ?? 0,
       impressionCount: impressionCountMap.get(c.id) ?? 0,
       clickCount: clickCountMap.get(c.id) ?? 0,
     }));
@@ -296,6 +313,9 @@ export class CompanyService {
     const discountCount = await this.discountRepository.count({
       where: { companyId: entity.id },
     });
+    const couponCount = await this.couponRepository.count({
+      where: { companyId: entity.id },
+    });
 
     const statRow = await this.discountStatRepository
       .createQueryBuilder('s')
@@ -309,6 +329,7 @@ export class CompanyService {
       excludeExtraneousValues: true,
     });
     (dto as any).discountCount = discountCount;
+    (dto as any).couponCount = couponCount;
     (dto as any).impressionCount = Number(statRow?.impressionCount) || 0;
     (dto as any).clickCount = Number(statRow?.clickCount) || 0;
 

@@ -22,6 +22,15 @@ export class RegionAdRequestDto {
   discountId: number;
 
   @ApiProperty({
+    description: '사용할 쿠폰 ID',
+    required: false,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  couponId?: number;
+
+  @ApiProperty({
     description: '광고 방식',
     enum: ['radius', 'dong'],
   })

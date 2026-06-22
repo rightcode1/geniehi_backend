@@ -29,6 +29,7 @@ import { PointModule } from './domain/v1/point/point.module';
 import { AreaModule } from './domain/v1/area/area.module';
 import { NotificationLogModule } from './domain/v1/notification-log/notification-log.module';
 import { MapModule } from './domain/v1/map/map.module';
+import { CouponModule } from './domain/v1/coupon/coupon.module';
 
 @Module({
   imports: [
@@ -94,6 +95,7 @@ import { MapModule } from './domain/v1/map/map.module';
     PointModule,
     AreaModule,
     MapModule,
+    CouponModule,
   ],
   controllers: [],
   providers: [

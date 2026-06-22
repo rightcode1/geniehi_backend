@@ -26,6 +26,7 @@ import { RegionAdRequestDto } from './dto/req/region-ad-request.dto';
 import { RegionAdPreviewResponseDto } from './dto/res/region-ad-preview-response.dto';
 import { Point } from '../point/entities/point.entity';
 import { UpdateNotificationTokenLocationRequestDto } from './dto/req/update-notification-token-location-request.dto';
+import { Coupon } from '../coupon/entities/coupon.entity';
 
 @Injectable()
 export class NotificationTokenService {
@@ -44,6 +45,8 @@ export class NotificationTokenService {
     private readonly areaRepository: Repository<Area>,
     @InjectRepository(Point)
     private readonly pointRepository: Repository<Point>,
+    @InjectRepository(Coupon)
+    private readonly couponRepository: Repository<Coupon>,
     private readonly firebaseAdminService: FirebaseAdminService,
   ) {}
 
@@ -735,14 +738,20 @@ export class NotificationTokenService {
       if (dong) addCenter(`${si}|${dong}`, a.latitude, a.longitude);
       if (gu && dong) addCenter(`${si}|${gu}|${dong}`, a.latitude, a.longitude);
       if (dong) addCenter(dong, a.latitude, a.longitude);
-      if (dong) addCenter(`${si}|${this._canonicalRegionToken(dong)}`, a.latitude, a.longitude);
+      if (dong)
+        addCenter(
+          `${si}|${this._canonicalRegionToken(dong)}`,
+          a.latitude,
+          a.longitude,
+        );
       if (gu && dong)
         addCenter(
           `${si}|${gu}|${this._canonicalRegionToken(dong)}`,
           a.latitude,
           a.longitude,
         );
-      if (dong) addCenter(this._canonicalRegionToken(dong), a.latitude, a.longitude);
+      if (dong)
+        addCenter(this._canonicalRegionToken(dong), a.latitude, a.longitude);
     }
 
     const centerByRegion = new Map<
@@ -873,7 +882,8 @@ export class NotificationTokenService {
     });
     const enabledTokenEntities = tokenEntities.filter(
       (tokenEntity) =>
-        (tokenEntity.allEnabled ?? true) && (tokenEntity.serviceEnabled ?? true),
+        (tokenEntity.allEnabled ?? true) &&
+        (tokenEntity.serviceEnabled ?? true),
     );
     if (enabledTokenEntities.length === 0) {
       return {
@@ -886,7 +896,9 @@ export class NotificationTokenService {
 
     const enabledTokens = enabledTokenEntities.map((entity) => entity.token);
     const interestRegions = this._normalizeRegionList(
-      Array.from(tokenRegions.values()).flatMap((regions) => Array.from(regions)),
+      Array.from(tokenRegions.values()).flatMap((regions) =>
+        Array.from(regions),
+      ),
     );
     const interestCenters = await this._resolveRegionCenters(interestRegions);
     const regionSettings = interestRegions.length
@@ -1117,6 +1129,47 @@ export class NotificationTokenService {
     return this._buildRadiusRegionAdTargets(dto, discount);
   }
 
+  private async _validateCouponIfRequested(
+    dto: RegionAdRequestDto,
+    discount: Discount,
+  ) {
+    if (!dto.couponId) return null;
+
+    const coupon = await this.couponRepository.findOne({
+      where: { id: dto.couponId },
+    });
+    if (!coupon) {
+      throw new NotFoundException(
+        `쿠폰을 찾을 수 없습니다. couponId=${dto.couponId}`,
+      );
+    }
+    if (coupon.companyId !== discount.companyId) {
+      throw new BadRequestException('해당 할인 업체의 쿠폰이 아닙니다.');
+    }
+    if (coupon.usedAt) {
+      throw new BadRequestException('이미 사용된 쿠폰입니다.');
+    }
+    if (new Date(coupon.startAt).getTime() > Date.now()) {
+      throw new BadRequestException('아직 사용할 수 없는 쿠폰입니다.');
+    }
+    if (new Date(coupon.endAt).getTime() < Date.now()) {
+      throw new BadRequestException('기간이 만료된 쿠폰입니다.');
+    }
+    const requestIsNationwide = dto.isNationwide === true;
+    if (coupon.isNationwide !== requestIsNationwide) {
+      throw new BadRequestException(
+        '쿠폰 종류와 광고 반경이 일치하지 않습니다.',
+      );
+    }
+    if (!coupon.isNationwide && coupon.distanceKm !== dto.distanceKm) {
+      throw new BadRequestException(
+        '쿠폰 종류와 광고 반경이 일치하지 않습니다.',
+      );
+    }
+
+    return coupon;
+  }
+
   async previewRegionAd(dto: RegionAdRequestDto) {
     const res = await this._buildRegionAdTargets(dto);
     return new ResponseDto(
@@ -1132,6 +1185,7 @@ export class NotificationTokenService {
     const res = await this._buildRegionAdTargets(dto);
     const tokens = res.tokens;
     const discount = res.discount;
+    const coupon = await this._validateCouponIfRequested(dto, discount);
 
     if (tokens.length === 0) {
       await this.notificationLogRepository.save({
@@ -1167,6 +1221,10 @@ export class NotificationTokenService {
       },
       title,
     );
+    if (coupon) {
+      coupon.usedAt = new Date();
+      await this.couponRepository.save(coupon);
+    }
 
     await this.notificationLogRepository.save({
       message: `${title} | ${body}`,
@@ -1174,14 +1232,16 @@ export class NotificationTokenService {
       successCount: pushResult.successCount,
     });
 
-    const regionName = res.regions[0] ?? '광고';
-    const point = this.pointRepository.create({
-      userId,
-      title: `${regionName} 광고 사용`,
-      heartCount: 1,
-      status: '사용',
-    });
-    await this.pointRepository.save(point);
+    if (!dto.couponId) {
+      const regionName = res.regions[0] ?? '광고';
+      const point = this.pointRepository.create({
+        userId,
+        title: `${regionName} 광고 사용`,
+        heartCount: 1,
+        status: '사용',
+      });
+      await this.pointRepository.save(point);
+    }
 
     return new ResponseDto(
       plainToInstance(SendPushResponseDto, {

@@ -8,10 +8,18 @@ import { CompanyImage } from './entities/company-image.entity';
 import { Discount } from '../discount/entities/discount.entity';
 import { DiscountStat } from '../discount/entities/discount-stat.entity';
 import { MapModule } from '../map/map.module';
+import { Coupon } from '../coupon/entities/coupon.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Company, User, CompanyImage, Discount, DiscountStat]),
+    TypeOrmModule.forFeature([
+      Company,
+      User,
+      CompanyImage,
+      Discount,
+      DiscountStat,
+      Coupon,
+    ]),
     MapModule,
   ],
   controllers: [CompanyController],

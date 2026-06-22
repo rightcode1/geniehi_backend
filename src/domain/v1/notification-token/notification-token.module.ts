@@ -11,6 +11,7 @@ import { NotificationLog } from '../notification-log/entities/notification-log.e
 import { Discount } from '../discount/entities/discount.entity';
 import { Area } from '../area/entities/area.entity';
 import { Point } from '../point/entities/point.entity';
+import { Coupon } from '../coupon/entities/coupon.entity';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { Point } from '../point/entities/point.entity';
       Discount,
       Area,
       Point,
+      Coupon,
     ]),
   ],
   controllers: [NotificationTokenController],

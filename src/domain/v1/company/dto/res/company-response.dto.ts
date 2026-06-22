@@ -57,6 +57,10 @@ export class CompanyResponseDto extends BaseResponseDto {
   @Expose()
   discountCount?: number;
 
+  @ApiProperty({ description: '쿠폰 수', required: false })
+  @Expose()
+  couponCount?: number;
+
   @ApiProperty({ description: '노출 수', required: false })
   @Expose()
   impressionCount?: number;
