@@ -57,4 +57,13 @@ __decorate([
     (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
 ], QueryFindAllDiscountRequestDto.prototype, "search", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({
+        description: '지역명 (예: 제주도 전체, 제주특별자치도 제주시)',
+        required: false,
+    }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], QueryFindAllDiscountRequestDto.prototype, "region", void 0);
 //# sourceMappingURL=query-find-all-discount-request.dto.js.map

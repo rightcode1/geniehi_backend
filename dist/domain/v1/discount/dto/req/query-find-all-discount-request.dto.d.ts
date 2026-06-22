@@ -6,4 +6,5 @@ export declare class QueryFindAllDiscountRequestDto extends PageRequestDto {
     readonly category1?: string;
     readonly category2?: string;
     readonly search?: string;
+    readonly region?: string;
 }

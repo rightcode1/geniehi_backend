@@ -8,6 +8,7 @@ import { ResponseDto } from '../../../shared/dto/response.dto';
 export declare class TemplateService {
     private readonly templateRepository;
     constructor(templateRepository: Repository<Template>);
+    private applyRegionFilter;
     create(dto: CreateTemplateRequestDto): Promise<ResponseDto<TemplateResponseDto>>;
     findAll(queries: QueryFindAllTemplateRequestDto): Promise<ResponseDto<TemplateResponseDto[]>>;
     findOne(id: number): Promise<ResponseDto<TemplateResponseDto>>;

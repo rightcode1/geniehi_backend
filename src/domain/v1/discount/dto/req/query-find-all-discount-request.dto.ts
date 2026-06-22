@@ -37,4 +37,12 @@ export class QueryFindAllDiscountRequestDto extends PageRequestDto {
   @IsOptional()
   @IsString()
   readonly search?: string;
+
+  @ApiProperty({
+    description: '지역명 (예: 제주도 전체, 제주특별자치도 제주시)',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  readonly region?: string;
 }

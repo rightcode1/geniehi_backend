@@ -24,6 +24,37 @@ let TemplateService = class TemplateService {
     constructor(templateRepository) {
         this.templateRepository = templateRepository;
     }
+    applyRegionFilter(qb, region) {
+        const value = (region ?? '').trim();
+        if (!value)
+            return;
+        if (value === '제주도 전체') {
+            qb.andWhere('discountCompany.address LIKE :jejuAll', {
+                jejuAll: '%제주%',
+            });
+            return;
+        }
+        if (value.includes('제주') && value.includes('서귀포')) {
+            qb.andWhere('discountCompany.address LIKE :jeju AND discountCompany.address LIKE :city', {
+                jeju: '%제주%',
+                city: '%서귀포시%',
+            });
+            return;
+        }
+        if (value.includes('제주') && value.includes('제주시')) {
+            qb.andWhere('discountCompany.address LIKE :jeju AND discountCompany.address LIKE :city', {
+                jeju: '%제주%',
+                city: '%제주시%',
+            });
+            return;
+        }
+        const tokens = value.split(/\s+/).filter(Boolean);
+        tokens.forEach((token, index) => {
+            qb.andWhere(`discountCompany.address LIKE :regionToken${index}`, {
+                [`regionToken${index}`]: `%${token}%`,
+            });
+        });
+    }
     async create(dto) {
         const saved = await this.templateRepository.save(dto.toEntity());
         if (dto.discountIds?.length) {
@@ -69,6 +100,7 @@ let TemplateService = class TemplateService {
                 });
             }));
         }
+        this.applyRegionFilter(qb, queries.region);
         const [entities, totalCount] = await qb.getManyAndCount();
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(template_response_dto_1.TemplateResponseDto, entities, {
             excludeExtraneousValues: true,

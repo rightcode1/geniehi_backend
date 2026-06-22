@@ -42,6 +42,11 @@ export declare class NotificationTokenService {
     sendServicePush(requestDto: SendPushRequestDto): Promise<ResponseDto<SendPushResponseDto>>;
     sendServicePushAll(requestDto: SendPushRequestDto): Promise<ResponseDto<SendPushResponseDto>>;
     private _normalizeRegionName;
+    private _isJejuAllRegion;
+    private _isJejuCityRegion;
+    private _isJejuSeogwipoRegion;
+    private _isJejuRegion;
+    private _regionMatchesSelected;
     private _canonicalRegionToken;
     private _normalizeRegionList;
     private _buildTokenRegionSettingMap;

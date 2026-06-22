@@ -26,6 +26,27 @@ let BannerService = class BannerService {
         this.bannerRepository = bannerRepository;
         this.bannerImageRepository = bannerImageRepository;
     }
+    applyRegionFilter(qb, region) {
+        const value = (region ?? '').trim();
+        if (!value)
+            return;
+        if (value === '제주도 전체') {
+            qb.andWhere('(banner.name LIKE :jejuAll OR banner.diff LIKE :jejuAll)', { jejuAll: '%제주%' });
+            return;
+        }
+        if (value.includes('제주') && value.includes('서귀포')) {
+            qb.andWhere('((banner.name LIKE :jeju OR banner.diff LIKE :jeju) AND (banner.name LIKE :city OR banner.diff LIKE :city))', { jeju: '%제주%', city: '%서귀포시%' });
+            return;
+        }
+        if (value.includes('제주') && value.includes('제주시')) {
+            qb.andWhere('((banner.name LIKE :jeju OR banner.diff LIKE :jeju) AND (banner.name LIKE :city OR banner.diff LIKE :city))', { jeju: '%제주%', city: '%제주시%' });
+            return;
+        }
+        const tokens = value.split(/\s+/).filter(Boolean);
+        tokens.forEach((token, index) => {
+            qb.andWhere(`(banner.name LIKE :regionToken${index} OR banner.diff LIKE :regionToken${index})`, { [`regionToken${index}`]: `%${token}%` });
+        });
+    }
     async create(dto) {
         const saved = await this.bannerRepository.save(dto.toEntity());
         const entity = await this.bannerRepository.findOne({
@@ -62,6 +83,7 @@ let BannerService = class BannerService {
                 });
             }));
         }
+        this.applyRegionFilter(qb, queries.region);
         const [entities, totalCount] = await qb.getManyAndCount();
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(banner_response_dto_1.BannerResponseDto, entities, {
             excludeExtraneousValues: true,

@@ -43,6 +43,41 @@ export class DiscountService {
     return kst.toISOString().slice(0, 10);
   }
 
+  private applyRegionFilter(qb: any, region?: string) {
+    const value = (region ?? '').trim();
+    if (!value) return;
+
+    if (value === '제주도 전체') {
+      qb.andWhere('company.address LIKE :jejuAll', {
+        jejuAll: '%제주%',
+      });
+      return;
+    }
+
+    if (value.includes('제주') && value.includes('서귀포')) {
+      qb.andWhere('company.address LIKE :jeju AND company.address LIKE :city', {
+        jeju: '%제주%',
+        city: '%서귀포시%',
+      });
+      return;
+    }
+
+    if (value.includes('제주') && value.includes('제주시')) {
+      qb.andWhere('company.address LIKE :jeju AND company.address LIKE :city', {
+        jeju: '%제주%',
+        city: '%제주시%',
+      });
+      return;
+    }
+
+    const tokens = value.split(/\s+/).filter(Boolean);
+    tokens.forEach((token, index) => {
+      qb.andWhere(`company.address LIKE :regionToken${index}`, {
+        [`regionToken${index}`]: `%${token}%`,
+      });
+    });
+  }
+
   async incrementImpressionBulk(discountIds: number[]) {
     const ids = Array.from(new Set(discountIds)).filter((v) => v > 0);
     if (ids.length === 0) return new ResponseDto({ updated: 0 });
@@ -137,6 +172,8 @@ export class DiscountService {
         companyId: queries.companyId,
       });
     }
+
+    this.applyRegionFilter(qb, queries.region);
 
     // ⛔️ 주의: discount 엔티티에 startDate/endDate 컬럼이 없다면 아래 필터는 제거하세요.
     if (queries.startDate && !queries.endDate) {

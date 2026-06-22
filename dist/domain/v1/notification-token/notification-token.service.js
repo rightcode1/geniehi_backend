@@ -298,6 +298,42 @@ let NotificationTokenService = class NotificationTokenService {
     _normalizeRegionName(region) {
         return (region ?? '').trim().replace(/\s+/g, ' ');
     }
+    _isJejuAllRegion(region) {
+        const value = this._normalizeRegionName(region);
+        return value === '제주도 전체' || value === '제주특별자치도';
+    }
+    _isJejuCityRegion(region) {
+        const value = this._normalizeRegionName(region);
+        return value.includes('제주') && value.includes('제주시');
+    }
+    _isJejuSeogwipoRegion(region) {
+        const value = this._normalizeRegionName(region);
+        return value.includes('제주') && value.includes('서귀포시');
+    }
+    _isJejuRegion(region) {
+        return (this._isJejuAllRegion(region) ||
+            this._isJejuCityRegion(region) ||
+            this._isJejuSeogwipoRegion(region));
+    }
+    _regionMatchesSelected(selected, interestRegion) {
+        if (this._canonicalRegionToken(selected) ===
+            this._canonicalRegionToken(interestRegion)) {
+            return true;
+        }
+        if (this._isJejuAllRegion(selected)) {
+            return this._isJejuRegion(interestRegion);
+        }
+        if (this._isJejuAllRegion(interestRegion)) {
+            return this._isJejuRegion(selected);
+        }
+        if (this._isJejuCityRegion(selected)) {
+            return this._isJejuCityRegion(interestRegion);
+        }
+        if (this._isJejuSeogwipoRegion(selected)) {
+            return this._isJejuSeogwipoRegion(interestRegion);
+        }
+        return false;
+    }
     _canonicalRegionToken(region) {
         return this._normalizeRegionName(region).replace(/[·.\s]/g, '');
     }
@@ -385,10 +421,16 @@ let NotificationTokenService = class NotificationTokenService {
         }
         const pairs = targetRegions
             .map((r) => {
-            const parsed = this._parseRegion(r);
+            const parsed = this._isJejuAllRegion(r)
+                ? { si: '제주특별자치도', gu: '', dong: '' }
+                : this._parseRegion(r);
             const parts = r.trim().split(' ').filter(Boolean);
-            const isDongOnly = parts.length === 1 && this._looksLikeDongUnit(parts[0]);
-            const isSiDong = parts.length === 2 && this._looksLikeDongUnit(parts[1]);
+            const isDongOnly = !this._isJejuAllRegion(r) &&
+                parts.length === 1 &&
+                this._looksLikeDongUnit(parts[0]);
+            const isSiDong = !this._isJejuAllRegion(r) &&
+                parts.length === 2 &&
+                this._looksLikeDongUnit(parts[1]);
             return {
                 region: r,
                 ...parsed,
@@ -514,7 +556,11 @@ let NotificationTokenService = class NotificationTokenService {
                 ? this._canonicalRegionToken(p.si)
                 : p.isSiDong
                     ? `${p.si}|${this._canonicalRegionToken(p.gu)}`
-                    : `${p.si}|${p.gu}|${this._canonicalRegionToken(p.dong)}`;
+                    : p.dong
+                        ? `${p.si}|${p.gu}|${this._canonicalRegionToken(p.dong)}`
+                        : p.gu
+                            ? `${p.si}|${p.gu}|`
+                            : `${p.si}||`;
             const center = centerMap.get(key);
             if (!center)
                 continue;
@@ -678,7 +724,12 @@ let NotificationTokenService = class NotificationTokenService {
             const token = row.interest_token;
             if (!token)
                 continue;
-            const matchedRegions = this._normalizeRegionList((row.interest_region ?? '').split(',')).filter((region) => selectedRegionSet.has(this._canonicalRegionToken(region)));
+            const matchedRegions = this._normalizeRegionList((row.interest_region ?? '').split(',')).filter((region) => {
+                if (selectedRegionSet.has(this._canonicalRegionToken(region))) {
+                    return true;
+                }
+                return selectedRegions.some((selected) => this._regionMatchesSelected(selected, region));
+            });
             if (matchedRegions.length === 0)
                 continue;
             tokenRegions.set(token, new Set(matchedRegions));

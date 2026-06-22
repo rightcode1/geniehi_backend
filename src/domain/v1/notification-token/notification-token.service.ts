@@ -428,6 +428,56 @@ export class NotificationTokenService {
     return (region ?? '').trim().replace(/\s+/g, ' ');
   }
 
+  private _isJejuAllRegion(region?: string | null) {
+    const value = this._normalizeRegionName(region);
+    return value === '제주도 전체' || value === '제주특별자치도';
+  }
+
+  private _isJejuCityRegion(region?: string | null) {
+    const value = this._normalizeRegionName(region);
+    return value.includes('제주') && value.includes('제주시');
+  }
+
+  private _isJejuSeogwipoRegion(region?: string | null) {
+    const value = this._normalizeRegionName(region);
+    return value.includes('제주') && value.includes('서귀포시');
+  }
+
+  private _isJejuRegion(region?: string | null) {
+    return (
+      this._isJejuAllRegion(region) ||
+      this._isJejuCityRegion(region) ||
+      this._isJejuSeogwipoRegion(region)
+    );
+  }
+
+  private _regionMatchesSelected(selected: string, interestRegion: string) {
+    if (
+      this._canonicalRegionToken(selected) ===
+      this._canonicalRegionToken(interestRegion)
+    ) {
+      return true;
+    }
+
+    if (this._isJejuAllRegion(selected)) {
+      return this._isJejuRegion(interestRegion);
+    }
+
+    if (this._isJejuAllRegion(interestRegion)) {
+      return this._isJejuRegion(selected);
+    }
+
+    if (this._isJejuCityRegion(selected)) {
+      return this._isJejuCityRegion(interestRegion);
+    }
+
+    if (this._isJejuSeogwipoRegion(selected)) {
+      return this._isJejuSeogwipoRegion(interestRegion);
+    }
+
+    return false;
+  }
+
   private _canonicalRegionToken(region?: string | null) {
     return this._normalizeRegionName(region).replace(/[·.\s]/g, '');
   }
@@ -550,11 +600,18 @@ export class NotificationTokenService {
 
     const pairs = targetRegions
       .map((r) => {
-        const parsed = this._parseRegion(r);
+        const parsed = this._isJejuAllRegion(r)
+          ? { si: '제주특별자치도', gu: '', dong: '' }
+          : this._parseRegion(r);
         const parts = r.trim().split(' ').filter(Boolean);
-        const isDongOnly = parts.length === 1 && this._looksLikeDongUnit(parts[0]);
+        const isDongOnly =
+          !this._isJejuAllRegion(r) &&
+          parts.length === 1 &&
+          this._looksLikeDongUnit(parts[0]);
         const isSiDong =
-          parts.length === 2 && this._looksLikeDongUnit(parts[1]);
+          !this._isJejuAllRegion(r) &&
+          parts.length === 2 &&
+          this._looksLikeDongUnit(parts[1]);
 
         return {
           region: r,
@@ -697,7 +754,11 @@ export class NotificationTokenService {
         ? this._canonicalRegionToken(p.si)
         : p.isSiDong
           ? `${p.si}|${this._canonicalRegionToken(p.gu)}`
-          : `${p.si}|${p.gu}|${this._canonicalRegionToken(p.dong)}`;
+          : p.dong
+            ? `${p.si}|${p.gu}|${this._canonicalRegionToken(p.dong)}`
+            : p.gu
+              ? `${p.si}|${p.gu}|`
+              : `${p.si}||`;
       const center = centerMap.get(key);
       if (!center) continue;
 
@@ -924,9 +985,14 @@ export class NotificationTokenService {
 
       const matchedRegions = this._normalizeRegionList(
         (row.interest_region ?? '').split(','),
-      ).filter((region) =>
-        selectedRegionSet.has(this._canonicalRegionToken(region)),
-      );
+      ).filter((region) => {
+        if (selectedRegionSet.has(this._canonicalRegionToken(region))) {
+          return true;
+        }
+        return selectedRegions.some((selected) =>
+          this._regionMatchesSelected(selected, region),
+        );
+      });
 
       if (matchedRegions.length === 0) continue;
       tokenRegions.set(token, new Set(matchedRegions));

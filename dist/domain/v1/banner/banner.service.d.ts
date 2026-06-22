@@ -10,6 +10,7 @@ export declare class BannerService {
     private readonly bannerRepository;
     private readonly bannerImageRepository;
     constructor(bannerRepository: Repository<Banner>, bannerImageRepository: Repository<BannerImage>);
+    private applyRegionFilter;
     create(dto: CreateBannerRequestDto): Promise<ResponseDto<BannerResponseDto>>;
     findAll(queries: QueryFindAllBannerRequestDto): Promise<ResponseDto<BannerResponseDto[]>>;
     incrementImpression(id: number): Promise<ResponseDto<BannerResponseDto>>;
