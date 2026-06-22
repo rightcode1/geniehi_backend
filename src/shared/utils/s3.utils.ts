@@ -7,8 +7,10 @@ import AWS from 'aws-sdk';
 
 import * as dotenv from 'dotenv';
 
+const nodeEnv = process.env.NODE_ENV ?? 'local';
+
 dotenv.config({
-  path: path.resolve(__dirname, `../../.env.${process.env.NODE_ENV}`),
+  path: path.resolve(__dirname, `../../.env.${nodeEnv}`),
 });
 
 const accessKeyId = process.env.AWS_ACCESS_KEY_ID as string;
@@ -76,7 +78,7 @@ export class S3Utils {
         Quiet: boolean;
       };
     } = {
-      Bucket: process.env.AWS_BUCKET as string,
+      Bucket: bucket,
       Delete: {
         Objects: objects,
         Quiet: false,

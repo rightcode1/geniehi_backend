@@ -30,13 +30,15 @@ const discount_entity_1 = require("../discount/entities/discount.entity");
 const discount_stat_entity_1 = require("../discount/entities/discount-stat.entity");
 const common_image_response_dto_1 = require("../../../shared/dto/common-image-response.dto");
 const map_service_1 = require("../map/map.service");
+const coupon_entity_1 = require("../coupon/entities/coupon.entity");
 let CompanyService = class CompanyService {
-    constructor(userRepository, companyRepository, companyImageRepository, discountRepository, discountStatRepository, mapService) {
+    constructor(userRepository, companyRepository, companyImageRepository, discountRepository, discountStatRepository, couponRepository, mapService) {
         this.userRepository = userRepository;
         this.companyRepository = companyRepository;
         this.companyImageRepository = companyImageRepository;
         this.discountRepository = discountRepository;
         this.discountStatRepository = discountStatRepository;
+        this.couponRepository = couponRepository;
         this.mapService = mapService;
     }
     async fillCoordinatesFromAddress(payload, fallbackAddress, force = false) {
@@ -70,6 +72,7 @@ let CompanyService = class CompanyService {
     async enrichCompanies(entities) {
         const companyIds = entities.map((e) => e.id);
         const discountCountMap = new Map();
+        const couponCountMap = new Map();
         const impressionCountMap = new Map();
         const clickCountMap = new Map();
         if (companyIds.length > 0) {
@@ -82,6 +85,16 @@ let CompanyService = class CompanyService {
                 .getRawMany();
             for (const r of discountCounts) {
                 discountCountMap.set(Number(r.companyId), Number(r.cnt));
+            }
+            const couponCounts = await this.couponRepository
+                .createQueryBuilder('c')
+                .select('c.companyId', 'companyId')
+                .addSelect('COUNT(*)', 'cnt')
+                .where('c.companyId IN (:...ids)', { ids: companyIds })
+                .groupBy('c.companyId')
+                .getRawMany();
+            for (const r of couponCounts) {
+                couponCountMap.set(Number(r.companyId), Number(r.cnt));
             }
             const statRows = await this.discountStatRepository
                 .createQueryBuilder('s')
@@ -102,6 +115,7 @@ let CompanyService = class CompanyService {
         }).map((c) => ({
             ...c,
             discountCount: discountCountMap.get(c.id) ?? 0,
+            couponCount: couponCountMap.get(c.id) ?? 0,
             impressionCount: impressionCountMap.get(c.id) ?? 0,
             clickCount: clickCountMap.get(c.id) ?? 0,
         }));
@@ -232,6 +246,9 @@ let CompanyService = class CompanyService {
         const discountCount = await this.discountRepository.count({
             where: { companyId: entity.id },
         });
+        const couponCount = await this.couponRepository.count({
+            where: { companyId: entity.id },
+        });
         const statRow = await this.discountStatRepository
             .createQueryBuilder('s')
             .innerJoin(discount_entity_1.Discount, 'd', 'd.id = s.discountId')
@@ -243,6 +260,7 @@ let CompanyService = class CompanyService {
             excludeExtraneousValues: true,
         });
         dto.discountCount = discountCount;
+        dto.couponCount = couponCount;
         dto.impressionCount = Number(statRow?.impressionCount) || 0;
         dto.clickCount = Number(statRow?.clickCount) || 0;
         return new response_dto_1.ResponseDto(dto);
@@ -425,7 +443,9 @@ exports.CompanyService = CompanyService = __decorate([
     __param(2, (0, typeorm_1.InjectRepository)(company_image_entity_1.CompanyImage)),
     __param(3, (0, typeorm_1.InjectRepository)(discount_entity_1.Discount)),
     __param(4, (0, typeorm_1.InjectRepository)(discount_stat_entity_1.DiscountStat)),
+    __param(5, (0, typeorm_1.InjectRepository)(coupon_entity_1.Coupon)),
     __metadata("design:paramtypes", [typeorm_2.Repository,
+        typeorm_2.Repository,
         typeorm_2.Repository,
         typeorm_2.Repository,
         typeorm_2.Repository,

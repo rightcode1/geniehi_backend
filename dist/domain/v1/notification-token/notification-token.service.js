@@ -30,8 +30,9 @@ const discount_entity_1 = require("../discount/entities/discount.entity");
 const area_entity_1 = require("../area/entities/area.entity");
 const region_ad_preview_response_dto_1 = require("./dto/res/region-ad-preview-response.dto");
 const point_entity_1 = require("../point/entities/point.entity");
+const coupon_entity_1 = require("../coupon/entities/coupon.entity");
 let NotificationTokenService = class NotificationTokenService {
-    constructor(notificationTokenRepository, regionSettingRepository, interestRepository, notificationLogRepository, discountRepository, areaRepository, pointRepository, firebaseAdminService) {
+    constructor(notificationTokenRepository, regionSettingRepository, interestRepository, notificationLogRepository, discountRepository, areaRepository, pointRepository, couponRepository, firebaseAdminService) {
         this.notificationTokenRepository = notificationTokenRepository;
         this.regionSettingRepository = regionSettingRepository;
         this.interestRepository = interestRepository;
@@ -39,6 +40,7 @@ let NotificationTokenService = class NotificationTokenService {
         this.discountRepository = discountRepository;
         this.areaRepository = areaRepository;
         this.pointRepository = pointRepository;
+        this.couponRepository = couponRepository;
         this.firebaseAdminService = firebaseAdminService;
     }
     async syncInterestTokenBindings(params) {
@@ -641,7 +643,8 @@ let NotificationTokenService = class NotificationTokenService {
         const tokenEntities = await this.notificationTokenRepository.find({
             where: { token: (0, typeorm_2.In)(candidateTokens) },
         });
-        const enabledTokenEntities = tokenEntities.filter((tokenEntity) => (tokenEntity.allEnabled ?? true) && (tokenEntity.serviceEnabled ?? true));
+        const enabledTokenEntities = tokenEntities.filter((tokenEntity) => (tokenEntity.allEnabled ?? true) &&
+            (tokenEntity.serviceEnabled ?? true));
         if (enabledTokenEntities.length === 0) {
             return {
                 discount,
@@ -827,6 +830,36 @@ let NotificationTokenService = class NotificationTokenService {
         }
         return this._buildRadiusRegionAdTargets(dto, discount);
     }
+    async _validateCouponIfRequested(dto, discount) {
+        if (!dto.couponId)
+            return null;
+        const coupon = await this.couponRepository.findOne({
+            where: { id: dto.couponId },
+        });
+        if (!coupon) {
+            throw new common_1.NotFoundException(`쿠폰을 찾을 수 없습니다. couponId=${dto.couponId}`);
+        }
+        if (coupon.companyId !== discount.companyId) {
+            throw new common_1.BadRequestException('해당 할인 업체의 쿠폰이 아닙니다.');
+        }
+        if (coupon.usedAt) {
+            throw new common_1.BadRequestException('이미 사용된 쿠폰입니다.');
+        }
+        if (new Date(coupon.startAt).getTime() > Date.now()) {
+            throw new common_1.BadRequestException('아직 사용할 수 없는 쿠폰입니다.');
+        }
+        if (new Date(coupon.endAt).getTime() < Date.now()) {
+            throw new common_1.BadRequestException('기간이 만료된 쿠폰입니다.');
+        }
+        const requestIsNationwide = dto.isNationwide === true;
+        if (coupon.isNationwide !== requestIsNationwide) {
+            throw new common_1.BadRequestException('쿠폰 종류와 광고 반경이 일치하지 않습니다.');
+        }
+        if (!coupon.isNationwide && coupon.distanceKm !== dto.distanceKm) {
+            throw new common_1.BadRequestException('쿠폰 종류와 광고 반경이 일치하지 않습니다.');
+        }
+        return coupon;
+    }
     async previewRegionAd(dto) {
         const res = await this._buildRegionAdTargets(dto);
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(region_ad_preview_response_dto_1.RegionAdPreviewResponseDto, { targetCount: res.targetCount ?? 0 }, { excludeExtraneousValues: true }));
@@ -835,6 +868,7 @@ let NotificationTokenService = class NotificationTokenService {
         const res = await this._buildRegionAdTargets(dto);
         const tokens = res.tokens;
         const discount = res.discount;
+        const coupon = await this._validateCouponIfRequested(dto, discount);
         if (tokens.length === 0) {
             await this.notificationLogRepository.save({
                 message: '[광고] 대상 없음',
@@ -859,19 +893,25 @@ let NotificationTokenService = class NotificationTokenService {
             productId: String(discount.id),
             ...(imageUrl ? { imageUrl: String(imageUrl) } : {}),
         }, title);
+        if (coupon) {
+            coupon.usedAt = new Date();
+            await this.couponRepository.save(coupon);
+        }
         await this.notificationLogRepository.save({
             message: `${title} | ${body}`,
             targetCount: tokens.length,
             successCount: pushResult.successCount,
         });
-        const regionName = res.regions[0] ?? '광고';
-        const point = this.pointRepository.create({
-            userId,
-            title: `${regionName} 광고 사용`,
-            heartCount: 1,
-            status: '사용',
-        });
-        await this.pointRepository.save(point);
+        if (!dto.couponId) {
+            const regionName = res.regions[0] ?? '광고';
+            const point = this.pointRepository.create({
+                userId,
+                title: `${regionName} 광고 사용`,
+                heartCount: 1,
+                status: '사용',
+            });
+            await this.pointRepository.save(point);
+        }
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(send_push_response_dto_1.SendPushResponseDto, {
             targetCount: res.targetCount ?? 0,
             successCount: pushResult.successCount,
@@ -890,7 +930,9 @@ exports.NotificationTokenService = NotificationTokenService = __decorate([
     __param(4, (0, typeorm_1.InjectRepository)(discount_entity_1.Discount)),
     __param(5, (0, typeorm_1.InjectRepository)(area_entity_1.Area)),
     __param(6, (0, typeorm_1.InjectRepository)(point_entity_1.Point)),
+    __param(7, (0, typeorm_1.InjectRepository)(coupon_entity_1.Coupon)),
     __metadata("design:paramtypes", [typeorm_2.Repository,
+        typeorm_2.Repository,
         typeorm_2.Repository,
         typeorm_2.Repository,
         typeorm_2.Repository,

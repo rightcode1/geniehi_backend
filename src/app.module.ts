@@ -31,12 +31,15 @@ import { NotificationLogModule } from './domain/v1/notification-log/notification
 import { MapModule } from './domain/v1/map/map.module';
 import { CouponModule } from './domain/v1/coupon/coupon.module';
 
+const nodeEnv = process.env.NODE_ENV ?? 'local';
+process.env.NODE_ENV = nodeEnv;
+
 @Module({
   imports: [
     HealthModule,
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: `./src/.env.${process.env.NODE_ENV}`,
+      envFilePath: `./src/.env.${nodeEnv}`,
       validate,
     }),
     TypeOrmModule.forRoot({
@@ -49,14 +52,14 @@ import { CouponModule } from './domain/v1/coupon/coupon.module';
       password: process.env.DATABASE_PASSWORD,
       database: process.env.DATABASE_NAME,
       autoLoadEntities: true,
-      logging: process.env.NODE_ENV !== 'prod',
-      ssl: ['prod', 'dev'].includes(process.env.NODE_ENV as string)
+      logging: nodeEnv !== 'prod',
+      ssl: ['prod', 'dev'].includes(nodeEnv)
         ? {
             // 다운로드한 인증서 파일 경로 추가
             ca: fs.readFileSync('./src/global-bundle.pem'),
           }
         : undefined,
-      extra: ['prod', 'dev'].includes(process.env.NODE_ENV as string)
+      extra: ['prod', 'dev'].includes(nodeEnv)
         ? {
             // SSL 연결을 강제 설정
             ssl: { rejectUnauthorized: false },

@@ -71,6 +71,9 @@ const point_module_1 = require("./domain/v1/point/point.module");
 const area_module_1 = require("./domain/v1/area/area.module");
 const notification_log_module_1 = require("./domain/v1/notification-log/notification-log.module");
 const map_module_1 = require("./domain/v1/map/map.module");
+const coupon_module_1 = require("./domain/v1/coupon/coupon.module");
+const nodeEnv = process.env.NODE_ENV ?? 'local';
+process.env.NODE_ENV = nodeEnv;
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
@@ -80,7 +83,7 @@ exports.AppModule = AppModule = __decorate([
             health_module_1.HealthModule,
             config_1.ConfigModule.forRoot({
                 isGlobal: true,
-                envFilePath: `./src/.env.${process.env.NODE_ENV}`,
+                envFilePath: `./src/.env.${nodeEnv}`,
                 validate: env_validator_1.validate,
             }),
             typeorm_1.TypeOrmModule.forRoot({
@@ -92,13 +95,13 @@ exports.AppModule = AppModule = __decorate([
                 password: process.env.DATABASE_PASSWORD,
                 database: process.env.DATABASE_NAME,
                 autoLoadEntities: true,
-                logging: process.env.NODE_ENV !== 'prod',
-                ssl: ['prod', 'dev'].includes(process.env.NODE_ENV)
+                logging: nodeEnv !== 'prod',
+                ssl: ['prod', 'dev'].includes(nodeEnv)
                     ? {
                         ca: fs.readFileSync('./src/global-bundle.pem'),
                     }
                     : undefined,
-                extra: ['prod', 'dev'].includes(process.env.NODE_ENV)
+                extra: ['prod', 'dev'].includes(nodeEnv)
                     ? {
                         ssl: { rejectUnauthorized: false },
                     }
@@ -134,6 +137,7 @@ exports.AppModule = AppModule = __decorate([
             point_module_1.PointModule,
             area_module_1.AreaModule,
             map_module_1.MapModule,
+            coupon_module_1.CouponModule,
         ],
         controllers: [],
         providers: [

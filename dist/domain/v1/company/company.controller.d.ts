@@ -14,6 +14,7 @@ export declare class CompanyController {
     create(requestDto: CreateCompanyRequestDto): Promise<ResponseDto<CompanyResponseDto>>;
     findAll(queries: QueryFindAllCompanyRequestDto): Promise<ResponseDto<{
         discountCount: number;
+        couponCount: number;
         impressionCount: number;
         clickCount: number;
         id: number;
@@ -34,6 +35,7 @@ export declare class CompanyController {
     }[]>>;
     findNearby(queries: QueryCompanyNearbyRequestDto): Promise<ResponseDto<{
         discountCount: number;
+        couponCount: number;
         impressionCount: number;
         clickCount: number;
         id: number;

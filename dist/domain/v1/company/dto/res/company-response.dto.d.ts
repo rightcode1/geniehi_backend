@@ -14,6 +14,7 @@ export declare class CompanyResponseDto extends BaseResponseDto {
     actionButtonType?: string;
     actionButtonUrl?: string;
     discountCount?: number;
+    couponCount?: number;
     impressionCount?: number;
     clickCount?: number;
     images: CommonImageResponseDto[];

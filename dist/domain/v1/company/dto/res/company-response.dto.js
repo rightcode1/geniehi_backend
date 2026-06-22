@@ -83,6 +83,11 @@ __decorate([
     __metadata("design:type", Number)
 ], CompanyResponseDto.prototype, "discountCount", void 0);
 __decorate([
+    (0, swagger_1.ApiProperty)({ description: '쿠폰 수', required: false }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", Number)
+], CompanyResponseDto.prototype, "couponCount", void 0);
+__decorate([
     (0, swagger_1.ApiProperty)({ description: '노출 수', required: false }),
     (0, class_transformer_1.Expose)(),
     __metadata("design:type", Number)

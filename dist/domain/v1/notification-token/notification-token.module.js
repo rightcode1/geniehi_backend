@@ -19,6 +19,7 @@ const notification_log_entity_1 = require("../notification-log/entities/notifica
 const discount_entity_1 = require("../discount/entities/discount.entity");
 const area_entity_1 = require("../area/entities/area.entity");
 const point_entity_1 = require("../point/entities/point.entity");
+const coupon_entity_1 = require("../coupon/entities/coupon.entity");
 let NotificationTokenModule = class NotificationTokenModule {
 };
 exports.NotificationTokenModule = NotificationTokenModule;
@@ -33,6 +34,7 @@ exports.NotificationTokenModule = NotificationTokenModule = __decorate([
                 discount_entity_1.Discount,
                 area_entity_1.Area,
                 point_entity_1.Point,
+                coupon_entity_1.Coupon,
             ]),
         ],
         controllers: [notification_token_controller_1.NotificationTokenController],

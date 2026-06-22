@@ -19,6 +19,7 @@ import { RegionAdRequestDto } from './dto/req/region-ad-request.dto';
 import { RegionAdPreviewResponseDto } from './dto/res/region-ad-preview-response.dto';
 import { Point } from '../point/entities/point.entity';
 import { UpdateNotificationTokenLocationRequestDto } from './dto/req/update-notification-token-location-request.dto';
+import { Coupon } from '../coupon/entities/coupon.entity';
 export declare class NotificationTokenService {
     private readonly notificationTokenRepository;
     private readonly regionSettingRepository;
@@ -27,8 +28,9 @@ export declare class NotificationTokenService {
     private readonly discountRepository;
     private readonly areaRepository;
     private readonly pointRepository;
+    private readonly couponRepository;
     private readonly firebaseAdminService;
-    constructor(notificationTokenRepository: Repository<NotificationToken>, regionSettingRepository: Repository<NotificationTokenRegionSetting>, interestRepository: Repository<Interest>, notificationLogRepository: Repository<NotificationLog>, discountRepository: Repository<Discount>, areaRepository: Repository<Area>, pointRepository: Repository<Point>, firebaseAdminService: FirebaseAdminService);
+    constructor(notificationTokenRepository: Repository<NotificationToken>, regionSettingRepository: Repository<NotificationTokenRegionSetting>, interestRepository: Repository<Interest>, notificationLogRepository: Repository<NotificationLog>, discountRepository: Repository<Discount>, areaRepository: Repository<Area>, pointRepository: Repository<Point>, couponRepository: Repository<Coupon>, firebaseAdminService: FirebaseAdminService);
     private syncInterestTokenBindings;
     private syncNotificationSettingsFromPreviousToken;
     create(requestDto: CreateNotificationTokenRequestDto, user?: CustomJwtPayload): Promise<ResponseDto<NotificationTokenResponseDto>>;
@@ -66,6 +68,7 @@ export declare class NotificationTokenService {
     private _buildDongRegionAdTargets;
     private _finalizeFixedRegionAdTargets;
     private _buildRegionAdTargets;
+    private _validateCouponIfRequested;
     previewRegionAd(dto: RegionAdRequestDto): Promise<ResponseDto<RegionAdPreviewResponseDto>>;
     sendRegionAd(dto: RegionAdRequestDto, userId: number): Promise<ResponseDto<SendPushResponseDto>>;
 }

@@ -44,8 +44,9 @@ const client_s3_1 = require("@aws-sdk/client-s3");
 const common_1 = require("@nestjs/common");
 const aws_sdk_1 = __importDefault(require("aws-sdk"));
 const dotenv = __importStar(require("dotenv"));
+const nodeEnv = process.env.NODE_ENV ?? 'local';
 dotenv.config({
-    path: path_1.default.resolve(__dirname, `../../.env.${process.env.NODE_ENV}`),
+    path: path_1.default.resolve(__dirname, `../../.env.${nodeEnv}`),
 });
 const accessKeyId = process.env.AWS_ACCESS_KEY_ID;
 const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY;
@@ -94,7 +95,7 @@ S3Utils.deleteFiles = (files) => {
         });
     }
     const params = {
-        Bucket: process.env.AWS_BUCKET,
+        Bucket: bucket,
         Delete: {
             Objects: objects,
             Quiet: false,
