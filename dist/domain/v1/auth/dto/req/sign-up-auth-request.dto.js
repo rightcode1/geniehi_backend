@@ -13,6 +13,7 @@ exports.SignUpAuthRequestDto = void 0;
 const swagger_1 = require("@nestjs/swagger");
 const role_enum_1 = require("../../../../../shared/enum/role.enum");
 const class_validator_1 = require("class-validator");
+const class_transformer_1 = require("class-transformer");
 const user_entity_1 = require("../../../user/entities/user.entity");
 const bcrypt_utils_1 = require("../../../../../shared/utils/bcrypt.utils");
 const cipher_utils_1 = require("../../../../../shared/utils/cipher.utils");
@@ -25,8 +26,8 @@ class SignUpAuthRequestDto {
             password: await bcrypt_utils_1.BcryptUtils.encrypt('rightcode1234!'),
             role: this.role,
             provider: this.provider,
-            tel: await cipher_utils_1.CipherUtils.encryptWithAES256CTR(this.tel),
-            name: this.name,
+            tel: await cipher_utils_1.CipherUtils.encryptWithAES256CTR(this.tel?.trim() || ''),
+            name: this.name?.trim() || '',
             gender: this.gender,
             affiliationName: this.affiliationName?.trim() || undefined,
         });
@@ -56,21 +57,29 @@ __decorate([
     __metadata("design:type", String)
 ], SignUpAuthRequestDto.prototype, "provider", void 0);
 __decorate([
-    (0, swagger_1.ApiProperty)({ description: '연락처' }),
-    (0, class_validator_1.IsNotEmpty)(),
+    (0, swagger_1.ApiProperty)({ description: '연락처', required: false }),
+    (0, class_transformer_1.Transform)(({ value }) => {
+        const text = (value ?? '').toString().trim();
+        return text.length > 0 ? text : undefined;
+    }),
+    (0, class_validator_1.ValidateIf)((_, value) => value !== undefined && value !== null && value !== ''),
     (0, class_validator_1.IsString)(),
     (0, class_validator_1.Matches)(/^\d{3}\d{3,4}\d{4}$/),
     __metadata("design:type", String)
 ], SignUpAuthRequestDto.prototype, "tel", void 0);
 __decorate([
-    (0, swagger_1.ApiProperty)({ description: '실명' }),
-    (0, class_validator_1.IsNotEmpty)(),
+    (0, swagger_1.ApiProperty)({ description: '실명', required: false }),
+    (0, class_transformer_1.Transform)(({ value }) => {
+        const text = (value ?? '').toString().trim();
+        return text.length > 0 ? text : undefined;
+    }),
+    (0, class_validator_1.ValidateIf)((_, value) => value !== undefined && value !== null && value !== ''),
     (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
 ], SignUpAuthRequestDto.prototype, "name", void 0);
 __decorate([
     (0, swagger_1.ApiProperty)({ description: '소속단체명', required: false }),
-    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.ValidateIf)((_, value) => value !== undefined && value !== null && value !== ''),
     (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
 ], SignUpAuthRequestDto.prototype, "affiliationName", void 0);

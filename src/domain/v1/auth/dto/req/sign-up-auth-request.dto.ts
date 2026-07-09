@@ -3,9 +3,9 @@ import { RoleEnum } from '../../../../../shared/enum/role.enum';
 import {
   IsEnum,
   IsNotEmpty,
-  IsOptional,
   IsString,
   Matches,
+  ValidateIf,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { User } from '../../../user/entities/user.entity';
@@ -46,7 +46,7 @@ export class SignUpAuthRequestDto {
     const text = (value ?? '').toString().trim();
     return text.length > 0 ? text : undefined;
   })
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined && value !== null && value !== '')
   @IsString()
   @Matches(/^\d{3}\d{3,4}\d{4}$/)
   readonly tel?: string;
@@ -56,12 +56,12 @@ export class SignUpAuthRequestDto {
     const text = (value ?? '').toString().trim();
     return text.length > 0 ? text : undefined;
   })
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined && value !== null && value !== '')
   @IsString()
   readonly name?: string;
 
   @ApiProperty({ description: '소속단체명', required: false })
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined && value !== null && value !== '')
   @IsString()
   readonly affiliationName?: string;
 
