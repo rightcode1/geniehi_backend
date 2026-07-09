@@ -7,6 +7,7 @@ import {
   IsString,
   Matches,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
 import { User } from '../../../user/entities/user.entity';
 import { BcryptUtils } from '../../../../../shared/utils/bcrypt.utils';
 import { CipherUtils } from '../../../../../shared/utils/cipher.utils';
@@ -40,16 +41,24 @@ export class SignUpAuthRequestDto {
   @IsEnum(SnsTypeEnum)
   readonly provider: SnsTypeEnum;
 
-  @ApiProperty({ description: '연락처' })
-  @IsNotEmpty()
+  @ApiProperty({ description: '연락처', required: false })
+  @Transform(({ value }) => {
+    const text = (value ?? '').toString().trim();
+    return text.length > 0 ? text : undefined;
+  })
+  @IsOptional()
   @IsString()
   @Matches(/^\d{3}\d{3,4}\d{4}$/)
-  readonly tel: string;
+  readonly tel?: string;
 
-  @ApiProperty({ description: '실명' })
-  @IsNotEmpty()
+  @ApiProperty({ description: '실명', required: false })
+  @Transform(({ value }) => {
+    const text = (value ?? '').toString().trim();
+    return text.length > 0 ? text : undefined;
+  })
+  @IsOptional()
   @IsString()
-  readonly name: string;
+  readonly name?: string;
 
   @ApiProperty({ description: '소속단체명', required: false })
   @IsOptional()
@@ -66,8 +75,8 @@ export class SignUpAuthRequestDto {
       password: await BcryptUtils.encrypt('rightcode1234!'),
       role: this.role,
       provider: this.provider,
-      tel: await CipherUtils.encryptWithAES256CTR(this.tel),
-      name: this.name,
+      tel: await CipherUtils.encryptWithAES256CTR(this.tel?.trim() || ''),
+      name: this.name?.trim() || '',
       gender: this.gender,
       affiliationName: this.affiliationName?.trim() || undefined,
     });
