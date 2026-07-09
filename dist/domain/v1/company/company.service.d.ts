@@ -41,6 +41,7 @@ export declare class CompanyService {
         latitude: number;
         longitude: number;
         tel: string;
+        active: boolean;
         actionButtonType?: string;
         actionButtonUrl?: string;
         images: CommonImageResponseDto[];
@@ -62,6 +63,7 @@ export declare class CompanyService {
         latitude: number;
         longitude: number;
         tel: string;
+        active: boolean;
         actionButtonType?: string;
         actionButtonUrl?: string;
         images: CommonImageResponseDto[];

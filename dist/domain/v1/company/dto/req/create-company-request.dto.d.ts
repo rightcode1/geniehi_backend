@@ -9,6 +9,7 @@ export declare class CreateCompanyRequestDto {
     readonly latitude: number;
     readonly longitude: number;
     readonly tel: string;
+    readonly active?: boolean;
     readonly actionButtonType?: string;
     readonly actionButtonUrl?: string;
     toEntity(): Company;

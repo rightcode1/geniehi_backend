@@ -68,6 +68,11 @@ __decorate([
     __metadata("design:type", String)
 ], CompanyResponseDto.prototype, "tel", void 0);
 __decorate([
+    (0, swagger_1.ApiProperty)({ description: '활성화 여부' }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", Boolean)
+], CompanyResponseDto.prototype, "active", void 0);
+__decorate([
     (0, swagger_1.ApiProperty)({ description: '버튼 타입(RESERVE/INFO)', required: false }),
     (0, class_transformer_1.Expose)(),
     __metadata("design:type", String)

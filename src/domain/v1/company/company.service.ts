@@ -162,7 +162,10 @@ export class CompanyService {
     );
 
     const entity = await this.companyRepository.save(
-      Object.assign(new Company(), payload),
+      Object.assign(new Company(), {
+        ...payload,
+        active: payload.active ?? false,
+      }),
     );
 
     return new ResponseDto(

@@ -25,6 +25,7 @@ class CreateCompanyRequestDto {
         entity.latitude = this.latitude;
         entity.longitude = this.longitude;
         entity.tel = this.tel;
+        entity.active = this.active ?? false;
         entity.actionButtonType = this.actionButtonType;
         entity.actionButtonUrl = this.actionButtonUrl;
         return entity;
@@ -82,6 +83,12 @@ __decorate([
     (0, class_validator_1.IsNotEmpty)(),
     __metadata("design:type", String)
 ], CreateCompanyRequestDto.prototype, "tel", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '활성화 여부', required: false, default: false }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsBoolean)(),
+    __metadata("design:type", Boolean)
+], CreateCompanyRequestDto.prototype, "active", void 0);
 __decorate([
     (0, swagger_1.ApiProperty)({ description: '버튼 타입(RESERVE/INFO)', required: false }),
     (0, class_validator_1.IsString)(),

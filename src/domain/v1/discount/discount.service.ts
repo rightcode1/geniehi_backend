@@ -18,6 +18,7 @@ import { DiscountStat } from './entities/discount-stat.entity';
 import { Company } from '../company/entities/company.entity';
 import { DiscountResponseDto } from './dto/res/discount-response.dto';
 import { ResponseDto } from '../../../shared/dto/response.dto';
+import { RoleEnum } from '../../../shared/enum/role.enum';
 
 import { CompanyImage } from '../company/entities/company-image.entity'; // (프로젝트 종속 사용 시)
 import { DiscountBookmark } from './entities/discount-bookmark.entity'; // ✅ 새로 추가된 엔티티
@@ -223,7 +224,11 @@ export class DiscountService {
    * [NONE] 할인 전체 조회
    * - 선택적으로 userId 를 받아 isBookmarked, bookmarkCount 주입
    */
-  async findAll(queries: QueryFindAllDiscountRequestDto, userId?: number) {
+  async findAll(
+    queries: QueryFindAllDiscountRequestDto,
+    userId?: number,
+    userRole?: RoleEnum,
+  ) {
     const qb = this.discountRepository
       .createQueryBuilder('discount')
       .innerJoinAndSelect('discount.company', 'company')
@@ -231,6 +236,10 @@ export class DiscountService {
       .skip(queries.getPagingProps().skip)
       .take(queries.getPagingProps().take)
       .orderBy('discount.id', 'DESC');
+
+    if (userRole !== RoleEnum.ADMIN) {
+      qb.andWhere('company.active = true');
+    }
 
     if (queries.companyId) {
       qb.andWhere('company.id = :companyId', {
@@ -314,13 +323,19 @@ export class DiscountService {
    * [NONE] 할인 단건 조회
    * - 선택적으로 userId 를 받아 isBookmarked, bookmarkCount 주입
    */
-  async findOne(id: number, userId?: number) {
+  async findOne(id: number, userId?: number, userRole?: RoleEnum) {
     const entity = await this.discountRepository.findOne({
       where: { id },
       relations: { company: true, images: true },
     });
 
     if (!entity) {
+      throw new NotFoundException(
+        '해당하는 할인 정보를 찾을 수 없습니다. id=' + id,
+      );
+    }
+
+    if (userRole !== RoleEnum.ADMIN && !entity.company?.active) {
       throw new NotFoundException(
         '해당하는 할인 정보를 찾을 수 없습니다. id=' + id,
       );

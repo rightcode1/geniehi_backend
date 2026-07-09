@@ -130,7 +130,10 @@ let CompanyService = class CompanyService {
         const payload = await this.fillCoordinatesFromAddress({
             ...requestDto,
         }, undefined, true);
-        const entity = await this.companyRepository.save(Object.assign(new company_entity_1.Company(), payload));
+        const entity = await this.companyRepository.save(Object.assign(new company_entity_1.Company(), {
+            ...payload,
+            active: payload.active ?? false,
+        }));
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(company_response_dto_1.CompanyResponseDto, entity, {
             excludeExtraneousValues: true,
         }));

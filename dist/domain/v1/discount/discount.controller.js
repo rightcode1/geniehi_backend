@@ -50,11 +50,11 @@ let DiscountController = class DiscountController {
     findAll(queries, user) {
         const userId = this.extractUserId(user);
         console.log('[DISCOUNT][LIST] userId=', user?.id);
-        return this.discountService.findAll(queries, userId);
+        return this.discountService.findAll(queries, userId, user?.role);
     }
     findOne(id, user) {
         const userId = this.extractUserId(user);
-        return this.discountService.findOne(+id, userId);
+        return this.discountService.findOne(+id, userId, user?.role);
     }
     update(id, requestDto) {
         return this.discountService.update(+id, requestDto);

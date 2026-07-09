@@ -97,7 +97,7 @@ export class DiscountController {
   ) {
     const userId = this.extractUserId(user);
     console.log('[DISCOUNT][LIST] userId=', user?.id);
-    return this.discountService.findAll(queries, userId);
+    return this.discountService.findAll(queries, userId, user?.role);
   }
 
   @ApiOperation({
@@ -110,7 +110,7 @@ export class DiscountController {
   @Get(':id')
   findOne(@Param('id') id: string, @AuthUser() user?: any) {
     const userId = this.extractUserId(user);
-    return this.discountService.findOne(+id, userId);
+    return this.discountService.findOne(+id, userId, user?.role);
   }
 
   @ApiOperation({

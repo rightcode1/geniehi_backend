@@ -27,6 +27,7 @@ export declare class CompanyController {
         latitude: number;
         longitude: number;
         tel: string;
+        active: boolean;
         actionButtonType?: string;
         actionButtonUrl?: string;
         images: CommonImageResponseDto[];
@@ -48,6 +49,7 @@ export declare class CompanyController {
         latitude: number;
         longitude: number;
         tel: string;
+        active: boolean;
         actionButtonType?: string;
         actionButtonUrl?: string;
         images: CommonImageResponseDto[];

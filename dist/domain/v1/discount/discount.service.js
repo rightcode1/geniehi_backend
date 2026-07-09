@@ -27,6 +27,7 @@ const discount_stat_entity_1 = require("./entities/discount-stat.entity");
 const company_entity_1 = require("../company/entities/company.entity");
 const discount_response_dto_1 = require("./dto/res/discount-response.dto");
 const response_dto_1 = require("../../../shared/dto/response.dto");
+const role_enum_1 = require("../../../shared/enum/role.enum");
 const discount_bookmark_entity_1 = require("./entities/discount-bookmark.entity");
 let DiscountService = class DiscountService {
     constructor(discountRepository, discountImageRepository, companyRepository, bookmarkRepo, discountStatRepository) {
@@ -184,7 +185,7 @@ let DiscountService = class DiscountService {
             excludeExtraneousValues: true,
         }));
     }
-    async findAll(queries, userId) {
+    async findAll(queries, userId, userRole) {
         const qb = this.discountRepository
             .createQueryBuilder('discount')
             .innerJoinAndSelect('discount.company', 'company')
@@ -192,6 +193,9 @@ let DiscountService = class DiscountService {
             .skip(queries.getPagingProps().skip)
             .take(queries.getPagingProps().take)
             .orderBy('discount.id', 'DESC');
+        if (userRole !== role_enum_1.RoleEnum.ADMIN) {
+            qb.andWhere('company.active = true');
+        }
         if (queries.companyId) {
             qb.andWhere('company.id = :companyId', {
                 companyId: queries.companyId,
@@ -257,12 +261,15 @@ let DiscountService = class DiscountService {
         }));
         return new response_dto_1.ResponseDto(dto, queries.getMeta(totalCount));
     }
-    async findOne(id, userId) {
+    async findOne(id, userId, userRole) {
         const entity = await this.discountRepository.findOne({
             where: { id },
             relations: { company: true, images: true },
         });
         if (!entity) {
+            throw new common_1.NotFoundException('해당하는 할인 정보를 찾을 수 없습니다. id=' + id);
+        }
+        if (userRole !== role_enum_1.RoleEnum.ADMIN && !entity.company?.active) {
             throw new common_1.NotFoundException('해당하는 할인 정보를 찾을 수 없습니다. id=' + id);
         }
         const [count, mine] = await Promise.all([

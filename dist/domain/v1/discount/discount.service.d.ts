@@ -8,6 +8,7 @@ import { DiscountStat } from './entities/discount-stat.entity';
 import { Company } from '../company/entities/company.entity';
 import { DiscountResponseDto } from './dto/res/discount-response.dto';
 import { ResponseDto } from '../../../shared/dto/response.dto';
+import { RoleEnum } from '../../../shared/enum/role.enum';
 import { DiscountBookmark } from './entities/discount-bookmark.entity';
 export declare class DiscountService {
     private readonly discountRepository;
@@ -26,7 +27,7 @@ export declare class DiscountService {
         updated: number;
     }>>;
     create(requestDto: CreateDiscountRequestDto): Promise<ResponseDto<DiscountResponseDto>>;
-    findAll(queries: QueryFindAllDiscountRequestDto, userId?: number): Promise<ResponseDto<{
+    findAll(queries: QueryFindAllDiscountRequestDto, userId?: number, userRole?: RoleEnum): Promise<ResponseDto<{
         bookmarkCount: number;
         isBookmarked: boolean | undefined;
         id: number;
@@ -43,7 +44,7 @@ export declare class DiscountService {
         createdAt: string;
         updatedAt: string;
     }[]>>;
-    findOne(id: number, userId?: number): Promise<ResponseDto<DiscountResponseDto>>;
+    findOne(id: number, userId?: number, userRole?: RoleEnum): Promise<ResponseDto<DiscountResponseDto>>;
     update(id: number, requestDto: UpdateDiscountRequestDto): Promise<ResponseDto<DiscountResponseDto>>;
     registerFiles(discountId: number, files: Express.MulterS3.File[]): Promise<ResponseDto<unknown>>;
     removeFile(id: number): Promise<ResponseDto<unknown>>;

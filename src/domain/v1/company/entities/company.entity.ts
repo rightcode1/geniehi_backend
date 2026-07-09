@@ -45,6 +45,14 @@ export class Company extends CustomBaseEntity {
   @Column({ nullable: false, comment: '전화번호' })
   tel: string;
 
+  @Column({
+    type: 'boolean',
+    default: false,
+    nullable: false,
+    comment: '활성화 여부',
+  })
+  active: boolean;
+
   @Column({ nullable: true, comment: '버튼 타입(RESERVE/INFO)' })
   actionButtonType?: string;
 

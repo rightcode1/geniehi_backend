@@ -58,6 +58,15 @@ __decorate([
     __metadata("design:type", String)
 ], Company.prototype, "tel", void 0);
 __decorate([
+    (0, typeorm_1.Column)({
+        type: 'boolean',
+        default: false,
+        nullable: false,
+        comment: '활성화 여부',
+    }),
+    __metadata("design:type", Boolean)
+], Company.prototype, "active", void 0);
+__decorate([
     (0, typeorm_1.Column)({ nullable: true, comment: '버튼 타입(RESERVE/INFO)' }),
     __metadata("design:type", String)
 ], Company.prototype, "actionButtonType", void 0);

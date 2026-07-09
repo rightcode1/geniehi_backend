@@ -44,6 +44,10 @@ export class CompanyResponseDto extends BaseResponseDto {
   @Expose()
   tel: string;
 
+  @ApiProperty({ description: '활성화 여부' })
+  @Expose()
+  active: boolean;
+
   @ApiProperty({ description: '버튼 타입(RESERVE/INFO)', required: false })
   @Expose()
   actionButtonType?: string;
