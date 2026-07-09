@@ -31,7 +31,7 @@ import { NotificationLogModule } from './domain/v1/notification-log/notification
 import { MapModule } from './domain/v1/map/map.module';
 import { CouponModule } from './domain/v1/coupon/coupon.module';
 
-const nodeEnv = process.env.NODE_ENV ?? 'local';
+const nodeEnv = process.env.NODE_ENV ?? 'dev';
 process.env.NODE_ENV = nodeEnv;
 
 @Module({
