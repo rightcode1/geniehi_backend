@@ -43,6 +43,57 @@ export class DiscountService {
     return kst.toISOString().slice(0, 10);
   }
 
+  private buildRegionVariants(token: string): string[] {
+    const value = token.trim();
+    if (!value) return [];
+
+    const variants = new Set<string>([value, value.replace(/\s+/g, '')]);
+    const suffixes = [
+      '특별자치시',
+      '특별시',
+      '광역시',
+      '자치시',
+      '자치도',
+      '도',
+      '시',
+      '구',
+      '군',
+      '읍',
+      '면',
+      '동',
+      '리',
+      '로',
+      '길',
+    ];
+
+    const queue = [value];
+    while (queue.length > 0) {
+      const current = queue.pop()!;
+
+      for (const suffix of suffixes) {
+        if (current.endsWith(suffix) && current.length > suffix.length) {
+          const stripped = current.slice(0, -suffix.length);
+          if (!variants.has(stripped)) {
+            variants.add(stripped);
+            queue.push(stripped);
+          }
+        }
+      }
+    }
+
+    for (const item of Array.from(variants)) {
+      const noDigits = item.replace(/\d+/g, '');
+      if (noDigits && noDigits !== item) {
+        variants.add(noDigits);
+      }
+    }
+
+    return Array.from(variants)
+      .map((item) => item.trim())
+      .filter(Boolean)
+      .filter((item, index, self) => self.indexOf(item) === index);
+  }
+
   private applyRegionFilter(qb: any, region?: string) {
     const value = (region ?? '').trim();
     if (!value) return;
@@ -70,11 +121,25 @@ export class DiscountService {
       return;
     }
 
-    const tokens = value.split(/\s+/).filter(Boolean);
+    const tokens = value.split(/\s+/).filter(Boolean).slice(0, 2);
+
     tokens.forEach((token, index) => {
-      qb.andWhere(`company.address LIKE :regionToken${index}`, {
-        [`regionToken${index}`]: `%${token}%`,
-      });
+      const variants = this.buildRegionVariants(token);
+      qb.andWhere(
+        new Brackets((qb2) => {
+          variants.forEach((variant, variantIndex) => {
+            qb2.orWhere(`company.address LIKE :regionToken${index}_${variantIndex}`, {
+              [`regionToken${index}_${variantIndex}`]: `%${variant}%`,
+            });
+            qb2.orWhere(
+              `REPLACE(company.address, ' ', '') LIKE :regionTokenNoSpace${index}_${variantIndex}`,
+              {
+                [`regionTokenNoSpace${index}_${variantIndex}`]: `%${variant.replace(/\s+/g, '')}%`,
+              },
+            );
+          });
+        }),
+      );
     });
   }
 

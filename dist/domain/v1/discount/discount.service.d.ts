@@ -17,6 +17,7 @@ export declare class DiscountService {
     private readonly discountStatRepository;
     constructor(discountRepository: Repository<Discount>, discountImageRepository: Repository<DiscountImage>, companyRepository: Repository<Company>, bookmarkRepo: Repository<DiscountBookmark>, discountStatRepository: Repository<DiscountStat>);
     private kstDateString;
+    private buildRegionVariants;
     private applyRegionFilter;
     incrementImpressionBulk(discountIds: number[]): Promise<ResponseDto<{
         updated: number;
