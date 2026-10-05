@@ -379,7 +379,9 @@ export class AuthService {
       }
 
       // Notification Token 을 모두 제거한다.
-      await queryRunner.manager.delete(NotificationToken, { userId: user.sub });
+      await queryRunner.manager.delete(NotificationToken, {
+        userId: userEntity.id,
+      });
 
       // 유저 엔티티를 softRemove 한다.
       await queryRunner.manager.softRemove(userEntity);
@@ -390,6 +392,7 @@ export class AuthService {
     } catch (err) {
       console.log(err);
       await queryRunner.rollbackTransaction();
+      throw err;
     } finally {
       await queryRunner.release();
     }
