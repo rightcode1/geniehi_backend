@@ -26,6 +26,7 @@ import { TemplateModule } from './domain/v1/template/template.module';
 import { InterestModule } from './domain/v1/interest/interest.module';
 import { InquiryModule } from './domain/v1/inquiry/inquiry.module';
 import { PointModule } from './domain/v1/point/point.module';
+import { SubscriptionModule } from './domain/v1/subscription/subscription.module';
 import { AreaModule } from './domain/v1/area/area.module';
 import { NotificationLogModule } from './domain/v1/notification-log/notification-log.module';
 import { MapModule } from './domain/v1/map/map.module';
@@ -96,6 +97,7 @@ process.env.NODE_ENV = nodeEnv;
     InquiryModule,
     NotificationLogModule,
     PointModule,
+    SubscriptionModule,
     AreaModule,
     MapModule,
     CouponModule,

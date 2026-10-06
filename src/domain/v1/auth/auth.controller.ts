@@ -11,6 +11,8 @@ import {
   Query,
   Req,
   Res,
+  UploadedFiles,
+  UseInterceptors,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { Response } from 'express';
@@ -21,13 +23,18 @@ import {
 import { SignInAuthRequestDto } from './dto/req/sign-in-auth-request.dto';
 import {
   ApiBadRequestResponse,
+  ApiBody,
   ApiConflictResponse,
+  ApiConsumes,
   ApiForbiddenResponse,
   ApiOperation,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { SignUpAuthRequestDto } from './dto/req/sign-up-auth-request.dto';
+import { SignUpBusinessAuthRequestDto } from './dto/req/sign-up-business-auth-request.dto';
+import { FilesInterceptor } from '@nestjs/platform-express';
+import { S3Utils } from '../../../shared/utils/s3.utils';
 import { Throttle } from '@nestjs/throttler';
 import { CertCodeSendAuthRequestDto } from './dto/req/cert-code-send-auth-request.dto';
 import { CertCodeConfirmAuthRequestDto } from './dto/req/cert-code-confirm-auth-request.dto';
@@ -107,6 +114,27 @@ export class AuthController {
     @Req() request: CustomRequest,
   ) {
     return this.authService.signUp(requestDto, request.user);
+  }
+
+  @ApiOperation({
+    summary: '[ALL] 업체 SNS 회원가입',
+    description:
+      '업체(BUSINESS) 회원가입과 업체 등록을 함께 수행한다. (multipart/form-data)\n\n등록된 업체는 관리자 확인 전까지 비활성(active=false) 상태이며, 업체 사진은 image 필드로 최대 5장까지 전달할 수 있다.',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ type: SignUpBusinessAuthRequestDto })
+  @CustomApiCreatedResponse(SignUpAuthResponseDto)
+  @ApiBadRequestResponse({ description: '기존재 유저 / 업체 주소 확인 불가' })
+  @AuthPublic()
+  @Post('sign-up/business')
+  @UseInterceptors(
+    FilesInterceptor('image', 5, S3Utils.multerConfig('company/')),
+  )
+  async signUpBusiness(
+    @Body() requestDto: SignUpBusinessAuthRequestDto,
+    @UploadedFiles() files: Express.MulterS3.File[],
+  ) {
+    return this.authService.signUpBusiness(requestDto, files ?? []);
   }
 
   @ApiOperation({

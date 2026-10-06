@@ -19,6 +19,9 @@ const auth_decorator_1 = require("../../../shared/decorator/auth.decorator");
 const sign_in_auth_request_dto_1 = require("./dto/req/sign-in-auth-request.dto");
 const swagger_1 = require("@nestjs/swagger");
 const sign_up_auth_request_dto_1 = require("./dto/req/sign-up-auth-request.dto");
+const sign_up_business_auth_request_dto_1 = require("./dto/req/sign-up-business-auth-request.dto");
+const platform_express_1 = require("@nestjs/platform-express");
+const s3_utils_1 = require("../../../shared/utils/s3.utils");
 const throttler_1 = require("@nestjs/throttler");
 const cert_code_send_auth_request_dto_1 = require("./dto/req/cert-code-send-auth-request.dto");
 const cert_code_confirm_auth_request_dto_1 = require("./dto/req/cert-code-confirm-auth-request.dto");
@@ -50,6 +53,9 @@ let AuthController = class AuthController {
     }
     async signUp(requestDto, request) {
         return this.authService.signUp(requestDto, request.user);
+    }
+    async signUpBusiness(requestDto, files) {
+        return this.authService.signUpBusiness(requestDto, files ?? []);
     }
     async signIn(res, requestDto) {
         const result = await this.authService.signIn(requestDto);
@@ -142,6 +148,24 @@ __decorate([
     __metadata("design:paramtypes", [sign_up_auth_request_dto_1.SignUpAuthRequestDto, Object]),
     __metadata("design:returntype", Promise)
 ], AuthController.prototype, "signUp", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[ALL] 업체 SNS 회원가입',
+        description: '업체(BUSINESS) 회원가입과 업체 등록을 함께 수행한다. (multipart/form-data)\n\n등록된 업체는 관리자 확인 전까지 비활성(active=false) 상태이며, 업체 사진은 image 필드로 최대 5장까지 전달할 수 있다.',
+    }),
+    (0, swagger_1.ApiConsumes)('multipart/form-data'),
+    (0, swagger_1.ApiBody)({ type: sign_up_business_auth_request_dto_1.SignUpBusinessAuthRequestDto }),
+    (0, custom_api_created_response_decorator_1.CustomApiCreatedResponse)(sign_up_auth_response_dto_1.SignUpAuthResponseDto),
+    (0, swagger_1.ApiBadRequestResponse)({ description: '기존재 유저 / 업체 주소 확인 불가' }),
+    (0, auth_decorator_1.AuthPublic)(),
+    (0, common_1.Post)('sign-up/business'),
+    (0, common_1.UseInterceptors)((0, platform_express_1.FilesInterceptor)('image', 5, s3_utils_1.S3Utils.multerConfig('company/'))),
+    __param(0, (0, common_1.Body)()),
+    __param(1, (0, common_1.UploadedFiles)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [sign_up_business_auth_request_dto_1.SignUpBusinessAuthRequestDto, Array]),
+    __metadata("design:returntype", Promise)
+], AuthController.prototype, "signUpBusiness", null);
 __decorate([
     (0, swagger_1.ApiOperation)({
         summary: '[ALL] 로그인',

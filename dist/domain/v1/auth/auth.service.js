@@ -34,11 +34,16 @@ const role_enum_1 = require("../../../shared/enum/role.enum");
 const user_username_response_dto_1 = require("./dto/res/user-username-response.dto");
 const typeorm_2 = require("@nestjs/typeorm");
 const notification_token_entity_1 = require("../notification-token/entities/notification-token.entity");
+const company_entity_1 = require("../company/entities/company.entity");
+const company_image_entity_1 = require("../company/entities/company-image.entity");
+const map_service_1 = require("../map/map.service");
+const s3_utils_1 = require("../../../shared/utils/s3.utils");
 let AuthService = class AuthService {
-    constructor(dataSource, jwtService, notificationTokenRepository) {
+    constructor(dataSource, jwtService, notificationTokenRepository, mapService) {
         this.dataSource = dataSource;
         this.jwtService = jwtService;
         this.notificationTokenRepository = notificationTokenRepository;
+        this.mapService = mapService;
     }
     async certCodeSend(requestDto) {
         const queryRunner = this.dataSource.createQueryRunner();
@@ -143,12 +148,7 @@ let AuthService = class AuthService {
             const userEntity = await requestDto.toEntity();
             await queryRunner.manager.save(userEntity);
             await queryRunner.commitTransaction();
-            return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(sign_up_auth_response_dto_1.SignUpAuthResponseDto, {
-                ...userEntity,
-                tel: await cipher_utils_1.CipherUtils.decryptWithAES256CTR(userEntity.tel),
-            }, {
-                excludeExtraneousValues: true,
-            }));
+            return await this.toSignUpResponse(userEntity);
         }
         catch (err) {
             await queryRunner.rollbackTransaction();
@@ -157,6 +157,81 @@ let AuthService = class AuthService {
         finally {
             await queryRunner.release();
         }
+    }
+    async signUpBusiness(requestDto, files = []) {
+        const queryRunner = this.dataSource.createQueryRunner();
+        await queryRunner.connect();
+        await queryRunner.startTransaction();
+        try {
+            const foundUserEntity = await queryRunner.manager.findOneBy(user_entity_1.User, {
+                username: `${requestDto.provider}${requestDto.username}`,
+            });
+            if (foundUserEntity) {
+                throw new common_1.BadRequestException('이미 존재하는 유저입니다.');
+            }
+            const { latitude, longitude } = await this.resolveCompanyCoordinates(requestDto);
+            const userEntity = await requestDto.toUserEntity();
+            await queryRunner.manager.save(userEntity);
+            const companyEntity = await queryRunner.manager.save(Object.assign(new company_entity_1.Company(), {
+                userId: userEntity.id,
+                name: requestDto.companyName,
+                category: requestDto.companyCategory,
+                description: '',
+                address: requestDto.companyAddress,
+                addressDetail: requestDto.companyAddressDetail ?? '',
+                latitude,
+                longitude,
+                tel: requestDto.companyTel,
+                active: false,
+            }));
+            if (files.length > 0) {
+                await queryRunner.manager.save(files.map((file, index) => Object.assign(new company_image_entity_1.CompanyImage(), {
+                    companyId: companyEntity.id,
+                    url: file.location,
+                    name: file.originalname,
+                    size: file.size,
+                    type: file.contentType,
+                    displayOrder: index,
+                })));
+            }
+            await queryRunner.commitTransaction();
+            return await this.toSignUpResponse(userEntity);
+        }
+        catch (err) {
+            await queryRunner.rollbackTransaction();
+            if (files.length > 0) {
+                await s3_utils_1.S3Utils.deleteFiles(files.map((file) => file.key)).catch((deleteErr) => console.log(deleteErr));
+            }
+            throw err;
+        }
+        finally {
+            await queryRunner.release();
+        }
+    }
+    async resolveCompanyCoordinates(requestDto) {
+        const { companyLatitude, companyLongitude } = requestDto;
+        if (typeof companyLatitude === 'number' &&
+            !Number.isNaN(companyLatitude) &&
+            typeof companyLongitude === 'number' &&
+            !Number.isNaN(companyLongitude)) {
+            return { latitude: companyLatitude, longitude: companyLongitude };
+        }
+        try {
+            const geocode = await this.mapService.resolveGeocode(requestDto.companyAddress);
+            return { latitude: geocode.latitude, longitude: geocode.longitude };
+        }
+        catch (err) {
+            console.log(err);
+            throw new common_1.BadRequestException('업체 주소의 위치를 확인할 수 없습니다. 주소를 다시 선택해주세요.');
+        }
+    }
+    async toSignUpResponse(userEntity) {
+        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(sign_up_auth_response_dto_1.SignUpAuthResponseDto, {
+            ...userEntity,
+            tel: await cipher_utils_1.CipherUtils.decryptWithAES256CTR(userEntity.tel),
+        }, {
+            excludeExtraneousValues: true,
+        }));
     }
     async signIn(requestDto) {
         const queryRunner = this.dataSource.createQueryRunner();
@@ -206,13 +281,19 @@ let AuthService = class AuthService {
         await queryRunner.connect();
         await queryRunner.startTransaction();
         try {
+            const targetUserId = user.role === role_enum_1.RoleEnum.ADMIN ? queries.userId : user.sub;
+            if (!targetUserId) {
+                throw new common_1.BadRequestException('탈퇴할 유저의 userId 가 필요합니다.');
+            }
             const userEntity = await queryRunner.manager.findOneBy(user_entity_1.User, {
-                id: user.role === role_enum_1.RoleEnum.USER ? user.sub : queries.userId,
+                id: targetUserId,
             });
             if (!userEntity) {
-                throw new common_1.NotFoundException(`유저를 찾을 수 없습니다. userId=${user.sub}`);
+                throw new common_1.NotFoundException(`유저를 찾을 수 없습니다. userId=${targetUserId}`);
             }
-            await queryRunner.manager.delete(notification_token_entity_1.NotificationToken, { userId: user.sub });
+            await queryRunner.manager.delete(notification_token_entity_1.NotificationToken, {
+                userId: userEntity.id,
+            });
             await queryRunner.manager.softRemove(userEntity);
             await queryRunner.commitTransaction();
             return new response_dto_1.ResponseDto();
@@ -220,6 +301,7 @@ let AuthService = class AuthService {
         catch (err) {
             console.log(err);
             await queryRunner.rollbackTransaction();
+            throw err;
         }
         finally {
             await queryRunner.release();
@@ -364,6 +446,7 @@ exports.AuthService = AuthService = __decorate([
     __param(2, (0, typeorm_2.InjectRepository)(notification_token_entity_1.NotificationToken)),
     __metadata("design:paramtypes", [typeorm_1.DataSource,
         jwt_1.JwtService,
-        typeorm_1.Repository])
+        typeorm_1.Repository,
+        map_service_1.MapService])
 ], AuthService);
 //# sourceMappingURL=auth.service.js.map

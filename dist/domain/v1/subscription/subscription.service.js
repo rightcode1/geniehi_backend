@@ -1,0 +1,178 @@
+"use strict";
+var __decorate = (this && this.__decorate) || function (decorators, target, key, desc) {
+    var c = arguments.length, r = c < 3 ? target : desc === null ? desc = Object.getOwnPropertyDescriptor(target, key) : desc, d;
+    if (typeof Reflect === "object" && typeof Reflect.decorate === "function") r = Reflect.decorate(decorators, target, key, desc);
+    else for (var i = decorators.length - 1; i >= 0; i--) if (d = decorators[i]) r = (c < 3 ? d(r) : c > 3 ? d(target, key, r) : d(target, key)) || r;
+    return c > 3 && r && Object.defineProperty(target, key, r), r;
+};
+var __metadata = (this && this.__metadata) || function (k, v) {
+    if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
+};
+var __param = (this && this.__param) || function (paramIndex, decorator) {
+    return function (target, key) { decorator(target, key, paramIndex); }
+};
+var SubscriptionService_1;
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.SubscriptionService = void 0;
+const common_1 = require("@nestjs/common");
+const typeorm_1 = require("@nestjs/typeorm");
+const typeorm_2 = require("typeorm");
+const response_dto_1 = require("../../../shared/dto/response.dto");
+const subscription_entity_1 = require("./entities/subscription.entity");
+const subscription_platform_enum_1 = require("./enum/subscription-platform.enum");
+const subscription_status_enum_1 = require("./enum/subscription-status.enum");
+const apple_store_client_1 = require("./store/apple-store.client");
+const google_play_client_1 = require("./store/google-play.client");
+const DEFAULT_PRODUCT_IDS = 'jikhalsi_membership_monthly';
+let SubscriptionService = SubscriptionService_1 = class SubscriptionService {
+    constructor(subscriptionRepository, appleStoreClient, googlePlayClient) {
+        this.subscriptionRepository = subscriptionRepository;
+        this.appleStoreClient = appleStoreClient;
+        this.googlePlayClient = googlePlayClient;
+        this.logger = new common_1.Logger(SubscriptionService_1.name);
+    }
+    get productIds() {
+        return (process.env.SUBSCRIPTION_PRODUCT_IDS ?? DEFAULT_PRODUCT_IDS)
+            .split(',')
+            .map((id) => id.trim())
+            .filter(Boolean);
+    }
+    async verify(user, requestDto) {
+        const state = requestDto.platform === subscription_platform_enum_1.SubscriptionPlatformEnum.IOS
+            ? await this.appleStoreClient.getSubscriptionState(requestDto.transactionId)
+            : await this.googlePlayClient.getSubscriptionState(requestDto.purchaseToken);
+        if (!this.productIds.includes(state.productId)) {
+            throw new common_1.BadRequestException(`판매 중인 구독 상품이 아닙니다. productId=${state.productId}`);
+        }
+        if (state.accountId && state.accountId !== String(user.sub)) {
+            throw new common_1.ForbiddenException('다른 계정으로 결제된 구독입니다.');
+        }
+        const existing = await this.subscriptionRepository.findOneBy({
+            storeKey: state.storeKey,
+        });
+        if (existing && existing.userId !== user.sub) {
+            throw new common_1.ConflictException('이미 다른 계정에 연결된 구독입니다.');
+        }
+        const saved = await this.applyState(state, user.sub, existing);
+        return new response_dto_1.ResponseDto(this.toResponse(saved));
+    }
+    async findMine(user) {
+        const subscriptions = await this.subscriptionRepository.find({
+            where: { userId: user.sub },
+            order: { expiresAt: { direction: 'DESC', nulls: 'LAST' }, id: 'DESC' },
+        });
+        let subscription = subscriptions.find((item) => subscription_status_enum_1.ENTITLED_SUBSCRIPTION_STATUSES.includes(item.status)) ?? subscriptions[0];
+        if (subscription &&
+            subscription_status_enum_1.ENTITLED_SUBSCRIPTION_STATUSES.includes(subscription.status) &&
+            subscription.expiresAt &&
+            subscription.expiresAt.getTime() <= Date.now()) {
+            subscription = await this.refresh(subscription).catch((err) => {
+                this.logger.warn(`구독 상태 갱신 실패: id=${subscription.id} ${String(err)}`);
+                return subscription;
+            });
+        }
+        return new response_dto_1.ResponseDto(this.toResponse(subscription));
+    }
+    async handleAppleNotification(signedPayload) {
+        const { notification, transactionId } = await this.appleStoreClient.decodeNotification(signedPayload);
+        this.logger.log(`애플 알림: ${notification.notificationType}/${notification.subtype ?? '-'} transactionId=${transactionId ?? '-'}`);
+        if (!transactionId)
+            return new response_dto_1.ResponseDto();
+        const state = await this.appleStoreClient.getSubscriptionState(transactionId);
+        await this.applyNotificationState(state);
+        return new response_dto_1.ResponseDto();
+    }
+    async handleGoogleNotification(requestDto, token) {
+        const expectedToken = process.env.GOOGLE_RTDN_TOKEN;
+        if (!expectedToken || token !== expectedToken) {
+            throw new common_1.UnauthorizedException();
+        }
+        const data = requestDto.message?.data;
+        if (!data)
+            return new response_dto_1.ResponseDto();
+        let payload;
+        try {
+            payload = JSON.parse(Buffer.from(data, 'base64').toString('utf8'));
+        }
+        catch {
+            throw new common_1.BadRequestException('알림 데이터를 해석할 수 없습니다.');
+        }
+        const purchaseToken = payload.subscriptionNotification?.purchaseToken;
+        this.logger.log(`구글 알림: type=${payload.subscriptionNotification?.notificationType ?? '-'} package=${payload.packageName}`);
+        if (!purchaseToken ||
+            payload.packageName !== this.googlePlayClient.packageName) {
+            return new response_dto_1.ResponseDto();
+        }
+        const state = await this.googlePlayClient.getSubscriptionState(purchaseToken);
+        await this.applyNotificationState(state);
+        return new response_dto_1.ResponseDto();
+    }
+    async applyNotificationState(state) {
+        const existing = await this.subscriptionRepository.findOneBy({
+            storeKey: state.storeKey,
+        });
+        if (existing) {
+            await this.applyState(state, existing.userId, existing);
+            return;
+        }
+        if (state.linkedStoreKey) {
+            const linked = await this.subscriptionRepository.findOneBy({
+                storeKey: state.linkedStoreKey,
+            });
+            if (linked) {
+                await this.applyState(state, linked.userId);
+            }
+        }
+    }
+    async refresh(subscription) {
+        const state = subscription.platform === subscription_platform_enum_1.SubscriptionPlatformEnum.IOS
+            ? await this.appleStoreClient.getSubscriptionState(subscription.latestTransactionId ?? subscription.storeKey)
+            : await this.googlePlayClient.getSubscriptionState(subscription.storeKey);
+        return this.applyState(state, subscription.userId, subscription);
+    }
+    async applyState(state, userId, existing) {
+        const entity = existing ?? new subscription_entity_1.Subscription();
+        Object.assign(entity, {
+            userId,
+            platform: state.platform,
+            productId: state.productId,
+            storeKey: state.storeKey,
+            latestTransactionId: state.latestTransactionId,
+            status: state.status,
+            expiresAt: state.expiresAt,
+            autoRenewing: state.autoRenewing,
+            environment: state.environment,
+        });
+        const saved = await this.subscriptionRepository.save(entity);
+        if (state.linkedStoreKey) {
+            await this.subscriptionRepository.update({ storeKey: state.linkedStoreKey, userId }, { status: subscription_status_enum_1.SubscriptionStatusEnum.EXPIRED, autoRenewing: false });
+        }
+        return saved;
+    }
+    toResponse(subscription) {
+        if (!subscription)
+            return { isActive: false };
+        const notExpired = subscription.status === subscription_status_enum_1.SubscriptionStatusEnum.GRACE ||
+            (!!subscription.expiresAt &&
+                subscription.expiresAt.getTime() > Date.now());
+        return {
+            isActive: subscription_status_enum_1.ENTITLED_SUBSCRIPTION_STATUSES.includes(subscription.status) &&
+                notExpired,
+            status: subscription.status,
+            platform: subscription.platform,
+            productId: subscription.productId,
+            expiresAt: subscription.expiresAt,
+            autoRenewing: subscription.autoRenewing,
+            startedAt: subscription.createdAt,
+        };
+    }
+};
+exports.SubscriptionService = SubscriptionService;
+exports.SubscriptionService = SubscriptionService = SubscriptionService_1 = __decorate([
+    (0, common_1.Injectable)(),
+    __param(0, (0, typeorm_1.InjectRepository)(subscription_entity_1.Subscription)),
+    __metadata("design:paramtypes", [typeorm_2.Repository,
+        apple_store_client_1.AppleStoreClient,
+        google_play_client_1.GooglePlayClient])
+], SubscriptionService);
+//# sourceMappingURL=subscription.service.js.map

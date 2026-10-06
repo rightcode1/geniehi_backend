@@ -8,11 +8,13 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from '../user/entities/user.entity';
 import { AuthCertCode } from './entities/auth-cert-code.entity';
 import { NotificationToken } from '../notification-token/entities/notification-token.entity';
+import { MapModule } from '../map/map.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([User, NotificationToken, AuthCertCode]),
     UserModule,
+    MapModule,
     /* .env 파일의 프로퍼티를 비동기로 로드하므로 factory 를 활용하여 .env 프로파티를 읽을 수 있도록 처리 */
     JwtModule.registerAsync({
       inject: [ConfigService],

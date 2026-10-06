@@ -34,6 +34,11 @@ import { QueryUserSignOutRequestDto } from '../user/dto/req/query-user-sign-out-
 import { InjectRepository } from '@nestjs/typeorm';
 import { NotificationToken } from '../notification-token/entities/notification-token.entity';
 import { QueryUserWithdrawalRequestDto } from './dto/req/query-user-withdrawal-request.dto';
+import { SignUpBusinessAuthRequestDto } from './dto/req/sign-up-business-auth-request.dto';
+import { Company } from '../company/entities/company.entity';
+import { CompanyImage } from '../company/entities/company-image.entity';
+import { MapService } from '../map/map.service';
+import { S3Utils } from '../../../shared/utils/s3.utils';
 
 @Injectable()
 export class AuthService {
@@ -42,6 +47,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     @InjectRepository(NotificationToken)
     private readonly notificationTokenRepository: Repository<NotificationToken>,
+    private readonly mapService: MapService,
   ) {}
 
   /**
@@ -252,25 +258,140 @@ export class AuthService {
       await queryRunner.manager.save(userEntity);
       await queryRunner.commitTransaction();
 
-      return new ResponseDto(
-        plainToInstance(
-          SignUpAuthResponseDto,
-          {
-            ...userEntity,
-            /* ClassTransformer 의 @Transform 데코레이터는 동기식으로 동작한다. 따라서 tel 프로퍼티를 먼저 복호화 후 변환한다. */
-            tel: await CipherUtils.decryptWithAES256CTR(userEntity.tel),
-          },
-          {
-            excludeExtraneousValues: true,
-          },
-        ),
-      );
+      return await this.toSignUpResponse(userEntity);
     } catch (err) {
       await queryRunner.rollbackTransaction();
       throw err;
     } finally {
       await queryRunner.release();
     }
+  }
+
+  /**
+   * 업체 회원가입을 수행한다.
+   * 유저(BUSINESS), 업체(비활성 상태), 업체 사진을 하나의 트랜잭션으로 등록한다.
+   * 등록에 실패할 경우, 이미 업로드된 S3 사진도 함께 제거한다.
+   */
+  async signUpBusiness(
+    requestDto: SignUpBusinessAuthRequestDto,
+    files: Express.MulterS3.File[] = [],
+  ) {
+    const queryRunner = this.dataSource.createQueryRunner();
+
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      // 동일한 유저가 존재하는지 체크한다.
+      const foundUserEntity = await queryRunner.manager.findOneBy(User, {
+        username: `${requestDto.provider}${requestDto.username}`,
+      });
+
+      if (foundUserEntity) {
+        throw new BadRequestException('이미 존재하는 유저입니다.');
+      }
+
+      const { latitude, longitude } =
+        await this.resolveCompanyCoordinates(requestDto);
+
+      // 유저를 등록한다.
+      const userEntity = await requestDto.toUserEntity();
+      await queryRunner.manager.save(userEntity);
+
+      // 업체를 등록한다. 관리자 확인 전까지 비활성 상태로 둔다.
+      const companyEntity = await queryRunner.manager.save(
+        Object.assign(new Company(), {
+          userId: userEntity.id,
+          name: requestDto.companyName,
+          category: requestDto.companyCategory,
+          description: '',
+          address: requestDto.companyAddress,
+          addressDetail: requestDto.companyAddressDetail ?? '',
+          latitude,
+          longitude,
+          tel: requestDto.companyTel,
+          active: false,
+        }),
+      );
+
+      // 업체 사진을 등록한다. (선택)
+      if (files.length > 0) {
+        await queryRunner.manager.save(
+          files.map((file, index) =>
+            Object.assign(new CompanyImage(), {
+              companyId: companyEntity.id,
+              url: file.location,
+              name: file.originalname,
+              size: file.size,
+              type: file.contentType,
+              displayOrder: index,
+            }),
+          ),
+        );
+      }
+
+      await queryRunner.commitTransaction();
+
+      return await this.toSignUpResponse(userEntity);
+    } catch (err) {
+      await queryRunner.rollbackTransaction();
+
+      if (files.length > 0) {
+        await S3Utils.deleteFiles(files.map((file) => file.key)).catch(
+          (deleteErr) => console.log(deleteErr),
+        );
+      }
+
+      throw err;
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  /**
+   * 업체 좌표를 결정한다. 앱에서 좌표를 전달하지 않은 경우, 주소로 좌표를 조회한다.
+   */
+  private async resolveCompanyCoordinates(
+    requestDto: SignUpBusinessAuthRequestDto,
+  ) {
+    const { companyLatitude, companyLongitude } = requestDto;
+
+    if (
+      typeof companyLatitude === 'number' &&
+      !Number.isNaN(companyLatitude) &&
+      typeof companyLongitude === 'number' &&
+      !Number.isNaN(companyLongitude)
+    ) {
+      return { latitude: companyLatitude, longitude: companyLongitude };
+    }
+
+    try {
+      const geocode = await this.mapService.resolveGeocode(
+        requestDto.companyAddress,
+      );
+      return { latitude: geocode.latitude, longitude: geocode.longitude };
+    } catch (err) {
+      console.log(err);
+      throw new BadRequestException(
+        '업체 주소의 위치를 확인할 수 없습니다. 주소를 다시 선택해주세요.',
+      );
+    }
+  }
+
+  private async toSignUpResponse(userEntity: User) {
+    return new ResponseDto(
+      plainToInstance(
+        SignUpAuthResponseDto,
+        {
+          ...userEntity,
+          /* ClassTransformer 의 @Transform 데코레이터는 동기식으로 동작한다. 따라서 tel 프로퍼티를 먼저 복호화 후 변환한다. */
+          tel: await CipherUtils.decryptWithAES256CTR(userEntity.tel),
+        },
+        {
+          excludeExtraneousValues: true,
+        },
+      ),
+    );
   }
 
   /**
@@ -366,15 +487,24 @@ export class AuthService {
     await queryRunner.startTransaction();
 
     try {
+      // 관리자는 전달받은 userId 를, 그 외(USER, BUSINESS)는 본인을 탈퇴 대상으로 한다.
+      const targetUserId =
+        user.role === RoleEnum.ADMIN ? queries.userId : user.sub;
+
+      // id 가 undefined 이면 TypeORM 이 조건을 무시하고 임의의 유저를 조회하므로 반드시 막는다.
+      if (!targetUserId) {
+        throw new BadRequestException('탈퇴할 유저의 userId 가 필요합니다.');
+      }
+
       // 유저 엔티티를 조회한다.
       const userEntity = await queryRunner.manager.findOneBy(User, {
-        id: user.role === RoleEnum.USER ? user.sub : queries.userId,
+        id: targetUserId,
       });
 
       // 유저 엔티티가 존재하지 않을 경우 예외를 발생시킨다.
       if (!userEntity) {
         throw new NotFoundException(
-          `유저를 찾을 수 없습니다. userId=${user.sub}`,
+          `유저를 찾을 수 없습니다. userId=${targetUserId}`,
         );
       }
 

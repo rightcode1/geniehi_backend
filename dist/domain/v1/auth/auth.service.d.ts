@@ -16,18 +16,24 @@ import { QueryUserFindUsernameRequestDto } from './dto/req/query-user-find-usern
 import { QueryUserSignOutRequestDto } from '../user/dto/req/query-user-sign-out-request.dto';
 import { NotificationToken } from '../notification-token/entities/notification-token.entity';
 import { QueryUserWithdrawalRequestDto } from './dto/req/query-user-withdrawal-request.dto';
+import { SignUpBusinessAuthRequestDto } from './dto/req/sign-up-business-auth-request.dto';
+import { MapService } from '../map/map.service';
 export declare class AuthService {
     private readonly dataSource;
     private readonly jwtService;
     private readonly notificationTokenRepository;
-    constructor(dataSource: DataSource, jwtService: JwtService, notificationTokenRepository: Repository<NotificationToken>);
+    private readonly mapService;
+    constructor(dataSource: DataSource, jwtService: JwtService, notificationTokenRepository: Repository<NotificationToken>, mapService: MapService);
     certCodeSend(requestDto: CertCodeSendAuthRequestDto): Promise<ResponseDto<unknown> | undefined>;
     certCodeConfirm(requestDto: CertCodeConfirmAuthRequestDto): Promise<true | ResponseDto<unknown>>;
     checkUsername(username: string): Promise<boolean>;
     signUp(requestDto: SignUpAuthRequestDto, user?: CustomJwtPayload): Promise<ResponseDto<SignUpAuthResponseDto>>;
+    signUpBusiness(requestDto: SignUpBusinessAuthRequestDto, files?: Express.MulterS3.File[]): Promise<ResponseDto<SignUpAuthResponseDto>>;
+    private resolveCompanyCoordinates;
+    private toSignUpResponse;
     signIn(requestDto: SignInAuthRequestDto): Promise<ResponseDto<SignInAuthResponseDto>>;
     signOut(user: CustomJwtPayload, queries: QueryUserSignOutRequestDto): Promise<ResponseDto<unknown>>;
-    withdrawal(user: CustomJwtPayload, queries: QueryUserWithdrawalRequestDto): Promise<ResponseDto<unknown> | undefined>;
+    withdrawal(user: CustomJwtPayload, queries: QueryUserWithdrawalRequestDto): Promise<ResponseDto<unknown>>;
     findUsername(queries: QueryUserFindUsernameRequestDto): Promise<ResponseDto<UserUsernameResponseDto>>;
     updateLostPassword(requestDto: UserLostPasswordUpdateRequestDto): Promise<ResponseDto<SignUpAuthResponseDto>>;
     updatePassword(user: CustomJwtPayload, queries: QueryUserPasswordRequestDto, requestDto: UserPasswordUpdateRequestDto): Promise<ResponseDto<SignUpAuthResponseDto>>;
