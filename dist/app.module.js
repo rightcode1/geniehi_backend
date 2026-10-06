@@ -73,7 +73,7 @@ const area_module_1 = require("./domain/v1/area/area.module");
 const notification_log_module_1 = require("./domain/v1/notification-log/notification-log.module");
 const map_module_1 = require("./domain/v1/map/map.module");
 const coupon_module_1 = require("./domain/v1/coupon/coupon.module");
-const nodeEnv = process.env.NODE_ENV ?? 'dev';
+const nodeEnv = process.env.NODE_ENV ?? 'local';
 process.env.NODE_ENV = nodeEnv;
 let AppModule = class AppModule {
 };

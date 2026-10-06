@@ -32,7 +32,9 @@ import { NotificationLogModule } from './domain/v1/notification-log/notification
 import { MapModule } from './domain/v1/map/map.module';
 import { CouponModule } from './domain/v1/coupon/coupon.module';
 
-const nodeEnv = process.env.NODE_ENV ?? 'dev';
+// NODE_ENV 미지정 시 로컬 DB 를 사용한다. (s3.utils.ts 의 기본값과 동일해야 한다)
+// dev 환경은 운영 DB 를 가리키고 synchronize 가 켜져 있으므로, 명시적으로 지정한 경우에만 사용한다.
+const nodeEnv = process.env.NODE_ENV ?? 'local';
 process.env.NODE_ENV = nodeEnv;
 
 @Module({
