@@ -107,6 +107,16 @@ export class SignUpBusinessAuthRequestDto {
   readonly companyTel: string;
 
   @ApiProperty({
+    description:
+      '단체 코드 (선택). 입력 시 구독 결제 없이 사업자 기능을 이용한다.',
+    required: false,
+  })
+  @Transform(trimToUndefined)
+  @IsOptional()
+  @IsString()
+  readonly organizationCode?: string;
+
+  @ApiProperty({
     description: '업체 사진 (선택, 최대 5장, jpg/jpeg/png)',
     type: 'array',
     items: { type: 'string', format: 'binary' },

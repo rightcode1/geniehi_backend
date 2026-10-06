@@ -47,7 +47,7 @@ let UserService = class UserService {
         const userId = role === role_enum_1.RoleEnum.ADMIN ? queries.userId : user.sub;
         const userEntity = await this.userRepository.findOne({
             where: { id: userId },
-            relations: { companies: true },
+            relations: { companies: true, organization: true },
         });
         if (!userEntity) {
             throw new common_1.NotFoundException(`해당 유저가 존재하지 않습니다. id=${userId}`);
@@ -62,6 +62,7 @@ let UserService = class UserService {
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(info_user_response_dto_1.InfoUserResponseDto, {
             ...userEntity,
             tel: await cipher_utils_1.CipherUtils.decryptWithAES256CTR(userEntity.tel),
+            organizationName: userEntity.organization?.name,
             interestRegions,
             interestRegionsLabel: this.buildLabel(interestRegions),
             interestCategories,

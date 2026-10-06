@@ -10,5 +10,6 @@ import { GooglePlayClient } from './store/google-play.client';
   imports: [TypeOrmModule.forFeature([Subscription])],
   controllers: [SubscriptionController],
   providers: [SubscriptionService, AppleStoreClient, GooglePlayClient],
+  exports: [SubscriptionService],
 })
 export class SubscriptionModule {}

@@ -124,6 +124,14 @@ export class SubscriptionService {
   }
 
   /**
+   * 구독 혜택 이용 가능 여부 (다른 도메인에서 사업자 기능 이용 권한 확인 시 사용)
+   */
+  async hasActiveSubscription(userId: number) {
+    const subscriptions = await this.subscriptionRepository.findBy({ userId });
+    return subscriptions.some((item) => this.toResponse(item).isActive);
+  }
+
+  /**
    * App Store Server Notifications V2
    */
   async handleAppleNotification(signedPayload: string) {

@@ -38,12 +38,14 @@ const company_entity_1 = require("../company/entities/company.entity");
 const company_image_entity_1 = require("../company/entities/company-image.entity");
 const map_service_1 = require("../map/map.service");
 const s3_utils_1 = require("../../../shared/utils/s3.utils");
+const organization_service_1 = require("../organization/organization.service");
 let AuthService = class AuthService {
-    constructor(dataSource, jwtService, notificationTokenRepository, mapService) {
+    constructor(dataSource, jwtService, notificationTokenRepository, mapService, organizationService) {
         this.dataSource = dataSource;
         this.jwtService = jwtService;
         this.notificationTokenRepository = notificationTokenRepository;
         this.mapService = mapService;
+        this.organizationService = organizationService;
     }
     async certCodeSend(requestDto) {
         const queryRunner = this.dataSource.createQueryRunner();
@@ -138,6 +140,10 @@ let AuthService = class AuthService {
         await queryRunner.connect();
         await queryRunner.startTransaction();
         const isAdmin = user?.role === role_enum_1.RoleEnum.ADMIN;
+        if (requestDto.role === role_enum_1.RoleEnum.ADMIN && !isAdmin) {
+            await queryRunner.release();
+            throw new common_1.ForbiddenException('관리자 계정은 생성할 수 없습니다.');
+        }
         try {
             const foundUserEntity = await queryRunner.manager.findOneBy(user_entity_1.User, {
                 username: `${requestDto.provider}${requestDto.username}`,
@@ -172,6 +178,9 @@ let AuthService = class AuthService {
             const { latitude, longitude } = await this.resolveCompanyCoordinates(requestDto);
             const userEntity = await requestDto.toUserEntity();
             await queryRunner.manager.save(userEntity);
+            if (requestDto.organizationCode) {
+                await this.organizationService.assignOrganization(queryRunner.manager, userEntity, requestDto.organizationCode);
+            }
             const companyEntity = await queryRunner.manager.save(Object.assign(new company_entity_1.Company(), {
                 userId: userEntity.id,
                 name: requestDto.companyName,
@@ -447,6 +456,7 @@ exports.AuthService = AuthService = __decorate([
     __metadata("design:paramtypes", [typeorm_1.DataSource,
         jwt_1.JwtService,
         typeorm_1.Repository,
-        map_service_1.MapService])
+        map_service_1.MapService,
+        organization_service_1.OrganizationService])
 ], AuthService);
 //# sourceMappingURL=auth.service.js.map

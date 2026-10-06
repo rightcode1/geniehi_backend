@@ -12,6 +12,9 @@ import { Discount } from '../discount/entities/discount.entity';
 import { Area } from '../area/entities/area.entity';
 import { Point } from '../point/entities/point.entity';
 import { Coupon } from '../coupon/entities/coupon.entity';
+import { User } from '../user/entities/user.entity';
+import { AdSendHistory } from './entities/ad-send-history.entity';
+import { SubscriptionModule } from '../subscription/subscription.module';
 
 @Module({
   imports: [
@@ -24,7 +27,10 @@ import { Coupon } from '../coupon/entities/coupon.entity';
       Area,
       Point,
       Coupon,
+      User,
+      AdSendHistory,
     ]),
+    SubscriptionModule,
   ],
   controllers: [NotificationTokenController],
   providers: [NotificationTokenService, FirebaseAdminService],

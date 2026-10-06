@@ -18,6 +18,7 @@ const user_entity_1 = require("../user/entities/user.entity");
 const auth_cert_code_entity_1 = require("./entities/auth-cert-code.entity");
 const notification_token_entity_1 = require("../notification-token/entities/notification-token.entity");
 const map_module_1 = require("../map/map.module");
+const organization_module_1 = require("../organization/organization.module");
 let AuthModule = class AuthModule {
 };
 exports.AuthModule = AuthModule;
@@ -27,6 +28,7 @@ exports.AuthModule = AuthModule = __decorate([
             typeorm_1.TypeOrmModule.forFeature([user_entity_1.User, notification_token_entity_1.NotificationToken, auth_cert_code_entity_1.AuthCertCode]),
             user_module_1.UserModule,
             map_module_1.MapModule,
+            organization_module_1.OrganizationModule,
             jwt_1.JwtModule.registerAsync({
                 inject: [config_1.ConfigService],
                 global: true,

@@ -52,7 +52,7 @@ export class UserService {
 
     const userEntity = await this.userRepository.findOne({
       where: { id: userId },
-      relations: { companies: true }, // ✅ 업체
+      relations: { companies: true, organization: true }, // ✅ 업체, 소속 단체
     });
 
     if (!userEntity) {
@@ -83,6 +83,7 @@ export class UserService {
           tel: await CipherUtils.decryptWithAES256CTR(userEntity.tel),
 
           // ✅ DTO에 추가한 필드 채우기
+          organizationName: userEntity.organization?.name,
           interestRegions,
           interestRegionsLabel: this.buildLabel(interestRegions),
           interestCategories,

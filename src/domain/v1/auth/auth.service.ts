@@ -39,6 +39,7 @@ import { Company } from '../company/entities/company.entity';
 import { CompanyImage } from '../company/entities/company-image.entity';
 import { MapService } from '../map/map.service';
 import { S3Utils } from '../../../shared/utils/s3.utils';
+import { OrganizationService } from '../organization/organization.service';
 
 @Injectable()
 export class AuthService {
@@ -48,6 +49,7 @@ export class AuthService {
     @InjectRepository(NotificationToken)
     private readonly notificationTokenRepository: Repository<NotificationToken>,
     private readonly mapService: MapService,
+    private readonly organizationService: OrganizationService,
   ) {}
 
   /**
@@ -212,6 +214,12 @@ export class AuthService {
 
     const isAdmin = user?.role === RoleEnum.ADMIN;
 
+    // 공개 API 이므로 관리자 계정은 관리자만 생성할 수 있다.
+    if (requestDto.role === RoleEnum.ADMIN && !isAdmin) {
+      await queryRunner.release();
+      throw new ForbiddenException('관리자 계정은 생성할 수 없습니다.');
+    }
+
     try {
       // 인증된 유저인지 체크한다. 단, 테스트 휴대번호일 경우 체크를 생략한다.
       // if (!isAdmin && requestDto.tel !== process.env.TEST_TEL) {
@@ -297,6 +305,15 @@ export class AuthService {
       // 유저를 등록한다.
       const userEntity = await requestDto.toUserEntity();
       await queryRunner.manager.save(userEntity);
+
+      // 단체 코드를 입력한 경우 단체에 등록한다. (계약 수 초과 시 가입 전체를 취소)
+      if (requestDto.organizationCode) {
+        await this.organizationService.assignOrganization(
+          queryRunner.manager,
+          userEntity,
+          requestDto.organizationCode,
+        );
+      }
 
       // 업체를 등록한다. 관리자 확인 전까지 비활성 상태로 둔다.
       const companyEntity = await queryRunner.manager.save(

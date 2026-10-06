@@ -14,6 +14,7 @@ export declare class SignUpBusinessAuthRequestDto {
     readonly companyLatitude?: number;
     readonly companyLongitude?: number;
     readonly companyTel: string;
+    readonly organizationCode?: string;
     readonly image?: unknown;
     toUserEntity(): Promise<User>;
 }

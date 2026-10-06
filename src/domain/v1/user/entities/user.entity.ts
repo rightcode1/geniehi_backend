@@ -1,4 +1,4 @@
-import { Column, Entity, OneToMany } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { CustomBaseEntity } from '../../../../shared/entity/custom-base.entity';
 import { RoleEnum } from '../../../../shared/enum/role.enum';
 import { NotificationToken } from '../../notification-token/entities/notification-token.entity';
@@ -9,6 +9,7 @@ import { SnsTypeEnum } from '../../../../shared/enum/sns-type.enum';
 import { UserGenderEnum } from '../enum/user-gender.enum';
 import { Company } from '../../company/entities/company.entity';
 import { Interest } from '../../interest/entities/interest.entity';
+import { Organization } from '../../organization/entities/organization.entity';
 
 @Entity({
   comment: '유저',
@@ -111,6 +112,26 @@ export class User extends CustomBaseEntity {
     comment: '블랙 여부',
   })
   isBlacked: boolean;
+
+  @Column({
+    type: 'int',
+    nullable: true,
+    comment: '소속 단체 id (단체 코드 등록)',
+  })
+  organizationId: number | null;
+
+  @Column({
+    type: 'timestamptz',
+    nullable: true,
+    comment: '단체 코드 등록 일시',
+  })
+  organizationJoinedAt: Date | null;
+
+  @ManyToOne(() => Organization, (organization) => organization.users, {
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'organizationId' })
+  organization?: Organization | null;
 
   @OneToMany(
     () => NotificationToken,

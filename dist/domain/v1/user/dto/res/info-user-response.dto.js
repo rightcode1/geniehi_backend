@@ -55,6 +55,20 @@ __decorate([
     __metadata("design:type", String)
 ], InfoUserResponseDto.prototype, "affiliationName", void 0);
 __decorate([
+    (0, swagger_1.ApiProperty)({
+        description: '소속 단체 id (단체 코드 등록 시)',
+        required: false,
+        nullable: true,
+    }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", Object)
+], InfoUserResponseDto.prototype, "organizationId", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '소속 단체명', required: false }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", String)
+], InfoUserResponseDto.prototype, "organizationName", void 0);
+__decorate([
     (0, swagger_1.ApiProperty)({ description: '성별', enum: user_gender_enum_1.UserGenderEnum }),
     (0, class_transformer_1.Expose)(),
     __metadata("design:type", String)

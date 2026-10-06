@@ -20,6 +20,9 @@ const discount_entity_1 = require("../discount/entities/discount.entity");
 const area_entity_1 = require("../area/entities/area.entity");
 const point_entity_1 = require("../point/entities/point.entity");
 const coupon_entity_1 = require("../coupon/entities/coupon.entity");
+const user_entity_1 = require("../user/entities/user.entity");
+const ad_send_history_entity_1 = require("./entities/ad-send-history.entity");
+const subscription_module_1 = require("../subscription/subscription.module");
 let NotificationTokenModule = class NotificationTokenModule {
 };
 exports.NotificationTokenModule = NotificationTokenModule;
@@ -35,7 +38,10 @@ exports.NotificationTokenModule = NotificationTokenModule = __decorate([
                 area_entity_1.Area,
                 point_entity_1.Point,
                 coupon_entity_1.Coupon,
+                user_entity_1.User,
+                ad_send_history_entity_1.AdSendHistory,
             ]),
+            subscription_module_1.SubscriptionModule,
         ],
         controllers: [notification_token_controller_1.NotificationTokenController],
         providers: [notification_token_service_1.NotificationTokenService, firebase_admin_service_1.FirebaseAdminService],

@@ -31,8 +31,11 @@ const area_entity_1 = require("../area/entities/area.entity");
 const region_ad_preview_response_dto_1 = require("./dto/res/region-ad-preview-response.dto");
 const point_entity_1 = require("../point/entities/point.entity");
 const coupon_entity_1 = require("../coupon/entities/coupon.entity");
+const user_entity_1 = require("../user/entities/user.entity");
+const ad_send_history_entity_1 = require("./entities/ad-send-history.entity");
+const subscription_service_1 = require("../subscription/subscription.service");
 let NotificationTokenService = class NotificationTokenService {
-    constructor(notificationTokenRepository, regionSettingRepository, interestRepository, notificationLogRepository, discountRepository, areaRepository, pointRepository, couponRepository, firebaseAdminService) {
+    constructor(notificationTokenRepository, regionSettingRepository, interestRepository, notificationLogRepository, discountRepository, areaRepository, pointRepository, couponRepository, userRepository, adSendHistoryRepository, firebaseAdminService, subscriptionService) {
         this.notificationTokenRepository = notificationTokenRepository;
         this.regionSettingRepository = regionSettingRepository;
         this.interestRepository = interestRepository;
@@ -41,7 +44,10 @@ let NotificationTokenService = class NotificationTokenService {
         this.areaRepository = areaRepository;
         this.pointRepository = pointRepository;
         this.couponRepository = couponRepository;
+        this.userRepository = userRepository;
+        this.adSendHistoryRepository = adSendHistoryRepository;
         this.firebaseAdminService = firebaseAdminService;
+        this.subscriptionService = subscriptionService;
     }
     async syncInterestTokenBindings(params) {
         const { token, previousToken, userId } = params;
@@ -864,7 +870,29 @@ let NotificationTokenService = class NotificationTokenService {
         const res = await this._buildRegionAdTargets(dto);
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(region_ad_preview_response_dto_1.RegionAdPreviewResponseDto, { targetCount: res.targetCount ?? 0 }, { excludeExtraneousValues: true }));
     }
+    async _resolveAdSender(userId) {
+        const user = await this.userRepository.findOneBy({ id: userId });
+        if (!user) {
+            throw new common_1.NotFoundException(`유저를 찾을 수 없습니다. userId=${userId}`);
+        }
+        if (user.organizationId) {
+            return { organizationId: user.organizationId };
+        }
+        if (await this.subscriptionService.hasActiveSubscription(userId)) {
+            return { organizationId: undefined };
+        }
+        throw new common_1.ForbiddenException('구독 또는 단체 코드 등록 후 손님 불러오기를 이용할 수 있습니다.');
+    }
+    _regionAdTargetLabel(dto, regions) {
+        if (dto.adType === 'dong') {
+            return regions.length > 0 ? regions.join(', ') : '-';
+        }
+        if (dto.isNationwide)
+            return '전국';
+        return dto.distanceKm ? `반경 ${dto.distanceKm}km` : '반경';
+    }
     async sendRegionAd(dto, userId) {
+        const sender = await this._resolveAdSender(userId);
         const res = await this._buildRegionAdTargets(dto);
         const tokens = res.tokens;
         const discount = res.discount;
@@ -902,7 +930,24 @@ let NotificationTokenService = class NotificationTokenService {
             targetCount: tokens.length,
             successCount: pushResult.successCount,
         });
-        if (!dto.couponId) {
+        const paymentType = coupon
+            ? ad_send_history_entity_1.AdPaymentTypeEnum.COUPON
+            : sender.organizationId
+                ? ad_send_history_entity_1.AdPaymentTypeEnum.ORGANIZATION
+                : ad_send_history_entity_1.AdPaymentTypeEnum.POINT;
+        await this.adSendHistoryRepository.save(this.adSendHistoryRepository.create({
+            userId,
+            companyId: discount.companyId,
+            discountId: discount.id,
+            discountName: discount.name,
+            adType: dto.adType,
+            targetLabel: this._regionAdTargetLabel(dto, res.regions),
+            targetCount: tokens.length,
+            successCount: pushResult.successCount,
+            paymentType,
+            organizationId: sender.organizationId,
+        }));
+        if (paymentType === ad_send_history_entity_1.AdPaymentTypeEnum.POINT) {
             const regionName = res.regions[0] ?? '광고';
             const point = this.pointRepository.create({
                 userId,
@@ -931,6 +976,8 @@ exports.NotificationTokenService = NotificationTokenService = __decorate([
     __param(5, (0, typeorm_1.InjectRepository)(area_entity_1.Area)),
     __param(6, (0, typeorm_1.InjectRepository)(point_entity_1.Point)),
     __param(7, (0, typeorm_1.InjectRepository)(coupon_entity_1.Coupon)),
+    __param(8, (0, typeorm_1.InjectRepository)(user_entity_1.User)),
+    __param(9, (0, typeorm_1.InjectRepository)(ad_send_history_entity_1.AdSendHistory)),
     __metadata("design:paramtypes", [typeorm_2.Repository,
         typeorm_2.Repository,
         typeorm_2.Repository,
@@ -939,6 +986,9 @@ exports.NotificationTokenService = NotificationTokenService = __decorate([
         typeorm_2.Repository,
         typeorm_2.Repository,
         typeorm_2.Repository,
-        firebase_admin_service_1.FirebaseAdminService])
+        typeorm_2.Repository,
+        typeorm_2.Repository,
+        firebase_admin_service_1.FirebaseAdminService,
+        subscription_service_1.SubscriptionService])
 ], NotificationTokenService);
 //# sourceMappingURL=notification-token.service.js.map

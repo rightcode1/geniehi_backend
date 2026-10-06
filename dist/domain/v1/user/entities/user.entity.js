@@ -20,6 +20,7 @@ const sns_type_enum_1 = require("../../../../shared/enum/sns-type.enum");
 const user_gender_enum_1 = require("../enum/user-gender.enum");
 const company_entity_1 = require("../../company/entities/company.entity");
 const interest_entity_1 = require("../../interest/entities/interest.entity");
+const organization_entity_1 = require("../../organization/entities/organization.entity");
 let User = class User extends custom_base_entity_1.CustomBaseEntity {
     constructor(props) {
         super();
@@ -133,6 +134,29 @@ __decorate([
     }),
     __metadata("design:type", Boolean)
 ], User.prototype, "isBlacked", void 0);
+__decorate([
+    (0, typeorm_1.Column)({
+        type: 'int',
+        nullable: true,
+        comment: '소속 단체 id (단체 코드 등록)',
+    }),
+    __metadata("design:type", Object)
+], User.prototype, "organizationId", void 0);
+__decorate([
+    (0, typeorm_1.Column)({
+        type: 'timestamptz',
+        nullable: true,
+        comment: '단체 코드 등록 일시',
+    }),
+    __metadata("design:type", Object)
+], User.prototype, "organizationJoinedAt", void 0);
+__decorate([
+    (0, typeorm_1.ManyToOne)(() => organization_entity_1.Organization, (organization) => organization.users, {
+        onDelete: 'SET NULL',
+    }),
+    (0, typeorm_1.JoinColumn)({ name: 'organizationId' }),
+    __metadata("design:type", Object)
+], User.prototype, "organization", void 0);
 __decorate([
     (0, typeorm_1.OneToMany)(() => notification_token_entity_1.NotificationToken, (notificationToken) => notificationToken.user, { cascade: true }),
     __metadata("design:type", Array)

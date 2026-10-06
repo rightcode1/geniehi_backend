@@ -18,12 +18,14 @@ import { NotificationToken } from '../notification-token/entities/notification-t
 import { QueryUserWithdrawalRequestDto } from './dto/req/query-user-withdrawal-request.dto';
 import { SignUpBusinessAuthRequestDto } from './dto/req/sign-up-business-auth-request.dto';
 import { MapService } from '../map/map.service';
+import { OrganizationService } from '../organization/organization.service';
 export declare class AuthService {
     private readonly dataSource;
     private readonly jwtService;
     private readonly notificationTokenRepository;
     private readonly mapService;
-    constructor(dataSource: DataSource, jwtService: JwtService, notificationTokenRepository: Repository<NotificationToken>, mapService: MapService);
+    private readonly organizationService;
+    constructor(dataSource: DataSource, jwtService: JwtService, notificationTokenRepository: Repository<NotificationToken>, mapService: MapService, organizationService: OrganizationService);
     certCodeSend(requestDto: CertCodeSendAuthRequestDto): Promise<ResponseDto<unknown> | undefined>;
     certCodeConfirm(requestDto: CertCodeConfirmAuthRequestDto): Promise<true | ResponseDto<unknown>>;
     checkUsername(username: string): Promise<boolean>;

@@ -22,6 +22,7 @@ exports.SubscriptionModule = SubscriptionModule = __decorate([
         imports: [typeorm_1.TypeOrmModule.forFeature([subscription_entity_1.Subscription])],
         controllers: [subscription_controller_1.SubscriptionController],
         providers: [subscription_service_1.SubscriptionService, apple_store_client_1.AppleStoreClient, google_play_client_1.GooglePlayClient],
+        exports: [subscription_service_1.SubscriptionService],
     })
 ], SubscriptionModule);
 //# sourceMappingURL=subscription.module.js.map

@@ -34,6 +34,18 @@ export class InfoUserResponseDto {
   @Expose()
   affiliationName?: string;
 
+  @ApiProperty({
+    description: '소속 단체 id (단체 코드 등록 시)',
+    required: false,
+    nullable: true,
+  })
+  @Expose()
+  organizationId?: number | null;
+
+  @ApiProperty({ description: '소속 단체명', required: false })
+  @Expose()
+  organizationName?: string;
+
   @ApiProperty({ description: '성별', enum: UserGenderEnum })
   @Expose()
   gender: UserGenderEnum;

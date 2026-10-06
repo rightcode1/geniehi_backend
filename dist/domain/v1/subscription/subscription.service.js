@@ -73,6 +73,10 @@ let SubscriptionService = SubscriptionService_1 = class SubscriptionService {
         }
         return new response_dto_1.ResponseDto(this.toResponse(subscription));
     }
+    async hasActiveSubscription(userId) {
+        const subscriptions = await this.subscriptionRepository.findBy({ userId });
+        return subscriptions.some((item) => this.toResponse(item).isActive);
+    }
     async handleAppleNotification(signedPayload) {
         const { notification, transactionId } = await this.appleStoreClient.decodeNotification(signedPayload);
         this.logger.log(`애플 알림: ${notification.notificationType}/${notification.subtype ?? '-'} transactionId=${transactionId ?? '-'}`);

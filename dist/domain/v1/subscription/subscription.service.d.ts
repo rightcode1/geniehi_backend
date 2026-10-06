@@ -16,6 +16,7 @@ export declare class SubscriptionService {
     private get productIds();
     verify(user: CustomJwtPayload, requestDto: VerifySubscriptionRequestDto): Promise<ResponseDto<SubscriptionResponseDto>>;
     findMine(user: CustomJwtPayload): Promise<ResponseDto<SubscriptionResponseDto>>;
+    hasActiveSubscription(userId: number): Promise<boolean>;
     handleAppleNotification(signedPayload: string): Promise<ResponseDto<unknown>>;
     handleGoogleNotification(requestDto: GoogleNotificationRequestDto, token?: string): Promise<ResponseDto<unknown>>;
     private applyNotificationState;

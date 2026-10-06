@@ -69,6 +69,7 @@ const interest_module_1 = require("./domain/v1/interest/interest.module");
 const inquiry_module_1 = require("./domain/v1/inquiry/inquiry.module");
 const point_module_1 = require("./domain/v1/point/point.module");
 const subscription_module_1 = require("./domain/v1/subscription/subscription.module");
+const organization_module_1 = require("./domain/v1/organization/organization.module");
 const area_module_1 = require("./domain/v1/area/area.module");
 const notification_log_module_1 = require("./domain/v1/notification-log/notification-log.module");
 const map_module_1 = require("./domain/v1/map/map.module");
@@ -137,6 +138,7 @@ exports.AppModule = AppModule = __decorate([
             notification_log_module_1.NotificationLogModule,
             point_module_1.PointModule,
             subscription_module_1.SubscriptionModule,
+            organization_module_1.OrganizationModule,
             area_module_1.AreaModule,
             map_module_1.MapModule,
             coupon_module_1.CouponModule,

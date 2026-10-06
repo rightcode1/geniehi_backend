@@ -6,6 +6,7 @@ import { SnsTypeEnum } from '../../../../shared/enum/sns-type.enum';
 import { UserGenderEnum } from '../enum/user-gender.enum';
 import { Company } from '../../company/entities/company.entity';
 import { Interest } from '../../interest/entities/interest.entity';
+import { Organization } from '../../organization/entities/organization.entity';
 export declare class User extends CustomBaseEntity {
     constructor(props?: {
         username: string;
@@ -28,6 +29,9 @@ export declare class User extends CustomBaseEntity {
     isPush: boolean;
     isActive: boolean;
     isBlacked: boolean;
+    organizationId: number | null;
+    organizationJoinedAt: Date | null;
+    organization?: Organization | null;
     notificationTokens: NotificationToken[];
     companies: Company[];
     interests: Interest[];

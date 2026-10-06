@@ -1,0 +1,30 @@
+import { DataSource, EntityManager, Repository } from 'typeorm';
+import { ResponseDto } from '../../../shared/dto/response.dto';
+import { CustomJwtPayload } from '../../../shared/interface/jwt-payload.interface';
+import { User } from '../user/entities/user.entity';
+import { AdSendHistory } from '../notification-token/entities/ad-send-history.entity';
+import { Organization } from './entities/organization.entity';
+import { CreateOrganizationRequestDto } from './dto/req/create-organization-request.dto';
+import { UpdateOrganizationRequestDto } from './dto/req/update-organization-request.dto';
+import { QueryOrganizationRequestDto } from './dto/req/query-organization-request.dto';
+import { QueryOrganizationAdHistoryRequestDto } from './dto/req/query-organization-ad-history-request.dto';
+import { OrganizationAdHistoryResponseDto, OrganizationCodeResponseDto, OrganizationResponseDto } from './dto/res/organization-response.dto';
+export declare class OrganizationService {
+    private readonly dataSource;
+    private readonly organizationRepository;
+    private readonly userRepository;
+    private readonly adSendHistoryRepository;
+    constructor(dataSource: DataSource, organizationRepository: Repository<Organization>, userRepository: Repository<User>, adSendHistoryRepository: Repository<AdSendHistory>);
+    create(requestDto: CreateOrganizationRequestDto): Promise<ResponseDto<OrganizationResponseDto>>;
+    findAll(queries: QueryOrganizationRequestDto): Promise<ResponseDto<OrganizationResponseDto[]>>;
+    findOne(id: number): Promise<ResponseDto<OrganizationResponseDto>>;
+    update(id: number, requestDto: UpdateOrganizationRequestDto): Promise<ResponseDto<OrganizationResponseDto>>;
+    findAdHistories(id: number, queries: QueryOrganizationAdHistoryRequestDto): Promise<ResponseDto<OrganizationAdHistoryResponseDto[]>>;
+    verifyCode(code: string): Promise<ResponseDto<OrganizationCodeResponseDto>>;
+    join(user: CustomJwtPayload, code: string): Promise<ResponseDto<OrganizationCodeResponseDto>>;
+    assignOrganization(manager: EntityManager, userEntity: User, code: string): Promise<Organization>;
+    private getOrganization;
+    private ensureCodeAvailable;
+    private countUsers;
+    private toResponse;
+}

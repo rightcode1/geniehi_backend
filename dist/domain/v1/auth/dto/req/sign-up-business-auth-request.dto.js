@@ -127,6 +127,16 @@ __decorate([
 ], SignUpBusinessAuthRequestDto.prototype, "companyTel", void 0);
 __decorate([
     (0, swagger_1.ApiProperty)({
+        description: '단체 코드 (선택). 입력 시 구독 결제 없이 사업자 기능을 이용한다.',
+        required: false,
+    }),
+    (0, class_transformer_1.Transform)(trimToUndefined),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], SignUpBusinessAuthRequestDto.prototype, "organizationCode", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({
         description: '업체 사진 (선택, 최대 5장, jpg/jpeg/png)',
         type: 'array',
         items: { type: 'string', format: 'binary' },

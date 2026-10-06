@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { CreateNotificationTokenRequestDto } from './dto/req/create-notification-token-request.dto';
@@ -27,6 +28,12 @@ import { RegionAdPreviewResponseDto } from './dto/res/region-ad-preview-response
 import { Point } from '../point/entities/point.entity';
 import { UpdateNotificationTokenLocationRequestDto } from './dto/req/update-notification-token-location-request.dto';
 import { Coupon } from '../coupon/entities/coupon.entity';
+import { User } from '../user/entities/user.entity';
+import {
+  AdPaymentTypeEnum,
+  AdSendHistory,
+} from './entities/ad-send-history.entity';
+import { SubscriptionService } from '../subscription/subscription.service';
 
 @Injectable()
 export class NotificationTokenService {
@@ -47,7 +54,12 @@ export class NotificationTokenService {
     private readonly pointRepository: Repository<Point>,
     @InjectRepository(Coupon)
     private readonly couponRepository: Repository<Coupon>,
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
+    @InjectRepository(AdSendHistory)
+    private readonly adSendHistoryRepository: Repository<AdSendHistory>,
     private readonly firebaseAdminService: FirebaseAdminService,
+    private readonly subscriptionService: SubscriptionService,
   ) {}
 
   private async syncInterestTokenBindings(params: {
@@ -1181,7 +1193,36 @@ export class NotificationTokenService {
     );
   }
 
+  /**
+   * 손님 불러오기 이용 권한 확인: 단체 코드 등록 또는 구독 중이어야 한다.
+   * 단체 회원은 알림(포인트) 차감 없이 무료로 이용한다.
+   */
+  private async _resolveAdSender(userId: number) {
+    const user = await this.userRepository.findOneBy({ id: userId });
+    if (!user) {
+      throw new NotFoundException(`유저를 찾을 수 없습니다. userId=${userId}`);
+    }
+    if (user.organizationId) {
+      return { organizationId: user.organizationId };
+    }
+    if (await this.subscriptionService.hasActiveSubscription(userId)) {
+      return { organizationId: undefined };
+    }
+    throw new ForbiddenException(
+      '구독 또는 단체 코드 등록 후 손님 불러오기를 이용할 수 있습니다.',
+    );
+  }
+
+  private _regionAdTargetLabel(dto: RegionAdRequestDto, regions: string[]) {
+    if (dto.adType === 'dong') {
+      return regions.length > 0 ? regions.join(', ') : '-';
+    }
+    if (dto.isNationwide) return '전국';
+    return dto.distanceKm ? `반경 ${dto.distanceKm}km` : '반경';
+  }
+
   async sendRegionAd(dto: RegionAdRequestDto, userId: number) {
+    const sender = await this._resolveAdSender(userId);
     const res = await this._buildRegionAdTargets(dto);
     const tokens = res.tokens;
     const discount = res.discount;
@@ -1232,7 +1273,29 @@ export class NotificationTokenService {
       successCount: pushResult.successCount,
     });
 
-    if (!dto.couponId) {
+    const paymentType = coupon
+      ? AdPaymentTypeEnum.COUPON
+      : sender.organizationId
+        ? AdPaymentTypeEnum.ORGANIZATION
+        : AdPaymentTypeEnum.POINT;
+
+    await this.adSendHistoryRepository.save(
+      this.adSendHistoryRepository.create({
+        userId,
+        companyId: discount.companyId,
+        discountId: discount.id,
+        discountName: discount.name,
+        adType: dto.adType,
+        targetLabel: this._regionAdTargetLabel(dto, res.regions),
+        targetCount: tokens.length,
+        successCount: pushResult.successCount,
+        paymentType,
+        organizationId: sender.organizationId,
+      }),
+    );
+
+    // 단체 회원/쿠폰 사용 시에는 알림(포인트)을 차감하지 않는다.
+    if (paymentType === AdPaymentTypeEnum.POINT) {
       const regionName = res.regions[0] ?? '광고';
       const point = this.pointRepository.create({
         userId,

@@ -9,6 +9,8 @@ export declare class InfoUserResponseDto {
     tel: string;
     name: string;
     affiliationName?: string;
+    organizationId?: number | null;
+    organizationName?: string;
     gender: UserGenderEnum;
     companies: CompanyResponseDto[];
     interestRegions?: string[];
