@@ -10,6 +10,7 @@ import { AuthCertCode } from './entities/auth-cert-code.entity';
 import { NotificationToken } from '../notification-token/entities/notification-token.entity';
 import { MapModule } from '../map/map.module';
 import { OrganizationModule } from '../organization/organization.module';
+import { SubscriptionModule } from '../subscription/subscription.module';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { OrganizationModule } from '../organization/organization.module';
     UserModule,
     MapModule,
     OrganizationModule,
+    SubscriptionModule,
     /* .env 파일의 프로퍼티를 비동기로 로드하므로 factory 를 활용하여 .env 프로파티를 읽을 수 있도록 처리 */
     JwtModule.registerAsync({
       inject: [ConfigService],

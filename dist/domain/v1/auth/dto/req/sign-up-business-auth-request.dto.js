@@ -16,6 +16,7 @@ const class_transformer_1 = require("class-transformer");
 const role_enum_1 = require("../../../../../shared/enum/role.enum");
 const sns_type_enum_1 = require("../../../../../shared/enum/sns-type.enum");
 const user_gender_enum_1 = require("../../../user/enum/user-gender.enum");
+const subscription_platform_enum_1 = require("../../../subscription/enum/subscription-platform.enum");
 const user_entity_1 = require("../../../user/entities/user.entity");
 const bcrypt_utils_1 = require("../../../../../shared/utils/bcrypt.utils");
 const cipher_utils_1 = require("../../../../../shared/utils/cipher.utils");
@@ -135,6 +136,37 @@ __decorate([
     (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
 ], SignUpBusinessAuthRequestDto.prototype, "organizationCode", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({
+        description: '[구독 결제 선택 시] 결제 플랫폼. 단체 코드가 없으면 구독 결제 정보가 필수이다.',
+        enum: subscription_platform_enum_1.SubscriptionPlatformEnum,
+        required: false,
+    }),
+    (0, class_transformer_1.Transform)(trimToUndefined),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsEnum)(subscription_platform_enum_1.SubscriptionPlatformEnum),
+    __metadata("design:type", String)
+], SignUpBusinessAuthRequestDto.prototype, "subscriptionPlatform", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({
+        description: '[구독 결제 - IOS] 거래 id (PurchaseDetails.purchaseID)',
+        required: false,
+    }),
+    (0, class_transformer_1.Transform)(trimToUndefined),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], SignUpBusinessAuthRequestDto.prototype, "subscriptionTransactionId", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({
+        description: '[구독 결제 - ANDROID] 구매 토큰 (PurchaseDetails.verificationData.serverVerificationData)',
+        required: false,
+    }),
+    (0, class_transformer_1.Transform)(trimToUndefined),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], SignUpBusinessAuthRequestDto.prototype, "subscriptionPurchaseToken", void 0);
 __decorate([
     (0, swagger_1.ApiProperty)({
         description: '업체 사진 (선택, 최대 5장, jpg/jpeg/png)',

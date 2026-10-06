@@ -194,7 +194,9 @@ let DiscountService = class DiscountService {
             .take(queries.getPagingProps().take)
             .orderBy('discount.id', 'DESC');
         if (userRole !== role_enum_1.RoleEnum.ADMIN) {
-            qb.andWhere('company.active = true');
+            qb.andWhere('(company.active = true OR company.userId = :viewerId)', {
+                viewerId: userId ?? -1,
+            });
         }
         if (queries.companyId) {
             qb.andWhere('company.id = :companyId', {
@@ -269,7 +271,9 @@ let DiscountService = class DiscountService {
         if (!entity) {
             throw new common_1.NotFoundException('해당하는 할인 정보를 찾을 수 없습니다. id=' + id);
         }
-        if (userRole !== role_enum_1.RoleEnum.ADMIN && !entity.company?.active) {
+        const isOwner = userId !== undefined && entity.company?.userId === userId;
+        if (userRole !== role_enum_1.RoleEnum.ADMIN &&
+            (!entity.company || (!entity.company.active && !isOwner))) {
             throw new common_1.NotFoundException('해당하는 할인 정보를 찾을 수 없습니다. id=' + id);
         }
         const [count, mine] = await Promise.all([

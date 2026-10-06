@@ -142,7 +142,9 @@ let CompanyService = class CompanyService {
         const queryBuilder = this.companyRepository
             .createQueryBuilder('company')
             .leftJoinAndSelect('company.images', 'images')
-            .where(new typeorm_2.Brackets((qb) => {
+            .innerJoin('company.user', 'owner')
+            .where('owner.deletedAt IS NULL')
+            .andWhere(new typeorm_2.Brackets((qb) => {
             if (queries.startDate && !queries.endDate) {
                 qb.where('company.createdAt >= :startDate', {
                     startDate: (0, dayjs_1.default)(queries.startDate).startOf('day').toDate(),

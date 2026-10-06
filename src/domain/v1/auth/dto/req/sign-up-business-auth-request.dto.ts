@@ -12,6 +12,7 @@ import { Transform } from 'class-transformer';
 import { RoleEnum } from '../../../../../shared/enum/role.enum';
 import { SnsTypeEnum } from '../../../../../shared/enum/sns-type.enum';
 import { UserGenderEnum } from '../../../user/enum/user-gender.enum';
+import { SubscriptionPlatformEnum } from '../../../subscription/enum/subscription-platform.enum';
 import { User } from '../../../user/entities/user.entity';
 import { BcryptUtils } from '../../../../../shared/utils/bcrypt.utils';
 import { CipherUtils } from '../../../../../shared/utils/cipher.utils';
@@ -115,6 +116,36 @@ export class SignUpBusinessAuthRequestDto {
   @IsOptional()
   @IsString()
   readonly organizationCode?: string;
+
+  @ApiProperty({
+    description:
+      '[구독 결제 선택 시] 결제 플랫폼. 단체 코드가 없으면 구독 결제 정보가 필수이다.',
+    enum: SubscriptionPlatformEnum,
+    required: false,
+  })
+  @Transform(trimToUndefined)
+  @IsOptional()
+  @IsEnum(SubscriptionPlatformEnum)
+  readonly subscriptionPlatform?: SubscriptionPlatformEnum;
+
+  @ApiProperty({
+    description: '[구독 결제 - IOS] 거래 id (PurchaseDetails.purchaseID)',
+    required: false,
+  })
+  @Transform(trimToUndefined)
+  @IsOptional()
+  @IsString()
+  readonly subscriptionTransactionId?: string;
+
+  @ApiProperty({
+    description:
+      '[구독 결제 - ANDROID] 구매 토큰 (PurchaseDetails.verificationData.serverVerificationData)',
+    required: false,
+  })
+  @Transform(trimToUndefined)
+  @IsOptional()
+  @IsString()
+  readonly subscriptionPurchaseToken?: string;
 
   @ApiProperty({
     description: '업체 사진 (선택, 최대 5장, jpg/jpeg/png)',

@@ -16,6 +16,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.SubscriptionService = void 0;
 const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
+const crypto_1 = require("crypto");
 const typeorm_2 = require("typeorm");
 const response_dto_1 = require("../../../shared/dto/response.dto");
 const subscription_entity_1 = require("./entities/subscription.entity");
@@ -38,21 +39,11 @@ let SubscriptionService = SubscriptionService_1 = class SubscriptionService {
             .filter(Boolean);
     }
     async verify(user, requestDto) {
-        const state = requestDto.platform === subscription_platform_enum_1.SubscriptionPlatformEnum.IOS
-            ? await this.appleStoreClient.getSubscriptionState(requestDto.transactionId)
-            : await this.googlePlayClient.getSubscriptionState(requestDto.purchaseToken);
-        if (!this.productIds.includes(state.productId)) {
-            throw new common_1.BadRequestException(`판매 중인 구독 상품이 아닙니다. productId=${state.productId}`);
-        }
-        if (state.accountId && state.accountId !== String(user.sub)) {
-            throw new common_1.ForbiddenException('다른 계정으로 결제된 구독입니다.');
-        }
-        const existing = await this.subscriptionRepository.findOneBy({
-            storeKey: state.storeKey,
-        });
-        if (existing && existing.userId !== user.sub) {
-            throw new common_1.ConflictException('이미 다른 계정에 연결된 구독입니다.');
-        }
+        const state = await this.fetchVerifiedState(requestDto, [
+            String(user.sub),
+            SubscriptionService_1.accountIdOf(user.username),
+        ]);
+        const existing = await this.findLinkable(state.storeKey, user.sub);
         const saved = await this.applyState(state, user.sub, existing);
         return new response_dto_1.ResponseDto(this.toResponse(saved));
     }
@@ -72,6 +63,56 @@ let SubscriptionService = SubscriptionService_1 = class SubscriptionService {
             });
         }
         return new response_dto_1.ResponseDto(this.toResponse(subscription));
+    }
+    static accountIdOf(username) {
+        return (0, crypto_1.createHash)('sha256').update(username).digest('hex');
+    }
+    async verifyForSignUp(proof, username) {
+        const state = await this.fetchVerifiedState(proof, [
+            SubscriptionService_1.accountIdOf(username),
+        ]);
+        if (!this.isEntitled(state.status, state.expiresAt)) {
+            throw new common_1.BadRequestException('구독 결제가 완료되지 않아 가입할 수 없습니다. 결제 상태를 확인해주세요.');
+        }
+        await this.findLinkable(state.storeKey);
+        return state;
+    }
+    async linkForSignUp(manager, state, userId) {
+        const repository = manager.getRepository(subscription_entity_1.Subscription);
+        const existing = await repository.findOne({
+            where: { storeKey: state.storeKey },
+            withDeleted: true,
+        });
+        return this.applyState(state, userId, existing, manager);
+    }
+    async fetchVerifiedState(proof, allowedAccountIds) {
+        const state = proof.platform === subscription_platform_enum_1.SubscriptionPlatformEnum.IOS
+            ? await this.appleStoreClient.getSubscriptionState(proof.transactionId)
+            : await this.googlePlayClient.getSubscriptionState(proof.purchaseToken);
+        if (!this.productIds.includes(state.productId)) {
+            throw new common_1.BadRequestException(`판매 중인 구독 상품이 아닙니다. productId=${state.productId}`);
+        }
+        if (state.accountId && !allowedAccountIds.includes(state.accountId)) {
+            throw new common_1.ForbiddenException('다른 계정으로 결제된 구독입니다.');
+        }
+        return state;
+    }
+    async findLinkable(storeKey, userId) {
+        const existing = await this.subscriptionRepository.findOne({
+            where: { storeKey },
+            relations: { user: true },
+            withDeleted: true,
+        });
+        if (existing &&
+            existing.userId !== userId &&
+            existing.user &&
+            !existing.user.deletedAt) {
+            throw new common_1.ConflictException('이미 다른 계정에 연결된 구독입니다.');
+        }
+        return existing;
+    }
+    isEntitled(status, expiresAt) {
+        return this.toResponse(Object.assign(new subscription_entity_1.Subscription(), { status, expiresAt })).isActive;
     }
     async hasActiveSubscription(userId) {
         const subscriptions = await this.subscriptionRepository.findBy({ userId });
@@ -134,7 +175,10 @@ let SubscriptionService = SubscriptionService_1 = class SubscriptionService {
             : await this.googlePlayClient.getSubscriptionState(subscription.storeKey);
         return this.applyState(state, subscription.userId, subscription);
     }
-    async applyState(state, userId, existing) {
+    async applyState(state, userId, existing, manager) {
+        const repository = manager
+            ? manager.getRepository(subscription_entity_1.Subscription)
+            : this.subscriptionRepository;
         const entity = existing ?? new subscription_entity_1.Subscription();
         Object.assign(entity, {
             userId,
@@ -147,9 +191,9 @@ let SubscriptionService = SubscriptionService_1 = class SubscriptionService {
             autoRenewing: state.autoRenewing,
             environment: state.environment,
         });
-        const saved = await this.subscriptionRepository.save(entity);
+        const saved = await repository.save(entity);
         if (state.linkedStoreKey) {
-            await this.subscriptionRepository.update({ storeKey: state.linkedStoreKey, userId }, { status: subscription_status_enum_1.SubscriptionStatusEnum.EXPIRED, autoRenewing: false });
+            await repository.update({ storeKey: state.linkedStoreKey, userId }, { status: subscription_status_enum_1.SubscriptionStatusEnum.EXPIRED, autoRenewing: false });
         }
         return saved;
     }

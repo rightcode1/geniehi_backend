@@ -19,6 +19,7 @@ const auth_cert_code_entity_1 = require("./entities/auth-cert-code.entity");
 const notification_token_entity_1 = require("../notification-token/entities/notification-token.entity");
 const map_module_1 = require("../map/map.module");
 const organization_module_1 = require("../organization/organization.module");
+const subscription_module_1 = require("../subscription/subscription.module");
 let AuthModule = class AuthModule {
 };
 exports.AuthModule = AuthModule;
@@ -29,6 +30,7 @@ exports.AuthModule = AuthModule = __decorate([
             user_module_1.UserModule,
             map_module_1.MapModule,
             organization_module_1.OrganizationModule,
+            subscription_module_1.SubscriptionModule,
             jwt_1.JwtModule.registerAsync({
                 inject: [config_1.ConfigService],
                 global: true,

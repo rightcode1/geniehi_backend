@@ -40,6 +40,8 @@ import { CompanyImage } from '../company/entities/company-image.entity';
 import { MapService } from '../map/map.service';
 import { S3Utils } from '../../../shared/utils/s3.utils';
 import { OrganizationService } from '../organization/organization.service';
+import { SubscriptionService } from '../subscription/subscription.service';
+import { SubscriptionPlatformEnum } from '../subscription/enum/subscription-platform.enum';
 
 @Injectable()
 export class AuthService {
@@ -50,6 +52,7 @@ export class AuthService {
     private readonly notificationTokenRepository: Repository<NotificationToken>,
     private readonly mapService: MapService,
     private readonly organizationService: OrganizationService,
+    private readonly subscriptionService: SubscriptionService,
   ) {}
 
   /**
@@ -299,6 +302,12 @@ export class AuthService {
         throw new BadRequestException('이미 존재하는 유저입니다.');
       }
 
+      // 업체 회원은 단체 코드 또는 구독 결제가 있어야 가입할 수 있다.
+      // 구독 결제는 유저 생성 전에 스토어에서 검증하며, 확인되지 않으면 가입을 거절한다.
+      const subscriptionState = requestDto.organizationCode
+        ? undefined
+        : await this.verifySignUpSubscription(requestDto);
+
       const { latitude, longitude } =
         await this.resolveCompanyCoordinates(requestDto);
 
@@ -330,6 +339,15 @@ export class AuthService {
           active: false,
         }),
       );
+
+      // 검증된 구독을 새 유저에게 연결한다.
+      if (subscriptionState) {
+        await this.subscriptionService.linkForSignUp(
+          queryRunner.manager,
+          subscriptionState,
+          userEntity.id,
+        );
+      }
 
       // 업체 사진을 등록한다. (선택)
       if (files.length > 0) {
@@ -363,6 +381,29 @@ export class AuthService {
     } finally {
       await queryRunner.release();
     }
+  }
+
+  private async verifySignUpSubscription(
+    requestDto: SignUpBusinessAuthRequestDto,
+  ) {
+    const platform = requestDto.subscriptionPlatform;
+    const transactionId = requestDto.subscriptionTransactionId;
+    const purchaseToken = requestDto.subscriptionPurchaseToken;
+
+    if (
+      !platform ||
+      (platform === SubscriptionPlatformEnum.IOS && !transactionId) ||
+      (platform === SubscriptionPlatformEnum.ANDROID && !purchaseToken)
+    ) {
+      throw new BadRequestException(
+        '단체 코드를 입력하거나 구독 결제를 완료해야 가입할 수 있습니다.',
+      );
+    }
+
+    return this.subscriptionService.verifyForSignUp(
+      { platform, transactionId, purchaseToken },
+      `${requestDto.provider}${requestDto.username}`,
+    );
   }
 
   /**
@@ -529,6 +570,9 @@ export class AuthService {
       await queryRunner.manager.delete(NotificationToken, {
         userId: userEntity.id,
       });
+
+      // 탈퇴 회원의 업체도 함께 삭제(soft delete)하여 앱/관리자 목록과 할인 노출에서 제외한다.
+      await queryRunner.manager.softDelete(Company, { userId: userEntity.id });
 
       // 유저 엔티티를 softRemove 한다.
       await queryRunner.manager.softRemove(userEntity);

@@ -179,8 +179,11 @@ export class CompanyService {
     const queryBuilder = this.companyRepository
       .createQueryBuilder('company')
       .leftJoinAndSelect('company.images', 'images')
+      // 탈퇴(soft delete)한 회원의 업체는 제외한다.
+      .innerJoin('company.user', 'owner')
+      .where('owner.deletedAt IS NULL')
       // 날짜 필터링
-      .where(
+      .andWhere(
         new Brackets((qb) => {
           if (queries.startDate && !queries.endDate) {
             qb.where('company.createdAt >= :startDate', {

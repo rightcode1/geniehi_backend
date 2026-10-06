@@ -39,13 +39,16 @@ const company_image_entity_1 = require("../company/entities/company-image.entity
 const map_service_1 = require("../map/map.service");
 const s3_utils_1 = require("../../../shared/utils/s3.utils");
 const organization_service_1 = require("../organization/organization.service");
+const subscription_service_1 = require("../subscription/subscription.service");
+const subscription_platform_enum_1 = require("../subscription/enum/subscription-platform.enum");
 let AuthService = class AuthService {
-    constructor(dataSource, jwtService, notificationTokenRepository, mapService, organizationService) {
+    constructor(dataSource, jwtService, notificationTokenRepository, mapService, organizationService, subscriptionService) {
         this.dataSource = dataSource;
         this.jwtService = jwtService;
         this.notificationTokenRepository = notificationTokenRepository;
         this.mapService = mapService;
         this.organizationService = organizationService;
+        this.subscriptionService = subscriptionService;
     }
     async certCodeSend(requestDto) {
         const queryRunner = this.dataSource.createQueryRunner();
@@ -175,6 +178,9 @@ let AuthService = class AuthService {
             if (foundUserEntity) {
                 throw new common_1.BadRequestException('이미 존재하는 유저입니다.');
             }
+            const subscriptionState = requestDto.organizationCode
+                ? undefined
+                : await this.verifySignUpSubscription(requestDto);
             const { latitude, longitude } = await this.resolveCompanyCoordinates(requestDto);
             const userEntity = await requestDto.toUserEntity();
             await queryRunner.manager.save(userEntity);
@@ -193,6 +199,9 @@ let AuthService = class AuthService {
                 tel: requestDto.companyTel,
                 active: false,
             }));
+            if (subscriptionState) {
+                await this.subscriptionService.linkForSignUp(queryRunner.manager, subscriptionState, userEntity.id);
+            }
             if (files.length > 0) {
                 await queryRunner.manager.save(files.map((file, index) => Object.assign(new company_image_entity_1.CompanyImage(), {
                     companyId: companyEntity.id,
@@ -216,6 +225,17 @@ let AuthService = class AuthService {
         finally {
             await queryRunner.release();
         }
+    }
+    async verifySignUpSubscription(requestDto) {
+        const platform = requestDto.subscriptionPlatform;
+        const transactionId = requestDto.subscriptionTransactionId;
+        const purchaseToken = requestDto.subscriptionPurchaseToken;
+        if (!platform ||
+            (platform === subscription_platform_enum_1.SubscriptionPlatformEnum.IOS && !transactionId) ||
+            (platform === subscription_platform_enum_1.SubscriptionPlatformEnum.ANDROID && !purchaseToken)) {
+            throw new common_1.BadRequestException('단체 코드를 입력하거나 구독 결제를 완료해야 가입할 수 있습니다.');
+        }
+        return this.subscriptionService.verifyForSignUp({ platform, transactionId, purchaseToken }, `${requestDto.provider}${requestDto.username}`);
     }
     async resolveCompanyCoordinates(requestDto) {
         const { companyLatitude, companyLongitude } = requestDto;
@@ -303,6 +323,7 @@ let AuthService = class AuthService {
             await queryRunner.manager.delete(notification_token_entity_1.NotificationToken, {
                 userId: userEntity.id,
             });
+            await queryRunner.manager.softDelete(company_entity_1.Company, { userId: userEntity.id });
             await queryRunner.manager.softRemove(userEntity);
             await queryRunner.commitTransaction();
             return new response_dto_1.ResponseDto();
@@ -457,6 +478,7 @@ exports.AuthService = AuthService = __decorate([
         jwt_1.JwtService,
         typeorm_1.Repository,
         map_service_1.MapService,
-        organization_service_1.OrganizationService])
+        organization_service_1.OrganizationService,
+        subscription_service_1.SubscriptionService])
 ], AuthService);
 //# sourceMappingURL=auth.service.js.map

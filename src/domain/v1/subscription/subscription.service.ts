@@ -7,7 +7,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { createHash } from 'crypto';
+import { EntityManager, Repository } from 'typeorm';
 import { ResponseDto } from '../../../shared/dto/response.dto';
 import { CustomJwtPayload } from '../../../shared/interface/jwt-payload.interface';
 import { Subscription } from './entities/subscription.entity';
@@ -60,32 +61,12 @@ export class SubscriptionService {
     user: CustomJwtPayload,
     requestDto: VerifySubscriptionRequestDto,
   ) {
-    const state =
-      requestDto.platform === SubscriptionPlatformEnum.IOS
-        ? await this.appleStoreClient.getSubscriptionState(
-            requestDto.transactionId!,
-          )
-        : await this.googlePlayClient.getSubscriptionState(
-            requestDto.purchaseToken!,
-          );
+    const state = await this.fetchVerifiedState(requestDto, [
+      String(user.sub),
+      SubscriptionService.accountIdOf(user.username),
+    ]);
 
-    if (!this.productIds.includes(state.productId)) {
-      throw new BadRequestException(
-        `판매 중인 구독 상품이 아닙니다. productId=${state.productId}`,
-      );
-    }
-
-    // 구글: 결제 시 앱에서 전달한 계정 식별자(userId)와 일치해야 한다.
-    if (state.accountId && state.accountId !== String(user.sub)) {
-      throw new ForbiddenException('다른 계정으로 결제된 구독입니다.');
-    }
-
-    const existing = await this.subscriptionRepository.findOneBy({
-      storeKey: state.storeKey,
-    });
-    if (existing && existing.userId !== user.sub) {
-      throw new ConflictException('이미 다른 계정에 연결된 구독입니다.');
-    }
+    const existing = await this.findLinkable(state.storeKey, user.sub);
 
     const saved = await this.applyState(state, user.sub, existing);
     return new ResponseDto(this.toResponse(saved));
@@ -121,6 +102,107 @@ export class SubscriptionService {
     }
 
     return new ResponseDto(this.toResponse(subscription));
+  }
+
+  /**
+   * 결제 계정 식별자 (구글 obfuscatedAccountId). 가입 전에도 알 수 있도록 계정(username)의 해시를 사용한다.
+   * 앱의 subscriptionAccountId() 와 동일해야 한다.
+   */
+  static accountIdOf(username: string) {
+    return createHash('sha256').update(username).digest('hex');
+  }
+
+  /**
+   * 회원가입 시 구독 결제를 검증한다. (유저 생성 전 호출)
+   * 결제가 확인되지 않으면 가입할 수 없다.
+   */
+  async verifyForSignUp(
+    proof: VerifySubscriptionRequestDto,
+    username: string,
+  ): Promise<StoreSubscriptionState> {
+    const state = await this.fetchVerifiedState(proof, [
+      SubscriptionService.accountIdOf(username),
+    ]);
+
+    if (!this.isEntitled(state.status, state.expiresAt)) {
+      throw new BadRequestException(
+        '구독 결제가 완료되지 않아 가입할 수 없습니다. 결제 상태를 확인해주세요.',
+      );
+    }
+
+    await this.findLinkable(state.storeKey);
+    return state;
+  }
+
+  /**
+   * 회원가입 트랜잭션 안에서 검증된 구독을 새 유저에게 연결한다.
+   */
+  async linkForSignUp(
+    manager: EntityManager,
+    state: StoreSubscriptionState,
+    userId: number,
+  ) {
+    const repository = manager.getRepository(Subscription);
+    const existing = await repository.findOne({
+      where: { storeKey: state.storeKey },
+      withDeleted: true,
+    });
+    return this.applyState(state, userId, existing, manager);
+  }
+
+  /**
+   * 스토어에서 구독 상태를 조회하고 상품/결제 계정을 확인한다.
+   * @param allowedAccountIds 구글 결제 계정 식별자로 허용되는 값 (값이 없는 결제는 통과)
+   */
+  private async fetchVerifiedState(
+    proof: VerifySubscriptionRequestDto,
+    allowedAccountIds: string[],
+  ) {
+    const state =
+      proof.platform === SubscriptionPlatformEnum.IOS
+        ? await this.appleStoreClient.getSubscriptionState(proof.transactionId!)
+        : await this.googlePlayClient.getSubscriptionState(
+            proof.purchaseToken!,
+          );
+
+    if (!this.productIds.includes(state.productId)) {
+      throw new BadRequestException(
+        `판매 중인 구독 상품이 아닙니다. productId=${state.productId}`,
+      );
+    }
+
+    if (state.accountId && !allowedAccountIds.includes(state.accountId)) {
+      throw new ForbiddenException('다른 계정으로 결제된 구독입니다.');
+    }
+
+    return state;
+  }
+
+  /**
+   * 해당 구독을 연결할 수 있는지 확인한다.
+   * 다른(탈퇴하지 않은) 유저에게 이미 연결되어 있으면 거절하고, 탈퇴한 유저의 구독은 다시 연결할 수 있다.
+   */
+  private async findLinkable(storeKey: string, userId?: number) {
+    const existing = await this.subscriptionRepository.findOne({
+      where: { storeKey },
+      relations: { user: true },
+      withDeleted: true,
+    });
+    if (
+      existing &&
+      existing.userId !== userId &&
+      existing.user &&
+      !existing.user.deletedAt
+    ) {
+      throw new ConflictException('이미 다른 계정에 연결된 구독입니다.');
+    }
+    return existing;
+  }
+
+  private isEntitled(status: SubscriptionStatusEnum, expiresAt?: Date) {
+    return this.toResponse(
+      Object.assign(new Subscription(), { status, expiresAt }),
+    ).isActive;
   }
 
   /**
@@ -231,7 +313,11 @@ export class SubscriptionService {
     state: StoreSubscriptionState,
     userId: number,
     existing?: Subscription | null,
+    manager?: EntityManager,
   ) {
+    const repository = manager
+      ? manager.getRepository(Subscription)
+      : this.subscriptionRepository;
     const entity = existing ?? new Subscription();
     Object.assign(entity, {
       userId,
@@ -244,11 +330,11 @@ export class SubscriptionService {
       autoRenewing: state.autoRenewing,
       environment: state.environment,
     });
-    const saved = await this.subscriptionRepository.save(entity);
+    const saved = await repository.save(entity);
 
     // 구글 재구독/업그레이드 시 이전 구매 토큰은 더 이상 유효하지 않다.
     if (state.linkedStoreKey) {
-      await this.subscriptionRepository.update(
+      await repository.update(
         { storeKey: state.linkedStoreKey, userId },
         { status: SubscriptionStatusEnum.EXPIRED, autoRenewing: false },
       );

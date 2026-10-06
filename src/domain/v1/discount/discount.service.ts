@@ -237,8 +237,11 @@ export class DiscountService {
       .take(queries.getPagingProps().take)
       .orderBy('discount.id', 'DESC');
 
+    // 비활성(관리자 승인 전) 업체의 할인은 관리자와 업체 주인에게만 보인다.
     if (userRole !== RoleEnum.ADMIN) {
-      qb.andWhere('company.active = true');
+      qb.andWhere('(company.active = true OR company.userId = :viewerId)', {
+        viewerId: userId ?? -1,
+      });
     }
 
     if (queries.companyId) {
@@ -335,7 +338,13 @@ export class DiscountService {
       );
     }
 
-    if (userRole !== RoleEnum.ADMIN && !entity.company?.active) {
+    // 업체가 삭제된 할인은 숨긴다. 비활성(승인 전) 업체의 할인은 관리자와 업체 주인에게만 보인다.
+    const isOwner =
+      userId !== undefined && entity.company?.userId === userId;
+    if (
+      userRole !== RoleEnum.ADMIN &&
+      (!entity.company || (!entity.company.active && !isOwner))
+    ) {
       throw new NotFoundException(
         '해당하는 할인 정보를 찾을 수 없습니다. id=' + id,
       );

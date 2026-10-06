@@ -19,18 +19,21 @@ import { QueryUserWithdrawalRequestDto } from './dto/req/query-user-withdrawal-r
 import { SignUpBusinessAuthRequestDto } from './dto/req/sign-up-business-auth-request.dto';
 import { MapService } from '../map/map.service';
 import { OrganizationService } from '../organization/organization.service';
+import { SubscriptionService } from '../subscription/subscription.service';
 export declare class AuthService {
     private readonly dataSource;
     private readonly jwtService;
     private readonly notificationTokenRepository;
     private readonly mapService;
     private readonly organizationService;
-    constructor(dataSource: DataSource, jwtService: JwtService, notificationTokenRepository: Repository<NotificationToken>, mapService: MapService, organizationService: OrganizationService);
+    private readonly subscriptionService;
+    constructor(dataSource: DataSource, jwtService: JwtService, notificationTokenRepository: Repository<NotificationToken>, mapService: MapService, organizationService: OrganizationService, subscriptionService: SubscriptionService);
     certCodeSend(requestDto: CertCodeSendAuthRequestDto): Promise<ResponseDto<unknown> | undefined>;
     certCodeConfirm(requestDto: CertCodeConfirmAuthRequestDto): Promise<true | ResponseDto<unknown>>;
     checkUsername(username: string): Promise<boolean>;
     signUp(requestDto: SignUpAuthRequestDto, user?: CustomJwtPayload): Promise<ResponseDto<SignUpAuthResponseDto>>;
     signUpBusiness(requestDto: SignUpBusinessAuthRequestDto, files?: Express.MulterS3.File[]): Promise<ResponseDto<SignUpAuthResponseDto>>;
+    private verifySignUpSubscription;
     private resolveCompanyCoordinates;
     private toSignUpResponse;
     signIn(requestDto: SignInAuthRequestDto): Promise<ResponseDto<SignInAuthResponseDto>>;

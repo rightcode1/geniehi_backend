@@ -1,5 +1,6 @@
 import { SnsTypeEnum } from '../../../../../shared/enum/sns-type.enum';
 import { UserGenderEnum } from '../../../user/enum/user-gender.enum';
+import { SubscriptionPlatformEnum } from '../../../subscription/enum/subscription-platform.enum';
 import { User } from '../../../user/entities/user.entity';
 export declare class SignUpBusinessAuthRequestDto {
     readonly username: string;
@@ -15,6 +16,9 @@ export declare class SignUpBusinessAuthRequestDto {
     readonly companyLongitude?: number;
     readonly companyTel: string;
     readonly organizationCode?: string;
+    readonly subscriptionPlatform?: SubscriptionPlatformEnum;
+    readonly subscriptionTransactionId?: string;
+    readonly subscriptionPurchaseToken?: string;
     readonly image?: unknown;
     toUserEntity(): Promise<User>;
 }

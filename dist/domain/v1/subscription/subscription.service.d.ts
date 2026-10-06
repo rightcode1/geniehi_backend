@@ -1,4 +1,4 @@
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { ResponseDto } from '../../../shared/dto/response.dto';
 import { CustomJwtPayload } from '../../../shared/interface/jwt-payload.interface';
 import { Subscription } from './entities/subscription.entity';
@@ -7,6 +7,7 @@ import { SubscriptionResponseDto } from './dto/res/subscription-response.dto';
 import { GoogleNotificationRequestDto } from './dto/req/google-notification-request.dto';
 import { AppleStoreClient } from './store/apple-store.client';
 import { GooglePlayClient } from './store/google-play.client';
+import { StoreSubscriptionState } from './store/store-subscription-state';
 export declare class SubscriptionService {
     private readonly subscriptionRepository;
     private readonly appleStoreClient;
@@ -16,6 +17,12 @@ export declare class SubscriptionService {
     private get productIds();
     verify(user: CustomJwtPayload, requestDto: VerifySubscriptionRequestDto): Promise<ResponseDto<SubscriptionResponseDto>>;
     findMine(user: CustomJwtPayload): Promise<ResponseDto<SubscriptionResponseDto>>;
+    static accountIdOf(username: string): string;
+    verifyForSignUp(proof: VerifySubscriptionRequestDto, username: string): Promise<StoreSubscriptionState>;
+    linkForSignUp(manager: EntityManager, state: StoreSubscriptionState, userId: number): Promise<Subscription>;
+    private fetchVerifiedState;
+    private findLinkable;
+    private isEntitled;
     hasActiveSubscription(userId: number): Promise<boolean>;
     handleAppleNotification(signedPayload: string): Promise<ResponseDto<unknown>>;
     handleGoogleNotification(requestDto: GoogleNotificationRequestDto, token?: string): Promise<ResponseDto<unknown>>;
