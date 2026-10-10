@@ -1333,7 +1333,7 @@ export class NotificationTokenService {
         ? AdPaymentTypeEnum.ORGANIZATION_COUPON
         : AdPaymentTypeEnum.POINT;
 
-    await this.adSendHistoryRepository.save(
+    const history = await this.adSendHistoryRepository.save(
       this.adSendHistoryRepository.create({
         userId,
         companyId: discount.companyId,
@@ -1348,6 +1348,12 @@ export class NotificationTokenService {
         organizationCouponId: organizationCoupon?.id,
       }),
     );
+    if (organizationCouponUse) {
+      await this.organizationService.linkCouponUseHistory(
+        organizationCouponUse.id,
+        history.id,
+      );
+    }
 
     // 쿠폰 사용 시에는 알림(포인트)을 차감하지 않는다.
     if (paymentType === AdPaymentTypeEnum.POINT) {

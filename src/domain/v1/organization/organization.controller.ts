@@ -29,11 +29,15 @@ import { QueryOrganizationRequestDto } from './dto/req/query-organization-reques
 import { QueryOrganizationAdHistoryRequestDto } from './dto/req/query-organization-ad-history-request.dto';
 import { OrganizationCodeRequestDto } from './dto/req/organization-code-request.dto';
 import { CreateOrganizationCouponRequestDto } from './dto/req/create-organization-coupon-request.dto';
-import { QueryOrganizationCouponRequestDto } from './dto/req/query-organization-coupon-request.dto';
+import {
+  QueryOrganizationCouponRequestDto,
+  QueryOrganizationCouponUseRequestDto,
+} from './dto/req/query-organization-coupon-request.dto';
 import {
   OrganizationAdHistoryResponseDto,
   OrganizationCodeResponseDto,
   OrganizationCouponResponseDto,
+  OrganizationCouponUseResponseDto,
   OrganizationResponseDto,
 } from './dto/res/organization-response.dto';
 
@@ -162,6 +166,21 @@ export class OrganizationController {
     @Body() requestDto: CreateOrganizationCouponRequestDto,
   ) {
     return this.organizationService.createCoupon(id, requestDto);
+  }
+
+  @ApiOperation({
+    summary: '[ADMIN] 단체 쿠폰 사용 현황',
+    description: '쿠폰을 사용한 회원과 손님 불러오기 발송 내용을 조회한다.',
+  })
+  @CustomApiOkResponse(OrganizationCouponUseResponseDto, true)
+  @AuthRoles(RoleEnum.ADMIN)
+  @Get(':id/coupons/:couponId/uses')
+  findCouponUses(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('couponId', ParseIntPipe) couponId: number,
+    @Query() queries: QueryOrganizationCouponUseRequestDto,
+  ) {
+    return this.organizationService.findCouponUses(id, couponId, queries);
   }
 
   @ApiOperation({ summary: '[ADMIN] 단체 쿠폰 삭제' })

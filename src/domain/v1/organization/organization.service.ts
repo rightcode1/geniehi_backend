@@ -25,11 +25,15 @@ import { UpdateOrganizationRequestDto } from './dto/req/update-organization-requ
 import { QueryOrganizationRequestDto } from './dto/req/query-organization-request.dto';
 import { QueryOrganizationAdHistoryRequestDto } from './dto/req/query-organization-ad-history-request.dto';
 import { CreateOrganizationCouponRequestDto } from './dto/req/create-organization-coupon-request.dto';
-import { QueryOrganizationCouponRequestDto } from './dto/req/query-organization-coupon-request.dto';
+import {
+  QueryOrganizationCouponRequestDto,
+  QueryOrganizationCouponUseRequestDto,
+} from './dto/req/query-organization-coupon-request.dto';
 import {
   OrganizationAdHistoryResponseDto,
   OrganizationCodeResponseDto,
   OrganizationCouponResponseDto,
+  OrganizationCouponUseResponseDto,
   OrganizationResponseDto,
 } from './dto/res/organization-response.dto';
 
@@ -196,6 +200,51 @@ export class OrganizationService {
   }
 
   /**
+   * 단체 쿠폰 사용 현황 (사용 1회당 1행, 최신순)
+   */
+  async findCouponUses(
+    id: number,
+    couponId: number,
+    queries: QueryOrganizationCouponUseRequestDto,
+  ) {
+    const exists = await this.organizationCouponRepository.exists({
+      where: { id: couponId, organizationId: id },
+      withDeleted: true,
+    });
+    if (!exists) {
+      throw new NotFoundException(
+        `단체 쿠폰을 찾을 수 없습니다. id=${couponId}`,
+      );
+    }
+
+    const [uses, totalCount] = await this.organizationCouponUseRepository
+      .createQueryBuilder('couponUse')
+      .leftJoinAndSelect('couponUse.user', 'user')
+      .leftJoinAndSelect('couponUse.adSendHistory', 'history')
+      .leftJoinAndSelect('history.company', 'company')
+      .where('couponUse.organizationCouponId = :couponId', { couponId })
+      .orderBy('couponUse.id', 'DESC')
+      .skip(queries.getPagingProps().skip)
+      .take(queries.getPagingProps().take)
+      .getManyAndCount();
+
+    const data: OrganizationCouponUseResponseDto[] = uses.map((u) => ({
+      id: u.id,
+      userId: u.userId,
+      userName: u.user?.name,
+      username: u.user?.username,
+      companyName: u.adSendHistory?.company?.name,
+      discountName: u.adSendHistory?.discountName,
+      targetLabel: u.adSendHistory?.targetLabel,
+      targetCount: u.adSendHistory?.targetCount,
+      successCount: u.adSendHistory?.successCount,
+      usedAt: u.createdAt,
+    }));
+
+    return new ResponseDto(data, queries.getMeta(totalCount));
+  }
+
+  /**
    * 단체 쿠폰 삭제 (이미 사용한 내역은 유지)
    */
   async removeCoupon(id: number, couponId: number) {
@@ -331,6 +380,13 @@ export class OrganizationService {
           userId,
         }),
       );
+    });
+  }
+
+  /** 단체 쿠폰 사용 내역에 손님 불러오기 발송 내역을 연결한다. */
+  async linkCouponUseHistory(useId: number, adSendHistoryId: number) {
+    await this.organizationCouponUseRepository.update(useId, {
+      adSendHistoryId,
     });
   }
 
