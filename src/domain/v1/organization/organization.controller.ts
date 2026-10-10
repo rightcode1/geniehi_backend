@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -27,9 +28,12 @@ import { UpdateOrganizationRequestDto } from './dto/req/update-organization-requ
 import { QueryOrganizationRequestDto } from './dto/req/query-organization-request.dto';
 import { QueryOrganizationAdHistoryRequestDto } from './dto/req/query-organization-ad-history-request.dto';
 import { OrganizationCodeRequestDto } from './dto/req/organization-code-request.dto';
+import { CreateOrganizationCouponRequestDto } from './dto/req/create-organization-coupon-request.dto';
+import { QueryOrganizationCouponRequestDto } from './dto/req/query-organization-coupon-request.dto';
 import {
   OrganizationAdHistoryResponseDto,
   OrganizationCodeResponseDto,
+  OrganizationCouponResponseDto,
   OrganizationResponseDto,
 } from './dto/res/organization-response.dto';
 
@@ -66,6 +70,18 @@ export class OrganizationController {
     @Body() requestDto: OrganizationCodeRequestDto,
   ) {
     return this.organizationService.join(request.user, requestDto.code);
+  }
+
+  @ApiOperation({
+    summary: '[BUSINESS] 내 단체 쿠폰 목록',
+    description:
+      '소속 단체의 쿠폰 중 기간 내이고 아직 사용하지 않은 쿠폰을 조회한다. (손님 불러오기에서 사용)',
+  })
+  @CustomApiOkResponse(OrganizationCouponResponseDto, true)
+  @AuthRoles(RoleEnum.BUSINESS)
+  @Get('coupons/me')
+  findMyCoupons(@Req() request: CustomRequest) {
+    return this.organizationService.findMyCoupons(request.user);
   }
 
   @ApiOperation({ summary: '[ADMIN] 단체 생성' })
@@ -120,5 +136,42 @@ export class OrganizationController {
     @Query() queries: QueryOrganizationAdHistoryRequestDto,
   ) {
     return this.organizationService.findAdHistories(id, queries);
+  }
+
+  @ApiOperation({ summary: '[ADMIN] 단체 쿠폰 목록' })
+  @CustomApiOkResponse(OrganizationCouponResponseDto, true)
+  @AuthRoles(RoleEnum.ADMIN)
+  @Get(':id/coupons')
+  findCoupons(
+    @Param('id', ParseIntPipe) id: number,
+    @Query() queries: QueryOrganizationCouponRequestDto,
+  ) {
+    return this.organizationService.findCoupons(id, queries);
+  }
+
+  @ApiOperation({
+    summary: '[ADMIN] 단체 쿠폰 등록',
+    description:
+      '단체 코드를 등록한 회원은 기간 내 손님 불러오기에서 인당 사용 개수만큼 사용할 수 있다.',
+  })
+  @CustomApiCreatedResponse(OrganizationCouponResponseDto)
+  @AuthRoles(RoleEnum.ADMIN)
+  @Post(':id/coupons')
+  createCoupon(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() requestDto: CreateOrganizationCouponRequestDto,
+  ) {
+    return this.organizationService.createCoupon(id, requestDto);
+  }
+
+  @ApiOperation({ summary: '[ADMIN] 단체 쿠폰 삭제' })
+  @CustomApiOkResponse(OrganizationCouponResponseDto)
+  @AuthRoles(RoleEnum.ADMIN)
+  @Delete(':id/coupons/:couponId')
+  removeCoupon(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('couponId', ParseIntPipe) couponId: number,
+  ) {
+    return this.organizationService.removeCoupon(id, couponId);
   }
 }

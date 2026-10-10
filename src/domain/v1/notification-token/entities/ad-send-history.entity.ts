@@ -4,12 +4,14 @@ import { User } from '../../user/entities/user.entity';
 import { Company } from '../../company/entities/company.entity';
 
 export enum AdPaymentTypeEnum {
-  /** 단체 코드 회원 (무료) */
+  /** 단체 코드 회원 (무료) - 더 이상 사용하지 않음, 기존 내역 호환용 */
   ORGANIZATION = 'ORGANIZATION',
   /** 알림(포인트) 차감 */
   POINT = 'POINT',
   /** 쿠폰 사용 */
   COUPON = 'COUPON',
+  /** 단체 쿠폰 사용 */
+  ORGANIZATION_COUPON = 'ORGANIZATION_COUPON',
 }
 
 @Entity({
@@ -57,6 +59,9 @@ export class AdSendHistory extends CustomBaseEntity {
   @Index()
   @Column({ nullable: true, comment: '발송 시점의 소속 단체 id' })
   organizationId?: number;
+
+  @Column({ nullable: true, comment: '사용한 단체 쿠폰 id' })
+  organizationCouponId?: number;
 
   @ManyToOne(() => User, { createForeignKeyConstraints: false })
   @JoinColumn({ name: 'userId' })

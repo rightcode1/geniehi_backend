@@ -1,0 +1,13 @@
+{
+  "type": "service_account",
+  "project_id": "jikhalsi-new",
+  "private_key_id": "864bd7ef2a2c02fbffc4313f08428ab71e00ede7",
+  "private_key": "-----BEGIN PRIVATE KEY-----\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQDO3IEY9Ew/sb19\nXYOzTEWCDASQAm/ovQUVzBSnaEIPCexCTW0F3u2q6UkNYFtxw2e/ErfUxY4y9Oeq\nsgjfDbSqhNKXNefHaUzDv9UhI7hg9hkYUUXARSKEttkUJcCyAGzZzWDjaTlFkJvG\niHfTO61oiEDr3BDxDSkz9UYt6cyh0MPzo22vAy6R6prIY49q1w69O9fXcTd+2EPU\nljvwRfbERGwQt9V3PyWEJNxiJarB1tnpI/Etl4x1lBkPIAky8afAm+nKXz5SVeC7\nE38BK/ZbgYcRWK+wfC1CS1/BB4wgvfaSU9k33vA9zzHS4dSzeSt2O45UHSl6w12/\nhQ/bJeKXAgMBAAECggEAXQ6hHMK5kmW44q6w0nXbRvd1DfuqsD5oDTgzimPCY9WI\n7QK7qspwjFRJwrS4LmNDRpd7D0KYB6BYn1db2kvmHFeIDPH5BKIAIIcpr7DL/wJ2\no5PcFvSC5MUEvqWFHA5I6WoUzfjGBN9a1GML1ICiL8Yrvm7PSEEtaexK19i3b4sU\niv4j2nCX56ZHAu3Zu5Ma5hdDXRhrSFWL3+Xqo/KECET0c+plzsS2Kj0zYJHW/4Lj\ngmrs8SVKjGbLduyAl733iXIPfA1lML6+5qW6EaNTiH3E3lEaC+Z22ICigBZJVLTd\nqgmOPx23l+9Y+ZMZ6U8Axc6p/hy/ImITX4XBZTZ7sQKBgQD/nUbbjtX4LXdMkPE1\n9PM06ktH1u11WRPt2xbL6z8Yg50iZ36Zib4cSSDoAmzUVwSVqFmP8JgY7xH2aEpG\n96OHedI8Q8amh25wt7581X5xMYiKnT5GgGGjmHVd0LsxzcIPPCuI1oUt8GASQYPY\nfPlEZJQk6qYOHqMD15syagO5fQKBgQDPLGXsjFTbdYmZMd1ST3xBYzgrYJIidKxZ\n0ULpGapkPvFm3S1FXXG17rHvkLy2zGelBoEz7apgE9w3egMkQ3reV0Wqsay+o+qw\nK5UMzfBEVhby75jIsfLiLBblyABGbkzCTaMlHUqgZ/HQ30FeoB1qlCIx4mqt0cG5\nHNqyMNxoowKBgHOp4EFDTdDiCeSMhYlL0K02A2B7gbGi4CC2DYeyaDeYfobt29xv\n9qVn9crmJgajZYCuz/ARB1HpA/DC2jFopweLeTUp2f7Ks4+vpTNpi7B+oHFQm7hd\nKVFUkG8mHz53A4PPT0e5AkR6S46XNKjGTCjFdj+KKh+jf1Iiwqg6TnslAoGBAJyh\n96mBa8LEubSOQ8OwfsQ9DMGW8MWGKqx5jzoHgpDqGb9op4qTHJ6tifATIOqf3hih\ns1uca7zaJxv2bpujPSkPGIf2byFvcsehG76jkO1JnW4tAflyuKyRIvq1XKfjSrt4\n0UkFPV/LVsNRl+2/5p2mw7etdHRYazvWee5RDMM7AoGBAM7WZPd5ebQc6oK1g0b5\nrjNdvJMP+Tij7r2+ypk4WX5Whio+B944M5UU7F2XI0GEmyTQGw1gKr5ccOpsp/HG\nP0215k15FEz1w7egTLuJu1ffu6snZt9ue5bCK2V+B30oxbnL+lHXU144bACKKeig\nYvpDph0wzOKIA6rJIYpEuS/f\n-----END PRIVATE KEY-----\n",
+  "client_email": "play-subscription@jikhalsi-new.iam.gserviceaccount.com",
+  "client_id": "104458322781222576133",
+  "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+  "token_uri": "https://oauth2.googleapis.com/token",
+  "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+  "client_x509_cert_url": "https://www.googleapis.com/robot/v1/metadata/x509/play-subscription%40jikhalsi-new.iam.gserviceaccount.com",
+  "universe_domain": "googleapis.com"
+}

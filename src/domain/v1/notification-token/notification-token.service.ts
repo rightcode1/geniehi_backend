@@ -34,6 +34,7 @@ import {
   AdSendHistory,
 } from './entities/ad-send-history.entity';
 import { SubscriptionService } from '../subscription/subscription.service';
+import { OrganizationService } from '../organization/organization.service';
 
 @Injectable()
 export class NotificationTokenService {
@@ -60,6 +61,7 @@ export class NotificationTokenService {
     private readonly adSendHistoryRepository: Repository<AdSendHistory>,
     private readonly firebaseAdminService: FirebaseAdminService,
     private readonly subscriptionService: SubscriptionService,
+    private readonly organizationService: OrganizationService,
   ) {}
 
   private async syncInterestTokenBindings(params: {
@@ -1195,7 +1197,7 @@ export class NotificationTokenService {
 
   /**
    * 손님 불러오기 이용 권한 확인: 단체 코드 등록 또는 구독 중이어야 한다.
-   * 단체 회원은 알림(포인트) 차감 없이 무료로 이용한다.
+   * 단체/구독은 가맹 비용이므로 손님 불러오기는 별도로 알림(포인트) 또는 쿠폰이 필요하다.
    */
   private async _resolveAdSender(userId: number) {
     const user = await this.userRepository.findOneBy({ id: userId });
@@ -1213,6 +1215,19 @@ export class NotificationTokenService {
     );
   }
 
+  /** 남은 알림(포인트) 수: 적립 합계 - 사용 합계 */
+  private async _getRemainHeartCount(userId: number) {
+    const row = await this.pointRepository
+      .createQueryBuilder('point')
+      .select(
+        "COALESCE(SUM(CASE WHEN point.status = '적립' THEN point.heartCount WHEN point.status = '사용' THEN -point.heartCount ELSE 0 END), 0)",
+        'remain',
+      )
+      .where('point.userId = :userId', { userId })
+      .getRawOne<{ remain: string | number }>();
+    return Number(row?.remain ?? 0);
+  }
+
   private _regionAdTargetLabel(dto: RegionAdRequestDto, regions: string[]) {
     if (dto.adType === 'dong') {
       return regions.length > 0 ? regions.join(', ') : '-';
@@ -1226,7 +1241,30 @@ export class NotificationTokenService {
     const res = await this._buildRegionAdTargets(dto);
     const tokens = res.tokens;
     const discount = res.discount;
+    if (dto.couponId && dto.organizationCouponId) {
+      throw new BadRequestException('쿠폰은 하나만 사용할 수 있습니다.');
+    }
     const coupon = await this._validateCouponIfRequested(dto, discount);
+    const organizationCoupon = dto.organizationCouponId
+      ? await this.organizationService.validateCouponForAd(
+          userId,
+          dto.organizationCouponId,
+          {
+            isNationwide: dto.isNationwide === true,
+            distanceKm: dto.distanceKm,
+          },
+        )
+      : null;
+
+    if (
+      !coupon &&
+      !organizationCoupon &&
+      (await this._getRemainHeartCount(userId)) < 1
+    ) {
+      throw new BadRequestException(
+        '남은 알림이 부족합니다. 알림을 충전하거나 쿠폰을 사용해주세요.',
+      );
+    }
 
     if (tokens.length === 0) {
       await this.notificationLogRepository.save({
@@ -1251,17 +1289,33 @@ export class NotificationTokenService {
     const body = `${discount.name} ${discount.discountPrice}원`;
     const imageUrl = discount.images?.[0]?.url;
 
-    const pushResult = await this.firebaseAdminService.appPush(
-      body,
-      tokens,
-      {
-        clickAction: 'discountDetail',
-        storeId: String(discount.companyId),
-        productId: String(discount.id),
-        ...(imageUrl ? { imageUrl: String(imageUrl) } : {}),
-      },
-      title,
-    );
+    // 단체 쿠폰은 발송 전에 사용 처리하여 동시 요청으로 두 번 쓰이지 않게 한다.
+    const organizationCouponUse = organizationCoupon
+      ? await this.organizationService.markCouponUsed(
+          organizationCoupon.id,
+          userId,
+        )
+      : null;
+
+    let pushResult: Awaited<ReturnType<FirebaseAdminService['appPush']>>;
+    try {
+      pushResult = await this.firebaseAdminService.appPush(
+        body,
+        tokens,
+        {
+          clickAction: 'discountDetail',
+          storeId: String(discount.companyId),
+          productId: String(discount.id),
+          ...(imageUrl ? { imageUrl: String(imageUrl) } : {}),
+        },
+        title,
+      );
+    } catch (e) {
+      if (organizationCouponUse) {
+        await this.organizationService.cancelCouponUse(organizationCouponUse);
+      }
+      throw e;
+    }
     if (coupon) {
       coupon.usedAt = new Date();
       await this.couponRepository.save(coupon);
@@ -1275,8 +1329,8 @@ export class NotificationTokenService {
 
     const paymentType = coupon
       ? AdPaymentTypeEnum.COUPON
-      : sender.organizationId
-        ? AdPaymentTypeEnum.ORGANIZATION
+      : organizationCoupon
+        ? AdPaymentTypeEnum.ORGANIZATION_COUPON
         : AdPaymentTypeEnum.POINT;
 
     await this.adSendHistoryRepository.save(
@@ -1291,10 +1345,11 @@ export class NotificationTokenService {
         successCount: pushResult.successCount,
         paymentType,
         organizationId: sender.organizationId,
+        organizationCouponId: organizationCoupon?.id,
       }),
     );
 
-    // 단체 회원/쿠폰 사용 시에는 알림(포인트)을 차감하지 않는다.
+    // 쿠폰 사용 시에는 알림(포인트)을 차감하지 않는다.
     if (paymentType === AdPaymentTypeEnum.POINT) {
       const regionName = res.regions[0] ?? '광고';
       const point = this.pointRepository.create({
