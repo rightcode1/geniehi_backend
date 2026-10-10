@@ -34,8 +34,9 @@ const coupon_entity_1 = require("../coupon/entities/coupon.entity");
 const user_entity_1 = require("../user/entities/user.entity");
 const ad_send_history_entity_1 = require("./entities/ad-send-history.entity");
 const subscription_service_1 = require("../subscription/subscription.service");
+const organization_service_1 = require("../organization/organization.service");
 let NotificationTokenService = class NotificationTokenService {
-    constructor(notificationTokenRepository, regionSettingRepository, interestRepository, notificationLogRepository, discountRepository, areaRepository, pointRepository, couponRepository, userRepository, adSendHistoryRepository, firebaseAdminService, subscriptionService) {
+    constructor(notificationTokenRepository, regionSettingRepository, interestRepository, notificationLogRepository, discountRepository, areaRepository, pointRepository, couponRepository, userRepository, adSendHistoryRepository, firebaseAdminService, subscriptionService, organizationService) {
         this.notificationTokenRepository = notificationTokenRepository;
         this.regionSettingRepository = regionSettingRepository;
         this.interestRepository = interestRepository;
@@ -48,6 +49,7 @@ let NotificationTokenService = class NotificationTokenService {
         this.adSendHistoryRepository = adSendHistoryRepository;
         this.firebaseAdminService = firebaseAdminService;
         this.subscriptionService = subscriptionService;
+        this.organizationService = organizationService;
     }
     async syncInterestTokenBindings(params) {
         const { token, previousToken, userId } = params;
@@ -883,6 +885,14 @@ let NotificationTokenService = class NotificationTokenService {
         }
         throw new common_1.ForbiddenException('구독 또는 단체 코드 등록 후 손님 불러오기를 이용할 수 있습니다.');
     }
+    async _getRemainHeartCount(userId) {
+        const row = await this.pointRepository
+            .createQueryBuilder('point')
+            .select("COALESCE(SUM(CASE WHEN point.status = '적립' THEN point.heartCount WHEN point.status = '사용' THEN -point.heartCount ELSE 0 END), 0)", 'remain')
+            .where('point.userId = :userId', { userId })
+            .getRawOne();
+        return Number(row?.remain ?? 0);
+    }
     _regionAdTargetLabel(dto, regions) {
         if (dto.adType === 'dong') {
             return regions.length > 0 ? regions.join(', ') : '-';
@@ -896,7 +906,21 @@ let NotificationTokenService = class NotificationTokenService {
         const res = await this._buildRegionAdTargets(dto);
         const tokens = res.tokens;
         const discount = res.discount;
+        if (dto.couponId && dto.organizationCouponId) {
+            throw new common_1.BadRequestException('쿠폰은 하나만 사용할 수 있습니다.');
+        }
         const coupon = await this._validateCouponIfRequested(dto, discount);
+        const organizationCoupon = dto.organizationCouponId
+            ? await this.organizationService.validateCouponForAd(userId, dto.organizationCouponId, {
+                isNationwide: dto.isNationwide === true,
+                distanceKm: dto.distanceKm,
+            })
+            : null;
+        if (!coupon &&
+            !organizationCoupon &&
+            (await this._getRemainHeartCount(userId)) < 1) {
+            throw new common_1.BadRequestException('남은 알림이 부족합니다. 알림을 충전하거나 쿠폰을 사용해주세요.');
+        }
         if (tokens.length === 0) {
             await this.notificationLogRepository.save({
                 message: '[광고] 대상 없음',
@@ -915,12 +939,24 @@ let NotificationTokenService = class NotificationTokenService {
         const title = '직할시 할인이 도착했어요';
         const body = `${discount.name} ${discount.discountPrice}원`;
         const imageUrl = discount.images?.[0]?.url;
-        const pushResult = await this.firebaseAdminService.appPush(body, tokens, {
-            clickAction: 'discountDetail',
-            storeId: String(discount.companyId),
-            productId: String(discount.id),
-            ...(imageUrl ? { imageUrl: String(imageUrl) } : {}),
-        }, title);
+        const organizationCouponUse = organizationCoupon
+            ? await this.organizationService.markCouponUsed(organizationCoupon.id, userId)
+            : null;
+        let pushResult;
+        try {
+            pushResult = await this.firebaseAdminService.appPush(body, tokens, {
+                clickAction: 'discountDetail',
+                storeId: String(discount.companyId),
+                productId: String(discount.id),
+                ...(imageUrl ? { imageUrl: String(imageUrl) } : {}),
+            }, title);
+        }
+        catch (e) {
+            if (organizationCouponUse) {
+                await this.organizationService.cancelCouponUse(organizationCouponUse);
+            }
+            throw e;
+        }
         if (coupon) {
             coupon.usedAt = new Date();
             await this.couponRepository.save(coupon);
@@ -932,8 +968,8 @@ let NotificationTokenService = class NotificationTokenService {
         });
         const paymentType = coupon
             ? ad_send_history_entity_1.AdPaymentTypeEnum.COUPON
-            : sender.organizationId
-                ? ad_send_history_entity_1.AdPaymentTypeEnum.ORGANIZATION
+            : organizationCoupon
+                ? ad_send_history_entity_1.AdPaymentTypeEnum.ORGANIZATION_COUPON
                 : ad_send_history_entity_1.AdPaymentTypeEnum.POINT;
         await this.adSendHistoryRepository.save(this.adSendHistoryRepository.create({
             userId,
@@ -946,6 +982,7 @@ let NotificationTokenService = class NotificationTokenService {
             successCount: pushResult.successCount,
             paymentType,
             organizationId: sender.organizationId,
+            organizationCouponId: organizationCoupon?.id,
         }));
         if (paymentType === ad_send_history_entity_1.AdPaymentTypeEnum.POINT) {
             const regionName = res.regions[0] ?? '광고';
@@ -989,6 +1026,7 @@ exports.NotificationTokenService = NotificationTokenService = __decorate([
         typeorm_2.Repository,
         typeorm_2.Repository,
         firebase_admin_service_1.FirebaseAdminService,
-        subscription_service_1.SubscriptionService])
+        subscription_service_1.SubscriptionService,
+        organization_service_1.OrganizationService])
 ], NotificationTokenService);
 //# sourceMappingURL=notification-token.service.js.map

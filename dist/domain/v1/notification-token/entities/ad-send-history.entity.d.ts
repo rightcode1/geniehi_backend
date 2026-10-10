@@ -4,7 +4,8 @@ import { Company } from '../../company/entities/company.entity';
 export declare enum AdPaymentTypeEnum {
     ORGANIZATION = "ORGANIZATION",
     POINT = "POINT",
-    COUPON = "COUPON"
+    COUPON = "COUPON",
+    ORGANIZATION_COUPON = "ORGANIZATION_COUPON"
 }
 export declare class AdSendHistory extends CustomBaseEntity {
     userId: number;
@@ -17,6 +18,7 @@ export declare class AdSendHistory extends CustomBaseEntity {
     successCount: number;
     paymentType: AdPaymentTypeEnum;
     organizationId?: number;
+    organizationCouponId?: number;
     user: User;
     company: Company;
 }

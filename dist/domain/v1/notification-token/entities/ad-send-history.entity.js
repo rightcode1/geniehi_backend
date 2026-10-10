@@ -19,6 +19,7 @@ var AdPaymentTypeEnum;
     AdPaymentTypeEnum["ORGANIZATION"] = "ORGANIZATION";
     AdPaymentTypeEnum["POINT"] = "POINT";
     AdPaymentTypeEnum["COUPON"] = "COUPON";
+    AdPaymentTypeEnum["ORGANIZATION_COUPON"] = "ORGANIZATION_COUPON";
 })(AdPaymentTypeEnum || (exports.AdPaymentTypeEnum = AdPaymentTypeEnum = {}));
 let AdSendHistory = class AdSendHistory extends custom_base_entity_1.CustomBaseEntity {
 };
@@ -75,6 +76,10 @@ __decorate([
     (0, typeorm_1.Column)({ nullable: true, comment: '발송 시점의 소속 단체 id' }),
     __metadata("design:type", Number)
 ], AdSendHistory.prototype, "organizationId", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ nullable: true, comment: '사용한 단체 쿠폰 id' }),
+    __metadata("design:type", Number)
+], AdSendHistory.prototype, "organizationCouponId", void 0);
 __decorate([
     (0, typeorm_1.ManyToOne)(() => user_entity_1.User, { createForeignKeyConstraints: false }),
     (0, typeorm_1.JoinColumn)({ name: 'userId' }),

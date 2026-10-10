@@ -4,27 +4,46 @@ import { CustomJwtPayload } from '../../../shared/interface/jwt-payload.interfac
 import { User } from '../user/entities/user.entity';
 import { AdSendHistory } from '../notification-token/entities/ad-send-history.entity';
 import { Organization } from './entities/organization.entity';
+import { OrganizationCoupon } from './entities/organization-coupon.entity';
+import { OrganizationCouponUse } from './entities/organization-coupon-use.entity';
 import { CreateOrganizationRequestDto } from './dto/req/create-organization-request.dto';
 import { UpdateOrganizationRequestDto } from './dto/req/update-organization-request.dto';
 import { QueryOrganizationRequestDto } from './dto/req/query-organization-request.dto';
 import { QueryOrganizationAdHistoryRequestDto } from './dto/req/query-organization-ad-history-request.dto';
-import { OrganizationAdHistoryResponseDto, OrganizationCodeResponseDto, OrganizationResponseDto } from './dto/res/organization-response.dto';
+import { CreateOrganizationCouponRequestDto } from './dto/req/create-organization-coupon-request.dto';
+import { QueryOrganizationCouponRequestDto } from './dto/req/query-organization-coupon-request.dto';
+import { OrganizationAdHistoryResponseDto, OrganizationCodeResponseDto, OrganizationCouponResponseDto, OrganizationResponseDto } from './dto/res/organization-response.dto';
 export declare class OrganizationService {
     private readonly dataSource;
     private readonly organizationRepository;
     private readonly userRepository;
     private readonly adSendHistoryRepository;
-    constructor(dataSource: DataSource, organizationRepository: Repository<Organization>, userRepository: Repository<User>, adSendHistoryRepository: Repository<AdSendHistory>);
+    private readonly organizationCouponRepository;
+    private readonly organizationCouponUseRepository;
+    constructor(dataSource: DataSource, organizationRepository: Repository<Organization>, userRepository: Repository<User>, adSendHistoryRepository: Repository<AdSendHistory>, organizationCouponRepository: Repository<OrganizationCoupon>, organizationCouponUseRepository: Repository<OrganizationCouponUse>);
     create(requestDto: CreateOrganizationRequestDto): Promise<ResponseDto<OrganizationResponseDto>>;
     findAll(queries: QueryOrganizationRequestDto): Promise<ResponseDto<OrganizationResponseDto[]>>;
     findOne(id: number): Promise<ResponseDto<OrganizationResponseDto>>;
     update(id: number, requestDto: UpdateOrganizationRequestDto): Promise<ResponseDto<OrganizationResponseDto>>;
     findAdHistories(id: number, queries: QueryOrganizationAdHistoryRequestDto): Promise<ResponseDto<OrganizationAdHistoryResponseDto[]>>;
+    createCoupon(id: number, requestDto: CreateOrganizationCouponRequestDto): Promise<ResponseDto<OrganizationCouponResponseDto>>;
+    findCoupons(id: number, queries: QueryOrganizationCouponRequestDto): Promise<ResponseDto<OrganizationCouponResponseDto[]>>;
+    removeCoupon(id: number, couponId: number): Promise<ResponseDto<OrganizationCouponResponseDto>>;
+    findMyCoupons(user: CustomJwtPayload): Promise<ResponseDto<OrganizationCouponResponseDto[]>>;
+    validateCouponForAd(userId: number, couponId: number, request: {
+        isNationwide: boolean;
+        distanceKm?: number;
+    }): Promise<OrganizationCoupon>;
+    markCouponUsed(couponId: number, userId: number): Promise<OrganizationCouponUse>;
+    cancelCouponUse(use: OrganizationCouponUse): Promise<void>;
     verifyCode(code: string): Promise<ResponseDto<OrganizationCodeResponseDto>>;
     join(user: CustomJwtPayload, code: string): Promise<ResponseDto<OrganizationCodeResponseDto>>;
     assignOrganization(manager: EntityManager, userEntity: User, code: string): Promise<Organization>;
     private getOrganization;
     private ensureCodeAvailable;
     private countUsers;
+    private countCouponUses;
+    private couponStatusOf;
+    private toCouponResponse;
     private toResponse;
 }

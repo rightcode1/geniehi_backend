@@ -23,3 +23,20 @@ export declare class OrganizationAdHistoryResponseDto {
     successCount: number;
     createdAt: Date;
 }
+export declare class OrganizationCouponResponseDto {
+    id: number;
+    organizationId: number;
+    organizationName?: string;
+    name: string;
+    type: string;
+    distanceKm?: number | null;
+    isNationwide: boolean;
+    startAt: Date;
+    endAt: Date;
+    status: string;
+    perUserLimit: number;
+    usedCount?: number;
+    usedUserCount?: number;
+    remainingCount?: number;
+    createdAt: Date;
+}

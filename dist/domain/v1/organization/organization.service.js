@@ -20,12 +20,16 @@ const response_dto_1 = require("../../../shared/dto/response.dto");
 const user_entity_1 = require("../user/entities/user.entity");
 const ad_send_history_entity_1 = require("../notification-token/entities/ad-send-history.entity");
 const organization_entity_1 = require("./entities/organization.entity");
+const organization_coupon_entity_1 = require("./entities/organization-coupon.entity");
+const organization_coupon_use_entity_1 = require("./entities/organization-coupon-use.entity");
 let OrganizationService = class OrganizationService {
-    constructor(dataSource, organizationRepository, userRepository, adSendHistoryRepository) {
+    constructor(dataSource, organizationRepository, userRepository, adSendHistoryRepository, organizationCouponRepository, organizationCouponUseRepository) {
         this.dataSource = dataSource;
         this.organizationRepository = organizationRepository;
         this.userRepository = userRepository;
         this.adSendHistoryRepository = adSendHistoryRepository;
+        this.organizationCouponRepository = organizationCouponRepository;
+        this.organizationCouponUseRepository = organizationCouponUseRepository;
     }
     async create(requestDto) {
         await this.ensureCodeAvailable(requestDto.code);
@@ -88,6 +92,118 @@ let OrganizationService = class OrganizationService {
             createdAt: h.createdAt,
         }));
         return new response_dto_1.ResponseDto(data, queries.getMeta(totalCount));
+    }
+    async createCoupon(id, requestDto) {
+        await this.getOrganization(id);
+        const entity = requestDto.toEntity(id);
+        if (entity.endAt < entity.startAt) {
+            throw new common_1.BadRequestException('마감일은 시작일 이후여야 합니다.');
+        }
+        const saved = await this.organizationCouponRepository.save(entity);
+        return new response_dto_1.ResponseDto(this.toCouponResponse(saved, { usedCount: 0, usedUserCount: 0 }));
+    }
+    async findCoupons(id, queries) {
+        await this.getOrganization(id);
+        const [coupons, totalCount] = await this.organizationCouponRepository.findAndCount({
+            where: { organizationId: id },
+            order: { id: 'DESC' },
+            ...queries.getPagingProps(),
+        });
+        const usedCounts = await this.countCouponUses(coupons.map((c) => c.id));
+        return new response_dto_1.ResponseDto(coupons.map((c) => this.toCouponResponse(c, {
+            usedCount: usedCounts.get(c.id)?.count ?? 0,
+            usedUserCount: usedCounts.get(c.id)?.userCount ?? 0,
+        })), queries.getMeta(totalCount));
+    }
+    async removeCoupon(id, couponId) {
+        const coupon = await this.organizationCouponRepository.findOneBy({
+            id: couponId,
+            organizationId: id,
+        });
+        if (!coupon) {
+            throw new common_1.NotFoundException(`단체 쿠폰을 찾을 수 없습니다. id=${couponId}`);
+        }
+        await this.organizationCouponRepository.softRemove(coupon);
+        return new response_dto_1.ResponseDto(this.toCouponResponse(coupon));
+    }
+    async findMyCoupons(user) {
+        const userEntity = await this.userRepository.findOneBy({ id: user.sub });
+        if (!userEntity?.organizationId)
+            return new response_dto_1.ResponseDto([]);
+        const now = new Date();
+        const coupons = await this.organizationCouponRepository.find({
+            where: {
+                organizationId: userEntity.organizationId,
+                startAt: (0, typeorm_2.LessThanOrEqual)(now),
+                endAt: (0, typeorm_2.MoreThanOrEqual)(now),
+            },
+            relations: { organization: true },
+            order: { endAt: 'ASC' },
+        });
+        const usedCounts = await this.countCouponUses(coupons.map((c) => c.id), user.sub);
+        return new response_dto_1.ResponseDto(coupons
+            .map((c) => ({
+            coupon: c,
+            remainingCount: c.perUserLimit - (usedCounts.get(c.id)?.count ?? 0),
+        }))
+            .filter(({ remainingCount }) => remainingCount > 0)
+            .map(({ coupon, remainingCount }) => this.toCouponResponse(coupon, { status: '사용전', remainingCount })));
+    }
+    async validateCouponForAd(userId, couponId, request) {
+        const [user, coupon] = await Promise.all([
+            this.userRepository.findOneBy({ id: userId }),
+            this.organizationCouponRepository.findOneBy({ id: couponId }),
+        ]);
+        if (!coupon) {
+            throw new common_1.NotFoundException(`단체 쿠폰을 찾을 수 없습니다. organizationCouponId=${couponId}`);
+        }
+        if (!user?.organizationId ||
+            user.organizationId !== coupon.organizationId) {
+            throw new common_1.BadRequestException('소속 단체의 쿠폰이 아닙니다.');
+        }
+        if (new Date(coupon.startAt).getTime() > Date.now()) {
+            throw new common_1.BadRequestException('아직 사용할 수 없는 쿠폰입니다.');
+        }
+        if (new Date(coupon.endAt).getTime() < Date.now()) {
+            throw new common_1.BadRequestException('기간이 만료된 쿠폰입니다.');
+        }
+        if (coupon.isNationwide !== request.isNationwide ||
+            (!coupon.isNationwide && coupon.distanceKm !== request.distanceKm)) {
+            throw new common_1.BadRequestException('쿠폰 종류와 광고 반경이 일치하지 않습니다.');
+        }
+        const usedCount = await this.organizationCouponUseRepository.count({
+            where: { organizationCouponId: couponId, userId },
+        });
+        if (usedCount >= coupon.perUserLimit) {
+            throw new common_1.BadRequestException('사용 가능한 횟수를 모두 사용한 쿠폰입니다.');
+        }
+        return coupon;
+    }
+    async markCouponUsed(couponId, userId) {
+        return this.dataSource.transaction(async (manager) => {
+            const coupon = await manager
+                .getRepository(organization_coupon_entity_1.OrganizationCoupon)
+                .createQueryBuilder('coupon')
+                .setLock('pessimistic_write')
+                .where('coupon.id = :couponId', { couponId })
+                .getOne();
+            if (!coupon) {
+                throw new common_1.NotFoundException(`단체 쿠폰을 찾을 수 없습니다. organizationCouponId=${couponId}`);
+            }
+            const usedCount = await manager.count(organization_coupon_use_entity_1.OrganizationCouponUse, {
+                where: { organizationCouponId: couponId, userId },
+            });
+            if (usedCount >= coupon.perUserLimit) {
+                throw new common_1.BadRequestException('사용 가능한 횟수를 모두 사용한 쿠폰입니다.');
+            }
+            return manager.save(manager.create(organization_coupon_use_entity_1.OrganizationCouponUse, {
+                organizationCouponId: couponId,
+                userId,
+            }));
+        });
+    }
+    async cancelCouponUse(use) {
+        await this.organizationCouponUseRepository.delete(use.id);
     }
     async verifyCode(code) {
         const organization = await this.organizationRepository.findOneBy({ code });
@@ -172,6 +288,56 @@ let OrganizationService = class OrganizationService {
             .getRawMany();
         return new Map(rows.map((r) => [Number(r.organizationId), Number(r.count)]));
     }
+    async countCouponUses(couponIds, userId) {
+        const result = new Map();
+        if (couponIds.length === 0)
+            return result;
+        const queryBuilder = this.organizationCouponUseRepository
+            .createQueryBuilder('couponUse')
+            .select('couponUse.organizationCouponId', 'couponId')
+            .addSelect('COUNT(*)', 'count')
+            .addSelect('COUNT(DISTINCT couponUse.userId)', 'userCount')
+            .where({ organizationCouponId: (0, typeorm_2.In)(couponIds) })
+            .groupBy('couponUse.organizationCouponId');
+        if (userId) {
+            queryBuilder.andWhere('couponUse.userId = :userId', { userId });
+        }
+        const rows = await queryBuilder.getRawMany();
+        for (const r of rows) {
+            result.set(Number(r.couponId), {
+                count: Number(r.count),
+                userCount: Number(r.userCount),
+            });
+        }
+        return result;
+    }
+    couponStatusOf(coupon) {
+        const now = Date.now();
+        if (new Date(coupon.endAt).getTime() < now)
+            return '기간 만료';
+        if (new Date(coupon.startAt).getTime() > now)
+            return '시작 전';
+        return '진행 중';
+    }
+    toCouponResponse(coupon, extra = {}) {
+        return {
+            id: coupon.id,
+            organizationId: coupon.organizationId,
+            organizationName: coupon.organization?.name,
+            name: coupon.name,
+            type: coupon.type,
+            distanceKm: coupon.distanceKm,
+            isNationwide: coupon.isNationwide,
+            startAt: coupon.startAt,
+            endAt: coupon.endAt,
+            perUserLimit: coupon.perUserLimit,
+            status: extra.status ?? this.couponStatusOf(coupon),
+            usedCount: extra.usedCount,
+            usedUserCount: extra.usedUserCount,
+            remainingCount: extra.remainingCount,
+            createdAt: coupon.createdAt,
+        };
+    }
     toResponse(organization, usedCount) {
         return {
             id: organization.id,
@@ -189,7 +355,11 @@ exports.OrganizationService = OrganizationService = __decorate([
     __param(1, (0, typeorm_1.InjectRepository)(organization_entity_1.Organization)),
     __param(2, (0, typeorm_1.InjectRepository)(user_entity_1.User)),
     __param(3, (0, typeorm_1.InjectRepository)(ad_send_history_entity_1.AdSendHistory)),
+    __param(4, (0, typeorm_1.InjectRepository)(organization_coupon_entity_1.OrganizationCoupon)),
+    __param(5, (0, typeorm_1.InjectRepository)(organization_coupon_use_entity_1.OrganizationCouponUse)),
     __metadata("design:paramtypes", [typeorm_2.DataSource,
+        typeorm_2.Repository,
+        typeorm_2.Repository,
         typeorm_2.Repository,
         typeorm_2.Repository,
         typeorm_2.Repository])

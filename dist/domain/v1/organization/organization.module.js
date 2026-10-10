@@ -10,6 +10,8 @@ exports.OrganizationModule = void 0;
 const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
 const organization_entity_1 = require("./entities/organization.entity");
+const organization_coupon_entity_1 = require("./entities/organization-coupon.entity");
+const organization_coupon_use_entity_1 = require("./entities/organization-coupon-use.entity");
 const user_entity_1 = require("../user/entities/user.entity");
 const ad_send_history_entity_1 = require("../notification-token/entities/ad-send-history.entity");
 const organization_controller_1 = require("./organization.controller");
@@ -19,7 +21,15 @@ let OrganizationModule = class OrganizationModule {
 exports.OrganizationModule = OrganizationModule;
 exports.OrganizationModule = OrganizationModule = __decorate([
     (0, common_1.Module)({
-        imports: [typeorm_1.TypeOrmModule.forFeature([organization_entity_1.Organization, user_entity_1.User, ad_send_history_entity_1.AdSendHistory])],
+        imports: [
+            typeorm_1.TypeOrmModule.forFeature([
+                organization_entity_1.Organization,
+                organization_coupon_entity_1.OrganizationCoupon,
+                organization_coupon_use_entity_1.OrganizationCouponUse,
+                user_entity_1.User,
+                ad_send_history_entity_1.AdSendHistory,
+            ]),
+        ],
         controllers: [organization_controller_1.OrganizationController],
         providers: [organization_service_1.OrganizationService],
         exports: [organization_service_1.OrganizationService],

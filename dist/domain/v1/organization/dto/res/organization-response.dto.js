@@ -9,7 +9,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.OrganizationAdHistoryResponseDto = exports.OrganizationCodeResponseDto = exports.OrganizationResponseDto = void 0;
+exports.OrganizationCouponResponseDto = exports.OrganizationAdHistoryResponseDto = exports.OrganizationCodeResponseDto = exports.OrganizationResponseDto = void 0;
 const swagger_1 = require("@nestjs/swagger");
 class OrganizationResponseDto {
 }
@@ -96,4 +96,78 @@ __decorate([
     (0, swagger_1.ApiProperty)({ description: '발송 일시' }),
     __metadata("design:type", Date)
 ], OrganizationAdHistoryResponseDto.prototype, "createdAt", void 0);
+class OrganizationCouponResponseDto {
+}
+exports.OrganizationCouponResponseDto = OrganizationCouponResponseDto;
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '쿠폰 id' }),
+    __metadata("design:type", Number)
+], OrganizationCouponResponseDto.prototype, "id", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '단체 id' }),
+    __metadata("design:type", Number)
+], OrganizationCouponResponseDto.prototype, "organizationId", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '단체명', required: false }),
+    __metadata("design:type", String)
+], OrganizationCouponResponseDto.prototype, "organizationName", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '쿠폰명' }),
+    __metadata("design:type", String)
+], OrganizationCouponResponseDto.prototype, "name", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '쿠폰 종류' }),
+    __metadata("design:type", String)
+], OrganizationCouponResponseDto.prototype, "type", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '반경 km', required: false }),
+    __metadata("design:type", Object)
+], OrganizationCouponResponseDto.prototype, "distanceKm", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '전국 쿠폰 여부' }),
+    __metadata("design:type", Boolean)
+], OrganizationCouponResponseDto.prototype, "isNationwide", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '시작일' }),
+    __metadata("design:type", Date)
+], OrganizationCouponResponseDto.prototype, "startAt", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '마감일' }),
+    __metadata("design:type", Date)
+], OrganizationCouponResponseDto.prototype, "endAt", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({
+        description: '상태 (관리자: 시작 전/진행 중/기간 만료, 앱: 사용 가능한 쿠폰만 내려주며 사용전)',
+    }),
+    __metadata("design:type", String)
+], OrganizationCouponResponseDto.prototype, "status", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '인당 사용 개수' }),
+    __metadata("design:type", Number)
+], OrganizationCouponResponseDto.prototype, "perUserLimit", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({
+        description: '총 사용 횟수 (관리자 조회 시)',
+        required: false,
+    }),
+    __metadata("design:type", Number)
+], OrganizationCouponResponseDto.prototype, "usedCount", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({
+        description: '사용한 회원 수 (관리자 조회 시)',
+        required: false,
+    }),
+    __metadata("design:type", Number)
+], OrganizationCouponResponseDto.prototype, "usedUserCount", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({
+        description: '내가 남은 사용 횟수 (앱 조회 시)',
+        required: false,
+    }),
+    __metadata("design:type", Number)
+], OrganizationCouponResponseDto.prototype, "remainingCount", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '등록 일시' }),
+    __metadata("design:type", Date)
+], OrganizationCouponResponseDto.prototype, "createdAt", void 0);
 //# sourceMappingURL=organization-response.dto.js.map
