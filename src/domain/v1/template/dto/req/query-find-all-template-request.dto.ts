@@ -1,6 +1,13 @@
 import { PageRequestDto } from '../../../../../shared/dto/page-request.dto';
 import { ApiProperty } from '@nestjs/swagger';
-import { IsDateString, IsOptional, IsString } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsDateString,
+  IsLatitude,
+  IsLongitude,
+  IsOptional,
+  IsString,
+} from 'class-validator';
 
 export class QueryFindAllTemplateRequestDto extends PageRequestDto {
   @ApiProperty({ description: '등록 시작날짜', required: false })
@@ -28,4 +35,20 @@ export class QueryFindAllTemplateRequestDto extends PageRequestDto {
   @IsOptional()
   @IsString()
   readonly region?: string;
+
+  @ApiProperty({
+    description:
+      '내 위치 위도. 경도와 함께 보내면 템플릿 위치(위도/경도)에서 제한거리 안에 있는 템플릿만 조회한다.',
+    required: false,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsLatitude()
+  readonly latitude?: number;
+
+  @ApiProperty({ description: '내 위치 경도', required: false })
+  @IsOptional()
+  @Type(() => Number)
+  @IsLongitude()
+  readonly longitude?: number;
 }

@@ -24,6 +24,13 @@ let TemplateService = class TemplateService {
     constructor(templateRepository) {
         this.templateRepository = templateRepository;
     }
+    applyLocationFilter(qb, latitude, longitude) {
+        qb.andWhere(`6371000 * acos(LEAST(1, GREATEST(-1,
+        cos(radians(:myLat)) * cos(radians(template.latitude::float8))
+          * cos(radians(template.longitude::float8) - radians(:myLng))
+        + sin(radians(:myLat)) * sin(radians(template.latitude::float8))
+      ))) <= template.distance`, { myLat: latitude, myLng: longitude });
+    }
     applyRegionFilter(qb, region) {
         const value = (region ?? '').trim();
         if (!value)
@@ -100,7 +107,12 @@ let TemplateService = class TemplateService {
                 });
             }));
         }
-        this.applyRegionFilter(qb, queries.region);
+        if (queries.latitude != null && queries.longitude != null) {
+            this.applyLocationFilter(qb, queries.latitude, queries.longitude);
+        }
+        else {
+            this.applyRegionFilter(qb, queries.region);
+        }
         const [entities, totalCount] = await qb.getManyAndCount();
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(template_response_dto_1.TemplateResponseDto, entities, {
             excludeExtraneousValues: true,

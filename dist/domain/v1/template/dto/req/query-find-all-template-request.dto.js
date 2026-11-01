@@ -12,6 +12,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.QueryFindAllTemplateRequestDto = void 0;
 const page_request_dto_1 = require("../../../../../shared/dto/page-request.dto");
 const swagger_1 = require("@nestjs/swagger");
+const class_transformer_1 = require("class-transformer");
 const class_validator_1 = require("class-validator");
 class QueryFindAllTemplateRequestDto extends page_request_dto_1.PageRequestDto {
 }
@@ -46,4 +47,21 @@ __decorate([
     (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
 ], QueryFindAllTemplateRequestDto.prototype, "region", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({
+        description: '내 위치 위도. 경도와 함께 보내면 템플릿 위치(위도/경도)에서 제한거리 안에 있는 템플릿만 조회한다.',
+        required: false,
+    }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_transformer_1.Type)(() => Number),
+    (0, class_validator_1.IsLatitude)(),
+    __metadata("design:type", Number)
+], QueryFindAllTemplateRequestDto.prototype, "latitude", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '내 위치 경도', required: false }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_transformer_1.Type)(() => Number),
+    (0, class_validator_1.IsLongitude)(),
+    __metadata("design:type", Number)
+], QueryFindAllTemplateRequestDto.prototype, "longitude", void 0);
 //# sourceMappingURL=query-find-all-template-request.dto.js.map

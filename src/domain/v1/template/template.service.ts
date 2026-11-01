@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, Repository } from 'typeorm';
+import { Brackets, Repository, SelectQueryBuilder } from 'typeorm';
 import { plainToInstance } from 'class-transformer';
 
 import { CreateTemplateRequestDto } from './dto/req/create-template-request.dto';
@@ -17,6 +17,24 @@ export class TemplateService {
     @InjectRepository(Template)
     private readonly templateRepository: Repository<Template>,
   ) {}
+
+  /**
+   * 템플릿 중심점과 내 위치 사이의 거리(m, 하버사인)가 템플릿 제한거리 이하인 것만 남긴다.
+   */
+  private applyLocationFilter(
+    qb: SelectQueryBuilder<Template>,
+    latitude: number,
+    longitude: number,
+  ) {
+    qb.andWhere(
+      `6371000 * acos(LEAST(1, GREATEST(-1,
+        cos(radians(:myLat)) * cos(radians(template.latitude::float8))
+          * cos(radians(template.longitude::float8) - radians(:myLng))
+        + sin(radians(:myLat)) * sin(radians(template.latitude::float8))
+      ))) <= template.distance`,
+      { myLat: latitude, myLng: longitude },
+    );
+  }
 
   private applyRegionFilter(qb: any, region?: string) {
     const value = (region ?? '').trim();
@@ -125,7 +143,13 @@ export class TemplateService {
       );
     }
 
-    this.applyRegionFilter(qb, queries.region);
+    if (queries.latitude != null && queries.longitude != null) {
+      // 내 위치가 템플릿 중심점(위도/경도)에서 제한거리(m) 안에 있는 템플릿만
+      this.applyLocationFilter(qb, queries.latitude, queries.longitude);
+    } else {
+      // 하위 호환: 위치를 보내지 않는 이전 버전 앱
+      this.applyRegionFilter(qb, queries.region);
+    }
 
     const [entities, totalCount] = await qb.getManyAndCount();
 

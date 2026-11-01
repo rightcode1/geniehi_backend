@@ -4,4 +4,6 @@ export declare class QueryFindAllTemplateRequestDto extends PageRequestDto {
     readonly endDate?: string;
     readonly search?: string;
     readonly region?: string;
+    readonly latitude?: number;
+    readonly longitude?: number;
 }
