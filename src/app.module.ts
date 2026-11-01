@@ -32,6 +32,7 @@ import { AreaModule } from './domain/v1/area/area.module';
 import { NotificationLogModule } from './domain/v1/notification-log/notification-log.module';
 import { MapModule } from './domain/v1/map/map.module';
 import { CouponModule } from './domain/v1/coupon/coupon.module';
+import { PaymentModule } from './domain/v1/payment/payment.module';
 
 // NODE_ENV 미지정 시 로컬 DB 를 사용한다. (s3.utils.ts 의 기본값과 동일해야 한다)
 // dev 환경은 운영 DB 를 가리키고 synchronize 가 켜져 있으므로, 명시적으로 지정한 경우에만 사용한다.
@@ -105,6 +106,7 @@ process.env.NODE_ENV = nodeEnv;
     AreaModule,
     MapModule,
     CouponModule,
+    PaymentModule,
   ],
   controllers: [],
   providers: [

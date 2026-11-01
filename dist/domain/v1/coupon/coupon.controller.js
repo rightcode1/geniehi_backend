@@ -22,13 +22,26 @@ const role_enum_1 = require("../../../shared/enum/role.enum");
 const coupon_service_1 = require("./coupon.service");
 const create_coupon_request_dto_1 = require("./dto/req/create-coupon-request.dto");
 const query_coupon_request_dto_1 = require("./dto/req/query-coupon-request.dto");
+const purchase_coupon_request_dto_1 = require("./dto/req/purchase-coupon-request.dto");
 const coupon_response_dto_1 = require("./dto/res/coupon-response.dto");
 let CouponController = class CouponController {
     constructor(couponService) {
         this.couponService = couponService;
     }
+    userIdOf(request) {
+        const userId = request.user?.sub;
+        if (!userId)
+            throw new common_1.BadRequestException('userId가 없습니다.');
+        return userId;
+    }
     create(dto) {
         return this.couponService.create(dto);
+    }
+    purchase(request, dto) {
+        return this.couponService.purchase(this.userIdOf(request), dto);
+    }
+    findMine(request, query) {
+        return this.couponService.findMine(this.userIdOf(request), query);
     }
     findAll(query) {
         return this.couponService.findAll(query);
@@ -55,9 +68,34 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], CouponController.prototype, "create", null);
 __decorate([
-    (0, swagger_1.ApiOperation)({ summary: '[PUBLIC] 쿠폰 목록 조회' }),
+    (0, swagger_1.ApiOperation)({
+        summary: '[BUSINESS] 반경 쿠폰 구매',
+        description: '인앱 결제 완료 후 호출한다. 내 업체에 반경 쿠폰을 발급한다. (유효기간 1년)',
+    }),
+    (0, custom_api_created_response_decorator_1.CustomApiCreatedResponse)(coupon_response_dto_1.CouponResponseDto),
+    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.BUSINESS),
+    (0, common_1.Post)('purchase'),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, purchase_coupon_request_dto_1.PurchaseCouponRequestDto]),
+    __metadata("design:returntype", void 0)
+], CouponController.prototype, "purchase", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({ summary: '[BUSINESS] 내 업체 쿠폰 목록' }),
     (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(coupon_response_dto_1.CouponResponseDto, true),
-    (0, auth_decorator_1.AuthPublic)(),
+    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.BUSINESS),
+    (0, common_1.Get)('me'),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Query)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, query_coupon_request_dto_1.QueryCouponRequestDto]),
+    __metadata("design:returntype", void 0)
+], CouponController.prototype, "findMine", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({ summary: '[ADMIN] 쿠폰 목록 조회' }),
+    (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(coupon_response_dto_1.CouponResponseDto, true),
+    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.ADMIN),
     (0, common_1.Get)(),
     __param(0, (0, common_1.Query)()),
     __metadata("design:type", Function),
@@ -65,9 +103,9 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], CouponController.prototype, "findAll", null);
 __decorate([
-    (0, swagger_1.ApiOperation)({ summary: '[PUBLIC] 쿠폰 단건 조회' }),
+    (0, swagger_1.ApiOperation)({ summary: '[ADMIN] 쿠폰 단건 조회' }),
     (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(coupon_response_dto_1.CouponResponseDto),
-    (0, auth_decorator_1.AuthPublic)(),
+    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.ADMIN),
     (0, common_1.Get)(':id'),
     __param(0, (0, common_1.Param)('id')),
     __metadata("design:type", Function),
@@ -75,9 +113,12 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], CouponController.prototype, "findOne", null);
 __decorate([
-    (0, swagger_1.ApiOperation)({ summary: '[PUBLIC] 쿠폰 사용 처리' }),
+    (0, swagger_1.ApiOperation)({
+        summary: '[ADMIN] 쿠폰 사용 처리',
+        description: '광고 발송 시 사용 처리는 서버가 직접 한다. 관리자 수동 처리용.',
+    }),
     (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(coupon_response_dto_1.CouponResponseDto),
-    (0, auth_decorator_1.AuthPublic)(),
+    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.ADMIN),
     (0, common_1.Patch)(':id/use'),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, common_1.Body)('companyId')),

@@ -25,4 +25,13 @@ __decorate([
     (0, class_validator_1.IsNotEmpty)(),
     __metadata("design:type", String)
 ], SignInAuthRequestDto.prototype, "password", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({
+        description: 'SNS 액세스 토큰. NAVER 계정은 필수, KAKAO 계정은 전달 시 검증(KAKAO_TOKEN_REQUIRED=true 이면 필수)하며, 서버가 SNS 서버에 조회하여 계정 소유자를 검증한다.',
+        required: false,
+    }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], SignInAuthRequestDto.prototype, "snsAccessToken", void 0);
 //# sourceMappingURL=sign-in-auth-request.dto.js.map

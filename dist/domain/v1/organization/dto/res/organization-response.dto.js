@@ -9,7 +9,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.OrganizationCouponResponseDto = exports.OrganizationAdHistoryResponseDto = exports.OrganizationCodeResponseDto = exports.OrganizationResponseDto = void 0;
+exports.OrganizationCouponUseResponseDto = exports.OrganizationCouponResponseDto = exports.OrganizationAdHistoryResponseDto = exports.OrganizationCodeResponseDto = exports.OrganizationResponseDto = void 0;
 const swagger_1 = require("@nestjs/swagger");
 class OrganizationResponseDto {
 }
@@ -170,4 +170,47 @@ __decorate([
     (0, swagger_1.ApiProperty)({ description: '등록 일시' }),
     __metadata("design:type", Date)
 ], OrganizationCouponResponseDto.prototype, "createdAt", void 0);
+class OrganizationCouponUseResponseDto {
+}
+exports.OrganizationCouponUseResponseDto = OrganizationCouponUseResponseDto;
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '사용 내역 id' }),
+    __metadata("design:type", Number)
+], OrganizationCouponUseResponseDto.prototype, "id", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '유저 id' }),
+    __metadata("design:type", Number)
+], OrganizationCouponUseResponseDto.prototype, "userId", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '유저 이름', required: false }),
+    __metadata("design:type", String)
+], OrganizationCouponUseResponseDto.prototype, "userName", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '유저 계정', required: false }),
+    __metadata("design:type", String)
+], OrganizationCouponUseResponseDto.prototype, "username", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '업체명', required: false }),
+    __metadata("design:type", String)
+], OrganizationCouponUseResponseDto.prototype, "companyName", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '할인명', required: false }),
+    __metadata("design:type", String)
+], OrganizationCouponUseResponseDto.prototype, "discountName", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '발송 대상 (반경/지역)', required: false }),
+    __metadata("design:type", String)
+], OrganizationCouponUseResponseDto.prototype, "targetLabel", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '대상 수', required: false }),
+    __metadata("design:type", Number)
+], OrganizationCouponUseResponseDto.prototype, "targetCount", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '발송 성공 수', required: false }),
+    __metadata("design:type", Number)
+], OrganizationCouponUseResponseDto.prototype, "successCount", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '사용 일시' }),
+    __metadata("design:type", Date)
+], OrganizationCouponUseResponseDto.prototype, "usedAt", void 0);
 //# sourceMappingURL=organization-response.dto.js.map

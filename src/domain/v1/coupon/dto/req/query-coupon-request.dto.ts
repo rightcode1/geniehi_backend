@@ -11,11 +11,15 @@ export class QueryCouponRequestDto extends PageRequestDto {
   @Transform((params) => Number(params.value))
   companyId?: number;
 
-  @ApiProperty({ description: '상태', enum: ['unused', 'used', 'expired'], required: false })
+  @ApiProperty({
+    description: '상태',
+    enum: ['unused', 'used', 'expired', 'refunded'],
+    required: false,
+  })
   @IsOptional()
   @IsString()
-  @IsIn(['unused', 'used', 'expired'])
-  status?: 'unused' | 'used' | 'expired';
+  @IsIn(['unused', 'used', 'expired', 'refunded'])
+  status?: 'unused' | 'used' | 'expired' | 'refunded';
 
   @ApiProperty({ description: '검색어', required: false })
   @IsOptional()

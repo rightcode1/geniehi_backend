@@ -57,6 +57,15 @@ __decorate([
     __metadata("design:type", String)
 ], SignUpAuthRequestDto.prototype, "provider", void 0);
 __decorate([
+    (0, swagger_1.ApiProperty)({
+        description: 'SNS 액세스 토큰. NAVER 는 필수, KAKAO 는 전달 시 검증(KAKAO_TOKEN_REQUIRED=true 이면 필수)하며, 서버가 SNS 서버에 조회하여 계정 소유자를 검증한다.',
+        required: false,
+    }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], SignUpAuthRequestDto.prototype, "snsAccessToken", void 0);
+__decorate([
     (0, swagger_1.ApiProperty)({ description: '연락처', required: false }),
     (0, class_transformer_1.Transform)(({ value }) => {
         const text = (value ?? '').toString().trim();

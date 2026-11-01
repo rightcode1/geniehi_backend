@@ -6,7 +6,7 @@ import { Company } from '../../company/entities/company.entity';
 export enum AdPaymentTypeEnum {
   /** 단체 코드 회원 (무료) - 더 이상 사용하지 않음, 기존 내역 호환용 */
   ORGANIZATION = 'ORGANIZATION',
-  /** 알림(포인트) 차감 */
+  /** 알림(포인트) 차감 - 더 이상 사용하지 않음, 기존 내역 호환용 */
   POINT = 'POINT',
   /** 쿠폰 사용 */
   COUPON = 'COUPON',

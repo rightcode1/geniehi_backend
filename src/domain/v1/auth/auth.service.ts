@@ -42,6 +42,7 @@ import { S3Utils } from '../../../shared/utils/s3.utils';
 import { OrganizationService } from '../organization/organization.service';
 import { SubscriptionService } from '../subscription/subscription.service';
 import { SubscriptionPlatformEnum } from '../subscription/enum/subscription-platform.enum';
+import { SnsVerifyService } from './sns-verify.service';
 
 @Injectable()
 export class AuthService {
@@ -53,6 +54,7 @@ export class AuthService {
     private readonly mapService: MapService,
     private readonly organizationService: OrganizationService,
     private readonly subscriptionService: SubscriptionService,
+    private readonly snsVerifyService: SnsVerifyService,
   ) {}
 
   /**
@@ -210,18 +212,26 @@ export class AuthService {
    * @param requestDto
    */
   async signUp(requestDto: SignUpAuthRequestDto, user?: CustomJwtPayload) {
-    const queryRunner = this.dataSource.createQueryRunner();
-
-    await queryRunner.connect();
-    await queryRunner.startTransaction();
-
     const isAdmin = user?.role === RoleEnum.ADMIN;
 
     // 공개 API 이므로 관리자 계정은 관리자만 생성할 수 있다.
     if (requestDto.role === RoleEnum.ADMIN && !isAdmin) {
-      await queryRunner.release();
       throw new ForbiddenException('관리자 계정은 생성할 수 없습니다.');
     }
+
+    // SNS 계정 소유자 검증 (관리자에 의한 생성은 생략)
+    if (!isAdmin) {
+      await this.snsVerifyService.assertSnsIdentity(
+        requestDto.provider,
+        requestDto.username,
+        requestDto.snsAccessToken,
+      );
+    }
+
+    const queryRunner = this.dataSource.createQueryRunner();
+
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
 
     try {
       // 인증된 유저인지 체크한다. 단, 테스트 휴대번호일 경우 체크를 생략한다.
@@ -287,6 +297,22 @@ export class AuthService {
     requestDto: SignUpBusinessAuthRequestDto,
     files: Express.MulterS3.File[] = [],
   ) {
+    // SNS 계정 소유자 검증 (실패 시 이미 업로드된 사진은 제거한다)
+    try {
+      await this.snsVerifyService.assertSnsIdentity(
+        requestDto.provider,
+        requestDto.username,
+        requestDto.snsAccessToken,
+      );
+    } catch (err) {
+      if (files.length > 0) {
+        await S3Utils.deleteFiles(files.map((file) => file.key)).catch(
+          (deleteErr) => console.log(deleteErr),
+        );
+      }
+      throw err;
+    }
+
     const queryRunner = this.dataSource.createQueryRunner();
 
     await queryRunner.connect();
@@ -482,6 +508,21 @@ export class AuthService {
       if (!isVerified) {
         throw new UnauthorizedException(
           '아이디 혹은 비밀번호가 일치하지 않습니다.',
+        );
+      }
+
+      /* SNS 계정 소유자 검증 (네이버·카카오 계정은 액세스 토큰으로 검증한다) */
+      if (this.snsVerifyService.supportsVerification(userEntity.provider)) {
+        const prefix = userEntity.provider;
+        if (!userEntity.username.startsWith(prefix)) {
+          throw new UnauthorizedException(
+            '아이디 혹은 비밀번호가 일치하지 않습니다.',
+          );
+        }
+        await this.snsVerifyService.assertSnsIdentity(
+          userEntity.provider,
+          userEntity.username.slice(prefix.length),
+          requestDto.snsAccessToken,
         );
       }
 

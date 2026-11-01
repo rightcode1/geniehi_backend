@@ -17,7 +17,6 @@ import { Discount } from '../discount/entities/discount.entity';
 import { Area } from '../area/entities/area.entity';
 import { RegionAdRequestDto } from './dto/req/region-ad-request.dto';
 import { RegionAdPreviewResponseDto } from './dto/res/region-ad-preview-response.dto';
-import { Point } from '../point/entities/point.entity';
 import { UpdateNotificationTokenLocationRequestDto } from './dto/req/update-notification-token-location-request.dto';
 import { Coupon } from '../coupon/entities/coupon.entity';
 import { User } from '../user/entities/user.entity';
@@ -31,14 +30,13 @@ export declare class NotificationTokenService {
     private readonly notificationLogRepository;
     private readonly discountRepository;
     private readonly areaRepository;
-    private readonly pointRepository;
     private readonly couponRepository;
     private readonly userRepository;
     private readonly adSendHistoryRepository;
     private readonly firebaseAdminService;
     private readonly subscriptionService;
     private readonly organizationService;
-    constructor(notificationTokenRepository: Repository<NotificationToken>, regionSettingRepository: Repository<NotificationTokenRegionSetting>, interestRepository: Repository<Interest>, notificationLogRepository: Repository<NotificationLog>, discountRepository: Repository<Discount>, areaRepository: Repository<Area>, pointRepository: Repository<Point>, couponRepository: Repository<Coupon>, userRepository: Repository<User>, adSendHistoryRepository: Repository<AdSendHistory>, firebaseAdminService: FirebaseAdminService, subscriptionService: SubscriptionService, organizationService: OrganizationService);
+    constructor(notificationTokenRepository: Repository<NotificationToken>, regionSettingRepository: Repository<NotificationTokenRegionSetting>, interestRepository: Repository<Interest>, notificationLogRepository: Repository<NotificationLog>, discountRepository: Repository<Discount>, areaRepository: Repository<Area>, couponRepository: Repository<Coupon>, userRepository: Repository<User>, adSendHistoryRepository: Repository<AdSendHistory>, firebaseAdminService: FirebaseAdminService, subscriptionService: SubscriptionService, organizationService: OrganizationService);
     private syncInterestTokenBindings;
     private syncNotificationSettingsFromPreviousToken;
     create(requestDto: CreateNotificationTokenRequestDto, user?: CustomJwtPayload): Promise<ResponseDto<NotificationTokenResponseDto>>;
@@ -79,7 +77,6 @@ export declare class NotificationTokenService {
     private _validateCouponIfRequested;
     previewRegionAd(dto: RegionAdRequestDto): Promise<ResponseDto<RegionAdPreviewResponseDto>>;
     private _resolveAdSender;
-    private _getRemainHeartCount;
     private _regionAdTargetLabel;
     sendRegionAd(dto: RegionAdRequestDto, userId: number): Promise<ResponseDto<SendPushResponseDto>>;
 }

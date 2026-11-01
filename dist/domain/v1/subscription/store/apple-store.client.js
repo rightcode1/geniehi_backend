@@ -104,6 +104,49 @@ let AppleStoreClient = AppleStoreClient_1 = class AppleStoreClient {
         }
         throw new common_1.BadRequestException('애플 결제 정보를 확인할 수 없습니다.');
     }
+    async getProductPurchase(transactionId) {
+        const { clients, verifiers } = this.init();
+        for (const env of [app_store_server_library_1.Environment.PRODUCTION, app_store_server_library_1.Environment.SANDBOX]) {
+            try {
+                const { signedTransactionInfo } = await clients
+                    .get(env)
+                    .getTransactionInfo(transactionId);
+                if (!signedTransactionInfo) {
+                    throw new common_1.BadRequestException('애플 거래 정보가 없습니다.');
+                }
+                const transaction = await verifiers
+                    .get(env)
+                    .verifyAndDecodeTransaction(signedTransactionInfo);
+                if (transaction.type !== app_store_server_library_1.Type.CONSUMABLE) {
+                    throw new common_1.BadRequestException('소모성 상품 거래가 아닙니다.');
+                }
+                if (transaction.revocationDate) {
+                    throw new common_1.BadRequestException('환불되었거나 취소된 거래입니다.');
+                }
+                if (!transaction.productId || !transaction.transactionId) {
+                    throw new common_1.BadRequestException('애플 거래 정보가 올바르지 않습니다.');
+                }
+                return {
+                    productId: transaction.productId,
+                    transactionKey: transaction.transactionId,
+                    environment: String(transaction.environment ?? env),
+                };
+            }
+            catch (err) {
+                if (env === app_store_server_library_1.Environment.PRODUCTION &&
+                    err instanceof app_store_server_library_1.APIException &&
+                    err.apiError === TRANSACTION_ID_NOT_FOUND) {
+                    continue;
+                }
+                if (err instanceof app_store_server_library_1.APIException) {
+                    this.logger.warn(`App Store API 오류: env=${env} status=${err.httpStatusCode} apiError=${err.apiError} ${err.errorMessage}`);
+                    throw new common_1.BadRequestException('애플 결제 정보를 확인할 수 없습니다.');
+                }
+                throw err;
+            }
+        }
+        throw new common_1.BadRequestException('애플 결제 정보를 확인할 수 없습니다.');
+    }
     async getSubscriptionStateIn(env, client, transactionId) {
         const verifier = this.verifiers.get(env);
         const { signedTransactionInfo } = await client.getTransactionInfo(transactionId);
@@ -169,7 +212,11 @@ let AppleStoreClient = AppleStoreClient_1 = class AppleStoreClient {
                 const transaction = signedTransactionInfo
                     ? await verifier.verifyAndDecodeTransaction(signedTransactionInfo)
                     : undefined;
-                return { notification, transactionId: transaction?.transactionId };
+                return {
+                    notification,
+                    transactionId: transaction?.transactionId,
+                    isConsumable: transaction?.type === app_store_server_library_1.Type.CONSUMABLE,
+                };
             }
             catch (err) {
                 if (env === app_store_server_library_1.Environment.SANDBOX) {

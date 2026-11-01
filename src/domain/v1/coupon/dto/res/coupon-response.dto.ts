@@ -4,6 +4,8 @@ import { Expose, Type } from 'class-transformer';
 import { BaseResponseDto } from '../../../../../shared/dto/base-response.dto';
 import { CompanyResponseDto } from '../../../company/dto/res/company-response.dto';
 
+export type CouponStatus = '사용전' | '사용완료' | '기간 만료' | '환불';
+
 export class CouponResponseDto extends BaseResponseDto {
   @ApiProperty({ description: '고유키' })
   @Expose()
@@ -46,7 +48,25 @@ export class CouponResponseDto extends BaseResponseDto {
   @Expose()
   usedAt?: Date | null;
 
+  @ApiProperty({
+    description: '구매 금액 (관리자 발급이면 null)',
+    required: false,
+  })
+  @Expose()
+  price?: number | null;
+
+  @ApiProperty({
+    description: '인앱 상품 id (관리자 발급이면 null)',
+    required: false,
+  })
+  @Expose()
+  productId?: string | null;
+
+  @ApiProperty({ description: '환불일', required: false })
+  @Expose()
+  refundedAt?: Date | null;
+
   @ApiProperty({ description: '상태' })
   @Expose()
-  status: '사용전' | '사용완료' | '기간 만료';
+  status: CouponStatus;
 }

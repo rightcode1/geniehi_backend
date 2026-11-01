@@ -8,10 +8,13 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash } from 'crypto';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, IsNull, Repository } from 'typeorm';
+import { NotificationTypeV2 } from '@apple/app-store-server-library';
+import { Coupon } from '../coupon/entities/coupon.entity';
 import { ResponseDto } from '../../../shared/dto/response.dto';
 import { CustomJwtPayload } from '../../../shared/interface/jwt-payload.interface';
 import { Subscription } from './entities/subscription.entity';
+import { SubscriptionPayment } from './entities/subscription-payment.entity';
 import { SubscriptionPlatformEnum } from './enum/subscription-platform.enum';
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
@@ -31,7 +34,19 @@ interface GoogleNotificationPayload {
     notificationType?: number;
     purchaseToken?: string;
   };
+  voidedPurchaseNotification?: {
+    purchaseToken?: string;
+    orderId?: string;
+    /** 1: 구독, 2: 일회성 상품 */
+    productType?: number;
+  };
 }
+
+/** 구글 무효화 구매 알림의 일회성 상품 타입 */
+const GOOGLE_PRODUCT_TYPE_ONE_TIME = 2;
+
+/** 회비(월 구독) 금액. 스토어 API 가 금액을 주지 않아 결제 내역에는 이 값을 기록한다. */
+const DEFAULT_SUBSCRIPTION_PRICE = 40000;
 
 /** 판매 중인 구독 상품 id (콤마 구분). 스토어 콘솔의 상품 id 와 일치해야 한다. */
 const DEFAULT_PRODUCT_IDS = 'jikhalsi_membership_monthly';
@@ -43,6 +58,10 @@ export class SubscriptionService {
   constructor(
     @InjectRepository(Subscription)
     private readonly subscriptionRepository: Repository<Subscription>,
+    @InjectRepository(SubscriptionPayment)
+    private readonly paymentRepository: Repository<SubscriptionPayment>,
+    @InjectRepository(Coupon)
+    private readonly couponRepository: Repository<Coupon>,
     private readonly appleStoreClient: AppleStoreClient,
     private readonly googlePlayClient: GooglePlayClient,
   ) {}
@@ -217,13 +236,21 @@ export class SubscriptionService {
    * App Store Server Notifications V2
    */
   async handleAppleNotification(signedPayload: string) {
-    const { notification, transactionId } =
+    const { notification, transactionId, isConsumable } =
       await this.appleStoreClient.decodeNotification(signedPayload);
     this.logger.log(
       `애플 알림: ${notification.notificationType}/${notification.subtype ?? '-'} transactionId=${transactionId ?? '-'}`,
     );
 
     if (!transactionId) return new ResponseDto();
+
+    // 소모성 상품(반경 쿠폰): 애플에서 환불되면 쿠폰을 환불 처리해 광고에 쓰지 못하게 한다.
+    if (isConsumable) {
+      if (notification.notificationType === NotificationTypeV2.REFUND) {
+        await this.markCouponRefundedByStore(transactionId, '애플 환불');
+      }
+      return new ResponseDto();
+    }
 
     const state =
       await this.appleStoreClient.getSubscriptionState(transactionId);
@@ -254,6 +281,23 @@ export class SubscriptionService {
       ) as GoogleNotificationPayload;
     } catch {
       throw new BadRequestException('알림 데이터를 해석할 수 없습니다.');
+    }
+
+    // 환불/취소된 구매 (Play Console 에서 '무효화된 구매 알림'을 켜야 온다)
+    const voided = payload.voidedPurchaseNotification;
+    if (
+      voided?.orderId &&
+      payload.packageName === this.googlePlayClient.packageName
+    ) {
+      this.logger.log(
+        `구글 환불 알림: orderId=${voided.orderId} productType=${voided.productType ?? '-'}`,
+      );
+      if (voided.productType === GOOGLE_PRODUCT_TYPE_ONE_TIME) {
+        await this.markCouponRefundedByStore(voided.orderId, '구글 환불');
+      } else {
+        await this.markPaymentRefundedByStore(voided.orderId, '구글 환불');
+      }
+      return new ResponseDto();
     }
 
     const purchaseToken = payload.subscriptionNotification?.purchaseToken;
@@ -297,6 +341,15 @@ export class SubscriptionService {
     }
   }
 
+  /** 스토어에서 구독 상태를 다시 조회해 반영한다. (관리자 환불 후 등) */
+  async refreshById(subscriptionId: number) {
+    const subscription = await this.subscriptionRepository.findOneBy({
+      id: subscriptionId,
+    });
+    if (!subscription) return null;
+    return this.refresh(subscription);
+  }
+
   private async refresh(subscription: Subscription) {
     const state =
       subscription.platform === SubscriptionPlatformEnum.IOS
@@ -331,6 +384,7 @@ export class SubscriptionService {
       environment: state.environment,
     });
     const saved = await repository.save(entity);
+    await this.recordPayment(saved, state, manager);
 
     // 구글 재구독/업그레이드 시 이전 구매 토큰은 더 이상 유효하지 않다.
     if (state.linkedStoreKey) {
@@ -341,6 +395,80 @@ export class SubscriptionService {
     }
 
     return saved;
+  }
+
+  /** 스토어에서 환불된 반경 쿠폰을 환불 처리한다. (이미 사용한 쿠폰도 기록은 남긴다) */
+  private async markCouponRefundedByStore(purchaseId: string, reason: string) {
+    const result = await this.couponRepository.update(
+      { purchaseId, refundedAt: IsNull() },
+      { refundedAt: new Date(), refundReason: reason },
+    );
+    if (result.affected) {
+      this.logger.log(`쿠폰 스토어 환불 반영: purchaseId=${purchaseId}`);
+    }
+  }
+
+  /** 스토어에서 환불된 회비 결제를 환불 처리한다. */
+  private async markPaymentRefundedByStore(
+    transactionId: string,
+    reason: string,
+  ) {
+    await this.paymentRepository.update(
+      { transactionId, refundedAt: IsNull() },
+      { refundedAt: new Date(), refundReason: reason },
+    );
+  }
+
+  /**
+   * 회비 결제 내역 기록. 새 거래 id(첫 결제/갱신)를 처음 보면 1행 추가하고,
+   * 스토어에서 환불/취소(REVOKED)되면 해당 거래를 환불로 표시한다.
+   */
+  private async recordPayment(
+    subscription: Subscription,
+    state: StoreSubscriptionState,
+    manager?: EntityManager,
+  ) {
+    const transactionId = state.latestTransactionId;
+    if (!transactionId || state.status === SubscriptionStatusEnum.PENDING) {
+      return;
+    }
+    const repository = manager
+      ? manager.getRepository(SubscriptionPayment)
+      : this.paymentRepository;
+
+    const existing = await repository.findOneBy({ transactionId });
+    if (!existing) {
+      if (state.status === SubscriptionStatusEnum.REVOKED) return;
+      await repository
+        .createQueryBuilder()
+        .insert()
+        .values({
+          subscriptionId: subscription.id,
+          userId: subscription.userId,
+          platform: state.platform,
+          productId: state.productId,
+          transactionId,
+          amount: Number(
+            process.env.SUBSCRIPTION_PRICE ?? DEFAULT_SUBSCRIPTION_PRICE,
+          ),
+          paidAt: new Date(),
+          periodEndAt: state.expiresAt ?? null,
+          environment: state.environment ?? null,
+        })
+        // 동시에 들어온 알림/검증 요청으로 중복 기록되지 않게 한다.
+        .orIgnore()
+        .execute();
+      return;
+    }
+
+    if (
+      state.status === SubscriptionStatusEnum.REVOKED &&
+      !existing.refundedAt
+    ) {
+      existing.refundedAt = new Date();
+      existing.refundReason = existing.refundReason ?? '스토어 환불/취소';
+      await repository.save(existing);
+    }
   }
 
   private toResponse(

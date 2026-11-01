@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { SubscriptionPlatformEnum } from '../enum/subscription-platform.enum';
 import { SubscriptionStatusEnum } from '../enum/subscription-status.enum';
+import { StoreProductPurchase } from './store-product-purchase';
 import { StoreSubscriptionState } from './store-subscription-state';
 
 /**
@@ -115,6 +116,62 @@ export class GooglePlayClient {
         undefined,
       linkedStoreKey: purchase.linkedPurchaseToken ?? undefined,
     };
+  }
+
+  /**
+   * 소모성 인앱 상품 구매를 확인한다. (반경 쿠폰)
+   * 결제 완료(purchaseState=0) 상태가 아니면 예외. consume 은 앱에서 쿠폰 발급 후 처리한다.
+   */
+  async getProductPurchase(
+    productId: string,
+    purchaseToken: string,
+  ): Promise<StoreProductPurchase> {
+    const publisher = this.init();
+
+    let purchase: androidpublisher_v3.Schema$ProductPurchase;
+    try {
+      const res = await publisher.purchases.products.get({
+        packageName: this.packageName,
+        productId,
+        token: purchaseToken,
+      });
+      purchase = res.data;
+    } catch (err) {
+      this.logger.warn(`Google Play API 오류: ${String(err)}`);
+      throw new BadRequestException('구글 결제 정보를 확인할 수 없습니다.');
+    }
+
+    // 0: 구매 완료, 1: 취소, 2: 대기
+    if (purchase.purchaseState !== 0) {
+      throw new BadRequestException('결제가 완료되지 않은 구매입니다.');
+    }
+
+    return {
+      productId: purchase.productId ?? productId,
+      // 주문 번호가 없으면(일부 테스트 구매) 구매 토큰을 거래 키로 쓴다.
+      transactionKey: purchase.orderId || purchaseToken,
+      environment: purchase.purchaseType === 0 ? 'Test' : 'Production',
+    };
+  }
+
+  /**
+   * 주문 환불 (구독/인앱 상품 공통). revoke=true 면 구독은 즉시 해지된다.
+   * 3년이 지난 주문은 환불할 수 없다.
+   */
+  async refundOrder(orderId: string, revoke: boolean) {
+    const publisher = this.init();
+    try {
+      await publisher.orders.refund({
+        packageName: this.packageName,
+        orderId,
+        revoke,
+      });
+    } catch (err) {
+      this.logger.warn(`구글 환불 실패: orderId=${orderId} ${String(err)}`);
+      throw new BadRequestException(
+        `구글 환불에 실패했습니다. Play Console 에서 직접 처리해주세요. (${orderId})`,
+      );
+    }
   }
 
   private toStatus(

@@ -25,7 +25,6 @@ import { Discount } from '../discount/entities/discount.entity';
 import { Area } from '../area/entities/area.entity';
 import { RegionAdRequestDto } from './dto/req/region-ad-request.dto';
 import { RegionAdPreviewResponseDto } from './dto/res/region-ad-preview-response.dto';
-import { Point } from '../point/entities/point.entity';
 import { UpdateNotificationTokenLocationRequestDto } from './dto/req/update-notification-token-location-request.dto';
 import { Coupon } from '../coupon/entities/coupon.entity';
 import { User } from '../user/entities/user.entity';
@@ -51,8 +50,6 @@ export class NotificationTokenService {
     private readonly discountRepository: Repository<Discount>,
     @InjectRepository(Area)
     private readonly areaRepository: Repository<Area>,
-    @InjectRepository(Point)
-    private readonly pointRepository: Repository<Point>,
     @InjectRepository(Coupon)
     private readonly couponRepository: Repository<Coupon>,
     @InjectRepository(User)
@@ -1160,6 +1157,9 @@ export class NotificationTokenService {
     if (coupon.companyId !== discount.companyId) {
       throw new BadRequestException('해당 할인 업체의 쿠폰이 아닙니다.');
     }
+    if (coupon.refundedAt) {
+      throw new BadRequestException('환불된 쿠폰입니다.');
+    }
     if (coupon.usedAt) {
       throw new BadRequestException('이미 사용된 쿠폰입니다.');
     }
@@ -1197,7 +1197,7 @@ export class NotificationTokenService {
 
   /**
    * 손님 불러오기 이용 권한 확인: 단체 코드 등록 또는 구독 중이어야 한다.
-   * 단체/구독은 가맹 비용이므로 손님 불러오기는 별도로 알림(포인트) 또는 쿠폰이 필요하다.
+   * 단체/구독은 가맹 비용이므로 손님 불러오기는 별도로 반경 쿠폰(구매 또는 단체 쿠폰)이 필요하다.
    */
   private async _resolveAdSender(userId: number) {
     const user = await this.userRepository.findOneBy({ id: userId });
@@ -1215,19 +1215,6 @@ export class NotificationTokenService {
     );
   }
 
-  /** 남은 알림(포인트) 수: 적립 합계 - 사용 합계 */
-  private async _getRemainHeartCount(userId: number) {
-    const row = await this.pointRepository
-      .createQueryBuilder('point')
-      .select(
-        "COALESCE(SUM(CASE WHEN point.status = '적립' THEN point.heartCount WHEN point.status = '사용' THEN -point.heartCount ELSE 0 END), 0)",
-        'remain',
-      )
-      .where('point.userId = :userId', { userId })
-      .getRawOne<{ remain: string | number }>();
-    return Number(row?.remain ?? 0);
-  }
-
   private _regionAdTargetLabel(dto: RegionAdRequestDto, regions: string[]) {
     if (dto.adType === 'dong') {
       return regions.length > 0 ? regions.join(', ') : '-';
@@ -1237,6 +1224,17 @@ export class NotificationTokenService {
   }
 
   async sendRegionAd(dto: RegionAdRequestDto, userId: number) {
+    // 손님 불러오기는 반경 쿠폰으로만 발송한다. (동 지정 광고와 포인트 차감 방식은 없앴다)
+    if (dto.adType !== 'radius') {
+      throw new BadRequestException(
+        '동 지정 광고는 더 이상 지원하지 않습니다. 반경 쿠폰으로 발송해주세요.',
+      );
+    }
+    if (!dto.couponId && !dto.organizationCouponId) {
+      throw new BadRequestException(
+        '사용할 쿠폰을 선택해주세요. 쿠폰은 결제하기에서 구매할 수 있습니다.',
+      );
+    }
     const sender = await this._resolveAdSender(userId);
     const res = await this._buildRegionAdTargets(dto);
     const tokens = res.tokens;
@@ -1255,16 +1253,6 @@ export class NotificationTokenService {
           },
         )
       : null;
-
-    if (
-      !coupon &&
-      !organizationCoupon &&
-      (await this._getRemainHeartCount(userId)) < 1
-    ) {
-      throw new BadRequestException(
-        '남은 알림이 부족합니다. 알림을 충전하거나 쿠폰을 사용해주세요.',
-      );
-    }
 
     if (tokens.length === 0) {
       await this.notificationLogRepository.save({
@@ -1329,9 +1317,7 @@ export class NotificationTokenService {
 
     const paymentType = coupon
       ? AdPaymentTypeEnum.COUPON
-      : organizationCoupon
-        ? AdPaymentTypeEnum.ORGANIZATION_COUPON
-        : AdPaymentTypeEnum.POINT;
+      : AdPaymentTypeEnum.ORGANIZATION_COUPON;
 
     const history = await this.adSendHistoryRepository.save(
       this.adSendHistoryRepository.create({
@@ -1353,18 +1339,6 @@ export class NotificationTokenService {
         organizationCouponUse.id,
         history.id,
       );
-    }
-
-    // 쿠폰 사용 시에는 알림(포인트)을 차감하지 않는다.
-    if (paymentType === AdPaymentTypeEnum.POINT) {
-      const regionName = res.regions[0] ?? '광고';
-      const point = this.pointRepository.create({
-        userId,
-        title: `${regionName} 광고 사용`,
-        heartCount: 1,
-        status: '사용',
-      });
-      await this.pointRepository.save(point);
     }
 
     return new ResponseDto(

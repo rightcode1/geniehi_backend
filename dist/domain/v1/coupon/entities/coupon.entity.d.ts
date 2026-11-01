@@ -10,4 +10,12 @@ export declare class Coupon extends CustomBaseEntity {
     startAt: Date;
     endAt: Date;
     usedAt?: Date | null;
+    userId?: number | null;
+    price?: number | null;
+    productId?: string | null;
+    purchaseId?: string | null;
+    platform?: string | null;
+    environment?: string | null;
+    refundedAt?: Date | null;
+    refundReason?: string | null;
 }

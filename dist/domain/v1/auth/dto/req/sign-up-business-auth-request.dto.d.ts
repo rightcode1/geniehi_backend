@@ -5,6 +5,7 @@ import { User } from '../../../user/entities/user.entity';
 export declare class SignUpBusinessAuthRequestDto {
     readonly username: string;
     readonly provider: SnsTypeEnum;
+    readonly snsAccessToken?: string;
     readonly gender: UserGenderEnum;
     readonly name?: string;
     readonly tel?: string;

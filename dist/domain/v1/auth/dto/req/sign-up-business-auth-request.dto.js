@@ -59,6 +59,15 @@ __decorate([
     __metadata("design:type", String)
 ], SignUpBusinessAuthRequestDto.prototype, "provider", void 0);
 __decorate([
+    (0, swagger_1.ApiProperty)({
+        description: 'SNS 액세스 토큰. NAVER 는 필수, KAKAO 는 전달 시 검증(KAKAO_TOKEN_REQUIRED=true 이면 필수)하며, 서버가 SNS 서버에 조회하여 계정 소유자를 검증한다.',
+        required: false,
+    }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], SignUpBusinessAuthRequestDto.prototype, "snsAccessToken", void 0);
+__decorate([
     (0, swagger_1.ApiProperty)({ description: '성별', enum: user_gender_enum_1.UserGenderEnum }),
     (0, class_validator_1.IsEnum)(user_gender_enum_1.UserGenderEnum),
     __metadata("design:type", String)

@@ -20,13 +20,21 @@ const class_transformer_1 = require("class-transformer");
 const response_dto_1 = require("../../../shared/dto/response.dto");
 const company_entity_1 = require("../company/entities/company.entity");
 const coupon_entity_1 = require("./entities/coupon.entity");
+const purchase_coupon_request_dto_1 = require("./dto/req/purchase-coupon-request.dto");
+const subscription_platform_enum_1 = require("../subscription/enum/subscription-platform.enum");
+const apple_store_client_1 = require("../subscription/store/apple-store.client");
+const google_play_client_1 = require("../subscription/store/google-play.client");
 const coupon_response_dto_1 = require("./dto/res/coupon-response.dto");
 let CouponService = class CouponService {
-    constructor(couponRepository, companyRepository) {
+    constructor(couponRepository, companyRepository, appleStoreClient, googlePlayClient) {
         this.couponRepository = couponRepository;
         this.companyRepository = companyRepository;
+        this.appleStoreClient = appleStoreClient;
+        this.googlePlayClient = googlePlayClient;
     }
     statusOf(coupon) {
+        if (coupon.refundedAt)
+            return '환불';
         if (coupon.usedAt)
             return '사용완료';
         if (new Date(coupon.endAt).getTime() < Date.now())
@@ -43,7 +51,9 @@ let CouponService = class CouponService {
         if (dto.endAt < dto.startAt) {
             throw new common_1.BadRequestException('마감일은 시작일 이후여야 합니다.');
         }
-        const company = await this.companyRepository.findOneBy({ id: dto.companyId });
+        const company = await this.companyRepository.findOneBy({
+            id: dto.companyId,
+        });
         if (!company) {
             throw new common_1.NotFoundException(`업체를 찾을 수 없습니다. companyId=${dto.companyId}`);
         }
@@ -56,7 +66,73 @@ let CouponService = class CouponService {
             excludeExtraneousValues: true,
         }));
     }
-    async findAll(query) {
+    async purchase(userId, dto) {
+        const verified = dto.platform === subscription_platform_enum_1.SubscriptionPlatformEnum.IOS
+            ? await this.appleStoreClient.getProductPurchase(dto.transactionId)
+            : await this.googlePlayClient.getProductPurchase(dto.productId, dto.purchaseToken);
+        if (!(0, purchase_coupon_request_dto_1.isCouponProductId)(verified.productId)) {
+            throw new common_1.BadRequestException('쿠폰 상품이 아닙니다.');
+        }
+        const existing = await this.couponRepository.findOne({
+            where: { purchaseId: verified.transactionKey },
+            relations: { company: true },
+        });
+        if (existing) {
+            if (existing.userId !== userId) {
+                throw new common_1.BadRequestException('이미 처리된 결제입니다.');
+            }
+            return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(coupon_response_dto_1.CouponResponseDto, this.toResponse(existing), {
+                excludeExtraneousValues: true,
+            }));
+        }
+        const company = dto.companyId
+            ? await this.companyRepository.findOneBy({ id: dto.companyId, userId })
+            : await this.companyRepository.findOne({
+                where: { userId },
+                order: { id: 'ASC' },
+            });
+        if (!company) {
+            throw new common_1.BadRequestException('쿠폰을 받을 내 업체가 없습니다. 업체를 먼저 등록해주세요.');
+        }
+        const product = purchase_coupon_request_dto_1.COUPON_PRODUCTS[verified.productId];
+        const startAt = new Date();
+        const endAt = new Date(startAt);
+        endAt.setMonth(endAt.getMonth() + purchase_coupon_request_dto_1.PURCHASED_COUPON_VALID_MONTHS);
+        const saved = await this.couponRepository.save(this.couponRepository.create({
+            companyId: company.id,
+            name: `${product.distanceKm}km 반경 쿠폰`,
+            type: `${product.distanceKm}km`,
+            distanceKm: product.distanceKm,
+            isNationwide: false,
+            startAt,
+            endAt,
+            userId,
+            price: product.price,
+            productId: verified.productId,
+            purchaseId: verified.transactionKey,
+            platform: dto.platform,
+            environment: verified.environment,
+        }));
+        saved.company = company;
+        return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(coupon_response_dto_1.CouponResponseDto, this.toResponse(saved), {
+            excludeExtraneousValues: true,
+        }));
+    }
+    async findMine(userId, query) {
+        const companies = await this.companyRepository.find({
+            where: { userId },
+            select: { id: true },
+        });
+        if (companies.length === 0) {
+            return new response_dto_1.ResponseDto([], query.getMeta(0));
+        }
+        const companyIds = companies.map((c) => c.id);
+        if (query.companyId && !companyIds.includes(Number(query.companyId))) {
+            throw new common_1.BadRequestException('내 업체가 아닙니다.');
+        }
+        return this.findAll(query, query.companyId ? undefined : companyIds);
+    }
+    async findAll(query, companyIds) {
         const { skip, take } = query.getPagingProps();
         const qb = this.couponRepository
             .createQueryBuilder('coupon')
@@ -65,27 +141,37 @@ let CouponService = class CouponService {
             .take(take)
             .orderBy('coupon.id', 'DESC');
         if (query.companyId) {
-            qb.andWhere('coupon.companyId = :companyId', { companyId: query.companyId });
+            qb.andWhere('coupon.companyId = :companyId', {
+                companyId: query.companyId,
+            });
+        }
+        else if (companyIds) {
+            qb.andWhere('coupon.companyId IN (:...companyIds)', { companyIds });
         }
         if (query.search?.trim()) {
             qb.andWhere(new typeorm_2.Brackets((sub) => {
                 sub
                     .where('coupon.name LIKE :search', { search: `%${query.search}%` })
-                    .orWhere('company.name LIKE :search', { search: `%${query.search}%` });
+                    .orWhere('company.name LIKE :search', {
+                    search: `%${query.search}%`,
+                });
             }));
         }
         if (query.status === 'unused') {
-            qb.andWhere('coupon.usedAt IS NULL').andWhere('coupon.endAt >= :now', {
-                now: new Date(),
-            });
+            qb.andWhere('coupon.usedAt IS NULL')
+                .andWhere('coupon.refundedAt IS NULL')
+                .andWhere('coupon.endAt >= :now', { now: new Date() });
         }
         else if (query.status === 'used') {
             qb.andWhere('coupon.usedAt IS NOT NULL');
         }
         else if (query.status === 'expired') {
-            qb.andWhere('coupon.usedAt IS NULL').andWhere('coupon.endAt < :now', {
-                now: new Date(),
-            });
+            qb.andWhere('coupon.usedAt IS NULL')
+                .andWhere('coupon.refundedAt IS NULL')
+                .andWhere('coupon.endAt < :now', { now: new Date() });
+        }
+        else if (query.status === 'refunded') {
+            qb.andWhere('coupon.refundedAt IS NOT NULL');
         }
         const [entities, totalCount] = await qb.getManyAndCount();
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(coupon_response_dto_1.CouponResponseDto, entities.map((entity) => this.toResponse(entity)), { excludeExtraneousValues: true }), query.getMeta(totalCount));
@@ -110,6 +196,9 @@ let CouponService = class CouponService {
             throw new common_1.NotFoundException(`쿠폰을 찾을 수 없습니다. id=${id}`);
         if (companyId && entity.companyId !== companyId) {
             throw new common_1.BadRequestException('해당 업체의 쿠폰이 아닙니다.');
+        }
+        if (entity.refundedAt) {
+            throw new common_1.BadRequestException('환불된 쿠폰입니다.');
         }
         if (entity.usedAt)
             throw new common_1.BadRequestException('이미 사용된 쿠폰입니다.');
@@ -138,6 +227,8 @@ exports.CouponService = CouponService = __decorate([
     __param(0, (0, typeorm_1.InjectRepository)(coupon_entity_1.Coupon)),
     __param(1, (0, typeorm_1.InjectRepository)(company_entity_1.Company)),
     __metadata("design:paramtypes", [typeorm_2.Repository,
-        typeorm_2.Repository])
+        typeorm_2.Repository,
+        apple_store_client_1.AppleStoreClient,
+        google_play_client_1.GooglePlayClient])
 ], CouponService);
 //# sourceMappingURL=coupon.service.js.map

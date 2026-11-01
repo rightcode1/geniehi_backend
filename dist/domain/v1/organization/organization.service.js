@@ -115,6 +115,38 @@ let OrganizationService = class OrganizationService {
             usedUserCount: usedCounts.get(c.id)?.userCount ?? 0,
         })), queries.getMeta(totalCount));
     }
+    async findCouponUses(id, couponId, queries) {
+        const exists = await this.organizationCouponRepository.exists({
+            where: { id: couponId, organizationId: id },
+            withDeleted: true,
+        });
+        if (!exists) {
+            throw new common_1.NotFoundException(`단체 쿠폰을 찾을 수 없습니다. id=${couponId}`);
+        }
+        const [uses, totalCount] = await this.organizationCouponUseRepository
+            .createQueryBuilder('couponUse')
+            .leftJoinAndSelect('couponUse.user', 'user')
+            .leftJoinAndSelect('couponUse.adSendHistory', 'history')
+            .leftJoinAndSelect('history.company', 'company')
+            .where('couponUse.organizationCouponId = :couponId', { couponId })
+            .orderBy('couponUse.id', 'DESC')
+            .skip(queries.getPagingProps().skip)
+            .take(queries.getPagingProps().take)
+            .getManyAndCount();
+        const data = uses.map((u) => ({
+            id: u.id,
+            userId: u.userId,
+            userName: u.user?.name,
+            username: u.user?.username,
+            companyName: u.adSendHistory?.company?.name,
+            discountName: u.adSendHistory?.discountName,
+            targetLabel: u.adSendHistory?.targetLabel,
+            targetCount: u.adSendHistory?.targetCount,
+            successCount: u.adSendHistory?.successCount,
+            usedAt: u.createdAt,
+        }));
+        return new response_dto_1.ResponseDto(data, queries.getMeta(totalCount));
+    }
     async removeCoupon(id, couponId) {
         const coupon = await this.organizationCouponRepository.findOneBy({
             id: couponId,
@@ -200,6 +232,11 @@ let OrganizationService = class OrganizationService {
                 organizationCouponId: couponId,
                 userId,
             }));
+        });
+    }
+    async linkCouponUseHistory(useId, adSendHistoryId) {
+        await this.organizationCouponUseRepository.update(useId, {
+            adSendHistoryId,
         });
     }
     async cancelCouponUse(use) {

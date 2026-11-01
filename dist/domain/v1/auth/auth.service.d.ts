@@ -20,6 +20,7 @@ import { SignUpBusinessAuthRequestDto } from './dto/req/sign-up-business-auth-re
 import { MapService } from '../map/map.service';
 import { OrganizationService } from '../organization/organization.service';
 import { SubscriptionService } from '../subscription/subscription.service';
+import { SnsVerifyService } from './sns-verify.service';
 export declare class AuthService {
     private readonly dataSource;
     private readonly jwtService;
@@ -27,7 +28,8 @@ export declare class AuthService {
     private readonly mapService;
     private readonly organizationService;
     private readonly subscriptionService;
-    constructor(dataSource: DataSource, jwtService: JwtService, notificationTokenRepository: Repository<NotificationToken>, mapService: MapService, organizationService: OrganizationService, subscriptionService: SubscriptionService);
+    private readonly snsVerifyService;
+    constructor(dataSource: DataSource, jwtService: JwtService, notificationTokenRepository: Repository<NotificationToken>, mapService: MapService, organizationService: OrganizationService, subscriptionService: SubscriptionService, snsVerifyService: SnsVerifyService);
     certCodeSend(requestDto: CertCodeSendAuthRequestDto): Promise<ResponseDto<unknown> | undefined>;
     certCodeConfirm(requestDto: CertCodeConfirmAuthRequestDto): Promise<true | ResponseDto<unknown>>;
     checkUsername(username: string): Promise<boolean>;

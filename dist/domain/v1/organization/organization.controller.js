@@ -63,6 +63,9 @@ let OrganizationController = class OrganizationController {
     createCoupon(id, requestDto) {
         return this.organizationService.createCoupon(id, requestDto);
     }
+    findCouponUses(id, couponId, queries) {
+        return this.organizationService.findCouponUses(id, couponId, queries);
+    }
     removeCoupon(id, couponId) {
         return this.organizationService.removeCoupon(id, couponId);
     }
@@ -195,6 +198,21 @@ __decorate([
     __metadata("design:paramtypes", [Number, create_organization_coupon_request_dto_1.CreateOrganizationCouponRequestDto]),
     __metadata("design:returntype", void 0)
 ], OrganizationController.prototype, "createCoupon", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[ADMIN] 단체 쿠폰 사용 현황',
+        description: '쿠폰을 사용한 회원과 손님 불러오기 발송 내용을 조회한다.',
+    }),
+    (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(organization_response_dto_1.OrganizationCouponUseResponseDto, true),
+    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.ADMIN),
+    (0, common_1.Get)(':id/coupons/:couponId/uses'),
+    __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
+    __param(1, (0, common_1.Param)('couponId', common_1.ParseIntPipe)),
+    __param(2, (0, common_1.Query)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Number, Number, query_organization_coupon_request_dto_1.QueryOrganizationCouponUseRequestDto]),
+    __metadata("design:returntype", void 0)
+], OrganizationController.prototype, "findCouponUses", null);
 __decorate([
     (0, swagger_1.ApiOperation)({ summary: '[ADMIN] 단체 쿠폰 삭제' }),
     (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(organization_response_dto_1.OrganizationCouponResponseDto),

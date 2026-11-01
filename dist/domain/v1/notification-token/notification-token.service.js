@@ -29,21 +29,19 @@ const notification_log_entity_1 = require("../notification-log/entities/notifica
 const discount_entity_1 = require("../discount/entities/discount.entity");
 const area_entity_1 = require("../area/entities/area.entity");
 const region_ad_preview_response_dto_1 = require("./dto/res/region-ad-preview-response.dto");
-const point_entity_1 = require("../point/entities/point.entity");
 const coupon_entity_1 = require("../coupon/entities/coupon.entity");
 const user_entity_1 = require("../user/entities/user.entity");
 const ad_send_history_entity_1 = require("./entities/ad-send-history.entity");
 const subscription_service_1 = require("../subscription/subscription.service");
 const organization_service_1 = require("../organization/organization.service");
 let NotificationTokenService = class NotificationTokenService {
-    constructor(notificationTokenRepository, regionSettingRepository, interestRepository, notificationLogRepository, discountRepository, areaRepository, pointRepository, couponRepository, userRepository, adSendHistoryRepository, firebaseAdminService, subscriptionService, organizationService) {
+    constructor(notificationTokenRepository, regionSettingRepository, interestRepository, notificationLogRepository, discountRepository, areaRepository, couponRepository, userRepository, adSendHistoryRepository, firebaseAdminService, subscriptionService, organizationService) {
         this.notificationTokenRepository = notificationTokenRepository;
         this.regionSettingRepository = regionSettingRepository;
         this.interestRepository = interestRepository;
         this.notificationLogRepository = notificationLogRepository;
         this.discountRepository = discountRepository;
         this.areaRepository = areaRepository;
-        this.pointRepository = pointRepository;
         this.couponRepository = couponRepository;
         this.userRepository = userRepository;
         this.adSendHistoryRepository = adSendHistoryRepository;
@@ -850,6 +848,9 @@ let NotificationTokenService = class NotificationTokenService {
         if (coupon.companyId !== discount.companyId) {
             throw new common_1.BadRequestException('해당 할인 업체의 쿠폰이 아닙니다.');
         }
+        if (coupon.refundedAt) {
+            throw new common_1.BadRequestException('환불된 쿠폰입니다.');
+        }
         if (coupon.usedAt) {
             throw new common_1.BadRequestException('이미 사용된 쿠폰입니다.');
         }
@@ -885,14 +886,6 @@ let NotificationTokenService = class NotificationTokenService {
         }
         throw new common_1.ForbiddenException('구독 또는 단체 코드 등록 후 손님 불러오기를 이용할 수 있습니다.');
     }
-    async _getRemainHeartCount(userId) {
-        const row = await this.pointRepository
-            .createQueryBuilder('point')
-            .select("COALESCE(SUM(CASE WHEN point.status = '적립' THEN point.heartCount WHEN point.status = '사용' THEN -point.heartCount ELSE 0 END), 0)", 'remain')
-            .where('point.userId = :userId', { userId })
-            .getRawOne();
-        return Number(row?.remain ?? 0);
-    }
     _regionAdTargetLabel(dto, regions) {
         if (dto.adType === 'dong') {
             return regions.length > 0 ? regions.join(', ') : '-';
@@ -902,6 +895,12 @@ let NotificationTokenService = class NotificationTokenService {
         return dto.distanceKm ? `반경 ${dto.distanceKm}km` : '반경';
     }
     async sendRegionAd(dto, userId) {
+        if (dto.adType !== 'radius') {
+            throw new common_1.BadRequestException('동 지정 광고는 더 이상 지원하지 않습니다. 반경 쿠폰으로 발송해주세요.');
+        }
+        if (!dto.couponId && !dto.organizationCouponId) {
+            throw new common_1.BadRequestException('사용할 쿠폰을 선택해주세요. 쿠폰은 결제하기에서 구매할 수 있습니다.');
+        }
         const sender = await this._resolveAdSender(userId);
         const res = await this._buildRegionAdTargets(dto);
         const tokens = res.tokens;
@@ -916,11 +915,6 @@ let NotificationTokenService = class NotificationTokenService {
                 distanceKm: dto.distanceKm,
             })
             : null;
-        if (!coupon &&
-            !organizationCoupon &&
-            (await this._getRemainHeartCount(userId)) < 1) {
-            throw new common_1.BadRequestException('남은 알림이 부족합니다. 알림을 충전하거나 쿠폰을 사용해주세요.');
-        }
         if (tokens.length === 0) {
             await this.notificationLogRepository.save({
                 message: '[광고] 대상 없음',
@@ -968,10 +962,8 @@ let NotificationTokenService = class NotificationTokenService {
         });
         const paymentType = coupon
             ? ad_send_history_entity_1.AdPaymentTypeEnum.COUPON
-            : organizationCoupon
-                ? ad_send_history_entity_1.AdPaymentTypeEnum.ORGANIZATION_COUPON
-                : ad_send_history_entity_1.AdPaymentTypeEnum.POINT;
-        await this.adSendHistoryRepository.save(this.adSendHistoryRepository.create({
+            : ad_send_history_entity_1.AdPaymentTypeEnum.ORGANIZATION_COUPON;
+        const history = await this.adSendHistoryRepository.save(this.adSendHistoryRepository.create({
             userId,
             companyId: discount.companyId,
             discountId: discount.id,
@@ -984,15 +976,8 @@ let NotificationTokenService = class NotificationTokenService {
             organizationId: sender.organizationId,
             organizationCouponId: organizationCoupon?.id,
         }));
-        if (paymentType === ad_send_history_entity_1.AdPaymentTypeEnum.POINT) {
-            const regionName = res.regions[0] ?? '광고';
-            const point = this.pointRepository.create({
-                userId,
-                title: `${regionName} 광고 사용`,
-                heartCount: 1,
-                status: '사용',
-            });
-            await this.pointRepository.save(point);
+        if (organizationCouponUse) {
+            await this.organizationService.linkCouponUseHistory(organizationCouponUse.id, history.id);
         }
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(send_push_response_dto_1.SendPushResponseDto, {
             targetCount: res.targetCount ?? 0,
@@ -1011,12 +996,10 @@ exports.NotificationTokenService = NotificationTokenService = __decorate([
     __param(3, (0, typeorm_1.InjectRepository)(notification_log_entity_1.NotificationLog)),
     __param(4, (0, typeorm_1.InjectRepository)(discount_entity_1.Discount)),
     __param(5, (0, typeorm_1.InjectRepository)(area_entity_1.Area)),
-    __param(6, (0, typeorm_1.InjectRepository)(point_entity_1.Point)),
-    __param(7, (0, typeorm_1.InjectRepository)(coupon_entity_1.Coupon)),
-    __param(8, (0, typeorm_1.InjectRepository)(user_entity_1.User)),
-    __param(9, (0, typeorm_1.InjectRepository)(ad_send_history_entity_1.AdSendHistory)),
+    __param(6, (0, typeorm_1.InjectRepository)(coupon_entity_1.Coupon)),
+    __param(7, (0, typeorm_1.InjectRepository)(user_entity_1.User)),
+    __param(8, (0, typeorm_1.InjectRepository)(ad_send_history_entity_1.AdSendHistory)),
     __metadata("design:paramtypes", [typeorm_2.Repository,
-        typeorm_2.Repository,
         typeorm_2.Repository,
         typeorm_2.Repository,
         typeorm_2.Repository,

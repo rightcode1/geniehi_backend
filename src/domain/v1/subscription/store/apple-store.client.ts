@@ -9,6 +9,7 @@ import {
   ResponseBodyV2DecodedPayload,
   SignedDataVerifier,
   Status,
+  Type,
 } from '@apple/app-store-server-library';
 import {
   BadRequestException,
@@ -18,6 +19,7 @@ import {
 } from '@nestjs/common';
 import { SubscriptionPlatformEnum } from '../enum/subscription-platform.enum';
 import { SubscriptionStatusEnum } from '../enum/subscription-status.enum';
+import { StoreProductPurchase } from './store-product-purchase';
 import { StoreSubscriptionState } from './store-subscription-state';
 
 /** App Store Server API: 해당 환경에 거래가 없음 */
@@ -136,6 +138,63 @@ export class AppleStoreClient {
     throw new BadRequestException('애플 결제 정보를 확인할 수 없습니다.');
   }
 
+  /**
+   * 소모성 인앱 상품 거래를 확인한다. (반경 쿠폰)
+   * 운영 환경에 거래가 없으면 샌드박스에서 다시 조회한다.
+   */
+  async getProductPurchase(
+    transactionId: string,
+  ): Promise<StoreProductPurchase> {
+    const { clients, verifiers } = this.init();
+
+    for (const env of [Environment.PRODUCTION, Environment.SANDBOX]) {
+      try {
+        const { signedTransactionInfo } = await clients
+          .get(env)!
+          .getTransactionInfo(transactionId);
+        if (!signedTransactionInfo) {
+          throw new BadRequestException('애플 거래 정보가 없습니다.');
+        }
+        const transaction = await verifiers
+          .get(env)!
+          .verifyAndDecodeTransaction(signedTransactionInfo);
+
+        if (transaction.type !== Type.CONSUMABLE) {
+          throw new BadRequestException('소모성 상품 거래가 아닙니다.');
+        }
+        if (transaction.revocationDate) {
+          throw new BadRequestException('환불되었거나 취소된 거래입니다.');
+        }
+        if (!transaction.productId || !transaction.transactionId) {
+          throw new BadRequestException('애플 거래 정보가 올바르지 않습니다.');
+        }
+
+        return {
+          productId: transaction.productId,
+          transactionKey: transaction.transactionId,
+          environment: String(transaction.environment ?? env),
+        };
+      } catch (err) {
+        if (
+          env === Environment.PRODUCTION &&
+          err instanceof APIException &&
+          err.apiError === TRANSACTION_ID_NOT_FOUND
+        ) {
+          continue;
+        }
+        if (err instanceof APIException) {
+          this.logger.warn(
+            `App Store API 오류: env=${env} status=${err.httpStatusCode} apiError=${err.apiError} ${err.errorMessage}`,
+          );
+          throw new BadRequestException('애플 결제 정보를 확인할 수 없습니다.');
+        }
+        throw err;
+      }
+    }
+
+    throw new BadRequestException('애플 결제 정보를 확인할 수 없습니다.');
+  }
+
   private async getSubscriptionStateIn(
     env: Environment,
     client: AppStoreServerAPIClient,
@@ -226,6 +285,8 @@ export class AppleStoreClient {
   async decodeNotification(signedPayload: string): Promise<{
     notification: ResponseBodyV2DecodedPayload;
     transactionId?: string;
+    /** 소모성 상품(반경 쿠폰) 거래 여부 */
+    isConsumable: boolean;
   }> {
     const { verifiers } = this.init();
 
@@ -238,7 +299,11 @@ export class AppleStoreClient {
         const transaction = signedTransactionInfo
           ? await verifier.verifyAndDecodeTransaction(signedTransactionInfo)
           : undefined;
-        return { notification, transactionId: transaction?.transactionId };
+        return {
+          notification,
+          transactionId: transaction?.transactionId,
+          isConsumable: transaction?.type === Type.CONSUMABLE,
+        };
       } catch (err) {
         if (env === Environment.SANDBOX) {
           this.logger.warn(`애플 알림 검증 실패: ${String(err)}`);

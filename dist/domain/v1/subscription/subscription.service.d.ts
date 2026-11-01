@@ -1,7 +1,9 @@
 import { EntityManager, Repository } from 'typeorm';
+import { Coupon } from '../coupon/entities/coupon.entity';
 import { ResponseDto } from '../../../shared/dto/response.dto';
 import { CustomJwtPayload } from '../../../shared/interface/jwt-payload.interface';
 import { Subscription } from './entities/subscription.entity';
+import { SubscriptionPayment } from './entities/subscription-payment.entity';
 import { VerifySubscriptionRequestDto } from './dto/req/verify-subscription-request.dto';
 import { SubscriptionResponseDto } from './dto/res/subscription-response.dto';
 import { GoogleNotificationRequestDto } from './dto/req/google-notification-request.dto';
@@ -10,10 +12,12 @@ import { GooglePlayClient } from './store/google-play.client';
 import { StoreSubscriptionState } from './store/store-subscription-state';
 export declare class SubscriptionService {
     private readonly subscriptionRepository;
+    private readonly paymentRepository;
+    private readonly couponRepository;
     private readonly appleStoreClient;
     private readonly googlePlayClient;
     private readonly logger;
-    constructor(subscriptionRepository: Repository<Subscription>, appleStoreClient: AppleStoreClient, googlePlayClient: GooglePlayClient);
+    constructor(subscriptionRepository: Repository<Subscription>, paymentRepository: Repository<SubscriptionPayment>, couponRepository: Repository<Coupon>, appleStoreClient: AppleStoreClient, googlePlayClient: GooglePlayClient);
     private get productIds();
     verify(user: CustomJwtPayload, requestDto: VerifySubscriptionRequestDto): Promise<ResponseDto<SubscriptionResponseDto>>;
     findMine(user: CustomJwtPayload): Promise<ResponseDto<SubscriptionResponseDto>>;
@@ -27,7 +31,11 @@ export declare class SubscriptionService {
     handleAppleNotification(signedPayload: string): Promise<ResponseDto<unknown>>;
     handleGoogleNotification(requestDto: GoogleNotificationRequestDto, token?: string): Promise<ResponseDto<unknown>>;
     private applyNotificationState;
+    refreshById(subscriptionId: number): Promise<Subscription | null>;
     private refresh;
     private applyState;
+    private markCouponRefundedByStore;
+    private markPaymentRefundedByStore;
+    private recordPayment;
     private toResponse;
 }

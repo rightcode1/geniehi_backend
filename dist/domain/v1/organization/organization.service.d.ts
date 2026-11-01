@@ -11,8 +11,8 @@ import { UpdateOrganizationRequestDto } from './dto/req/update-organization-requ
 import { QueryOrganizationRequestDto } from './dto/req/query-organization-request.dto';
 import { QueryOrganizationAdHistoryRequestDto } from './dto/req/query-organization-ad-history-request.dto';
 import { CreateOrganizationCouponRequestDto } from './dto/req/create-organization-coupon-request.dto';
-import { QueryOrganizationCouponRequestDto } from './dto/req/query-organization-coupon-request.dto';
-import { OrganizationAdHistoryResponseDto, OrganizationCodeResponseDto, OrganizationCouponResponseDto, OrganizationResponseDto } from './dto/res/organization-response.dto';
+import { QueryOrganizationCouponRequestDto, QueryOrganizationCouponUseRequestDto } from './dto/req/query-organization-coupon-request.dto';
+import { OrganizationAdHistoryResponseDto, OrganizationCodeResponseDto, OrganizationCouponResponseDto, OrganizationCouponUseResponseDto, OrganizationResponseDto } from './dto/res/organization-response.dto';
 export declare class OrganizationService {
     private readonly dataSource;
     private readonly organizationRepository;
@@ -28,6 +28,7 @@ export declare class OrganizationService {
     findAdHistories(id: number, queries: QueryOrganizationAdHistoryRequestDto): Promise<ResponseDto<OrganizationAdHistoryResponseDto[]>>;
     createCoupon(id: number, requestDto: CreateOrganizationCouponRequestDto): Promise<ResponseDto<OrganizationCouponResponseDto>>;
     findCoupons(id: number, queries: QueryOrganizationCouponRequestDto): Promise<ResponseDto<OrganizationCouponResponseDto[]>>;
+    findCouponUses(id: number, couponId: number, queries: QueryOrganizationCouponUseRequestDto): Promise<ResponseDto<OrganizationCouponUseResponseDto[]>>;
     removeCoupon(id: number, couponId: number): Promise<ResponseDto<OrganizationCouponResponseDto>>;
     findMyCoupons(user: CustomJwtPayload): Promise<ResponseDto<OrganizationCouponResponseDto[]>>;
     validateCouponForAd(userId: number, couponId: number, request: {
@@ -35,6 +36,7 @@ export declare class OrganizationService {
         distanceKm?: number;
     }): Promise<OrganizationCoupon>;
     markCouponUsed(couponId: number, userId: number): Promise<OrganizationCouponUse>;
+    linkCouponUseHistory(useId: number, adSendHistoryId: number): Promise<void>;
     cancelCouponUse(use: OrganizationCouponUse): Promise<void>;
     verifyCode(code: string): Promise<ResponseDto<OrganizationCodeResponseDto>>;
     join(user: CustomJwtPayload, code: string): Promise<ResponseDto<OrganizationCodeResponseDto>>;

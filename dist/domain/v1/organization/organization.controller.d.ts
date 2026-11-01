@@ -6,8 +6,8 @@ import { QueryOrganizationRequestDto } from './dto/req/query-organization-reques
 import { QueryOrganizationAdHistoryRequestDto } from './dto/req/query-organization-ad-history-request.dto';
 import { OrganizationCodeRequestDto } from './dto/req/organization-code-request.dto';
 import { CreateOrganizationCouponRequestDto } from './dto/req/create-organization-coupon-request.dto';
-import { QueryOrganizationCouponRequestDto } from './dto/req/query-organization-coupon-request.dto';
-import { OrganizationAdHistoryResponseDto, OrganizationCodeResponseDto, OrganizationCouponResponseDto, OrganizationResponseDto } from './dto/res/organization-response.dto';
+import { QueryOrganizationCouponRequestDto, QueryOrganizationCouponUseRequestDto } from './dto/req/query-organization-coupon-request.dto';
+import { OrganizationAdHistoryResponseDto, OrganizationCodeResponseDto, OrganizationCouponResponseDto, OrganizationCouponUseResponseDto, OrganizationResponseDto } from './dto/res/organization-response.dto';
 export declare class OrganizationController {
     private readonly organizationService;
     constructor(organizationService: OrganizationService);
@@ -21,5 +21,6 @@ export declare class OrganizationController {
     findAdHistories(id: number, queries: QueryOrganizationAdHistoryRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<OrganizationAdHistoryResponseDto[]>>;
     findCoupons(id: number, queries: QueryOrganizationCouponRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<OrganizationCouponResponseDto[]>>;
     createCoupon(id: number, requestDto: CreateOrganizationCouponRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<OrganizationCouponResponseDto>>;
+    findCouponUses(id: number, couponId: number, queries: QueryOrganizationCouponUseRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<OrganizationCouponUseResponseDto[]>>;
     removeCoupon(id: number, couponId: number): Promise<import("../../../shared/dto/response.dto").ResponseDto<OrganizationCouponResponseDto>>;
 }

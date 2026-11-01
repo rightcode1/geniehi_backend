@@ -69,6 +69,27 @@ __decorate([
     __metadata("design:type", Object)
 ], CouponResponseDto.prototype, "usedAt", void 0);
 __decorate([
+    (0, swagger_1.ApiProperty)({
+        description: '구매 금액 (관리자 발급이면 null)',
+        required: false,
+    }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", Object)
+], CouponResponseDto.prototype, "price", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({
+        description: '인앱 상품 id (관리자 발급이면 null)',
+        required: false,
+    }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", Object)
+], CouponResponseDto.prototype, "productId", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '환불일', required: false }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", Object)
+], CouponResponseDto.prototype, "refundedAt", void 0);
+__decorate([
     (0, swagger_1.ApiProperty)({ description: '상태' }),
     (0, class_transformer_1.Expose)(),
     __metadata("design:type", String)

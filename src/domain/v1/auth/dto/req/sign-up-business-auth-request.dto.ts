@@ -47,6 +47,15 @@ export class SignUpBusinessAuthRequestDto {
   @IsEnum(SnsTypeEnum)
   readonly provider: SnsTypeEnum;
 
+  @ApiProperty({
+    description:
+      'SNS 액세스 토큰. NAVER 는 필수, KAKAO 는 전달 시 검증(KAKAO_TOKEN_REQUIRED=true 이면 필수)하며, 서버가 SNS 서버에 조회하여 계정 소유자를 검증한다.',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  readonly snsAccessToken?: string;
+
   @ApiProperty({ description: '성별', enum: UserGenderEnum })
   @IsEnum(UserGenderEnum)
   readonly gender: UserGenderEnum;

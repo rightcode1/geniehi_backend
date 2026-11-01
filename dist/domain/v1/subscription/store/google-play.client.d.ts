@@ -1,3 +1,4 @@
+import { StoreProductPurchase } from './store-product-purchase';
 import { StoreSubscriptionState } from './store-subscription-state';
 export declare class GooglePlayClient {
     private readonly logger;
@@ -5,5 +6,7 @@ export declare class GooglePlayClient {
     get packageName(): string;
     private init;
     getSubscriptionState(purchaseToken: string): Promise<StoreSubscriptionState>;
+    getProductPurchase(productId: string, purchaseToken: string): Promise<StoreProductPurchase>;
+    refundOrder(orderId: string, revoke: boolean): Promise<void>;
     private toStatus;
 }

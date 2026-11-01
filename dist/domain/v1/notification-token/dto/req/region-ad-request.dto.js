@@ -24,7 +24,7 @@ __decorate([
 ], RegionAdRequestDto.prototype, "discountId", void 0);
 __decorate([
     (0, swagger_1.ApiProperty)({
-        description: '사용할 쿠폰 ID',
+        description: '사용할 쿠폰 ID (couponId 또는 organizationCouponId 중 하나는 필수)',
         required: false,
     }),
     (0, class_validator_1.IsOptional)(),
@@ -44,7 +44,7 @@ __decorate([
 ], RegionAdRequestDto.prototype, "organizationCouponId", void 0);
 __decorate([
     (0, swagger_1.ApiProperty)({
-        description: '광고 방식',
+        description: "광고 방식 (발송은 'radius' 만 가능, 'dong' 은 미리보기 하위 호환용)",
         enum: ['radius', 'dong'],
     }),
     (0, class_validator_1.IsString)(),

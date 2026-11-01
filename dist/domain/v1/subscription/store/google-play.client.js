@@ -116,6 +116,44 @@ let GooglePlayClient = GooglePlayClient_1 = class GooglePlayClient {
             linkedStoreKey: purchase.linkedPurchaseToken ?? undefined,
         };
     }
+    async getProductPurchase(productId, purchaseToken) {
+        const publisher = this.init();
+        let purchase;
+        try {
+            const res = await publisher.purchases.products.get({
+                packageName: this.packageName,
+                productId,
+                token: purchaseToken,
+            });
+            purchase = res.data;
+        }
+        catch (err) {
+            this.logger.warn(`Google Play API 오류: ${String(err)}`);
+            throw new common_1.BadRequestException('구글 결제 정보를 확인할 수 없습니다.');
+        }
+        if (purchase.purchaseState !== 0) {
+            throw new common_1.BadRequestException('결제가 완료되지 않은 구매입니다.');
+        }
+        return {
+            productId: purchase.productId ?? productId,
+            transactionKey: purchase.orderId || purchaseToken,
+            environment: purchase.purchaseType === 0 ? 'Test' : 'Production',
+        };
+    }
+    async refundOrder(orderId, revoke) {
+        const publisher = this.init();
+        try {
+            await publisher.orders.refund({
+                packageName: this.packageName,
+                orderId,
+                revoke,
+            });
+        }
+        catch (err) {
+            this.logger.warn(`구글 환불 실패: orderId=${orderId} ${String(err)}`);
+            throw new common_1.BadRequestException(`구글 환불에 실패했습니다. Play Console 에서 직접 처리해주세요. (${orderId})`);
+        }
+    }
     toStatus(state, autoRenewing) {
         switch (state) {
             case 'SUBSCRIPTION_STATE_ACTIVE':

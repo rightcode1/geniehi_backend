@@ -41,14 +41,16 @@ const s3_utils_1 = require("../../../shared/utils/s3.utils");
 const organization_service_1 = require("../organization/organization.service");
 const subscription_service_1 = require("../subscription/subscription.service");
 const subscription_platform_enum_1 = require("../subscription/enum/subscription-platform.enum");
+const sns_verify_service_1 = require("./sns-verify.service");
 let AuthService = class AuthService {
-    constructor(dataSource, jwtService, notificationTokenRepository, mapService, organizationService, subscriptionService) {
+    constructor(dataSource, jwtService, notificationTokenRepository, mapService, organizationService, subscriptionService, snsVerifyService) {
         this.dataSource = dataSource;
         this.jwtService = jwtService;
         this.notificationTokenRepository = notificationTokenRepository;
         this.mapService = mapService;
         this.organizationService = organizationService;
         this.subscriptionService = subscriptionService;
+        this.snsVerifyService = snsVerifyService;
     }
     async certCodeSend(requestDto) {
         const queryRunner = this.dataSource.createQueryRunner();
@@ -139,14 +141,16 @@ let AuthService = class AuthService {
         }
     }
     async signUp(requestDto, user) {
+        const isAdmin = user?.role === role_enum_1.RoleEnum.ADMIN;
+        if (requestDto.role === role_enum_1.RoleEnum.ADMIN && !isAdmin) {
+            throw new common_1.ForbiddenException('관리자 계정은 생성할 수 없습니다.');
+        }
+        if (!isAdmin) {
+            await this.snsVerifyService.assertSnsIdentity(requestDto.provider, requestDto.username, requestDto.snsAccessToken);
+        }
         const queryRunner = this.dataSource.createQueryRunner();
         await queryRunner.connect();
         await queryRunner.startTransaction();
-        const isAdmin = user?.role === role_enum_1.RoleEnum.ADMIN;
-        if (requestDto.role === role_enum_1.RoleEnum.ADMIN && !isAdmin) {
-            await queryRunner.release();
-            throw new common_1.ForbiddenException('관리자 계정은 생성할 수 없습니다.');
-        }
         try {
             const foundUserEntity = await queryRunner.manager.findOneBy(user_entity_1.User, {
                 username: `${requestDto.provider}${requestDto.username}`,
@@ -168,6 +172,15 @@ let AuthService = class AuthService {
         }
     }
     async signUpBusiness(requestDto, files = []) {
+        try {
+            await this.snsVerifyService.assertSnsIdentity(requestDto.provider, requestDto.username, requestDto.snsAccessToken);
+        }
+        catch (err) {
+            if (files.length > 0) {
+                await s3_utils_1.S3Utils.deleteFiles(files.map((file) => file.key)).catch((deleteErr) => console.log(deleteErr));
+            }
+            throw err;
+        }
         const queryRunner = this.dataSource.createQueryRunner();
         await queryRunner.connect();
         await queryRunner.startTransaction();
@@ -275,6 +288,13 @@ let AuthService = class AuthService {
             const isVerified = await bcrypt_utils_1.BcryptUtils.match(requestDto.password, userEntity.password);
             if (!isVerified) {
                 throw new common_1.UnauthorizedException('아이디 혹은 비밀번호가 일치하지 않습니다.');
+            }
+            if (this.snsVerifyService.supportsVerification(userEntity.provider)) {
+                const prefix = userEntity.provider;
+                if (!userEntity.username.startsWith(prefix)) {
+                    throw new common_1.UnauthorizedException('아이디 혹은 비밀번호가 일치하지 않습니다.');
+                }
+                await this.snsVerifyService.assertSnsIdentity(userEntity.provider, userEntity.username.slice(prefix.length), requestDto.snsAccessToken);
             }
             if (!userEntity.isActive) {
                 throw new common_1.ForbiddenException('미인가 사용자입니다.');
@@ -479,6 +499,7 @@ exports.AuthService = AuthService = __decorate([
         typeorm_1.Repository,
         map_service_1.MapService,
         organization_service_1.OrganizationService,
-        subscription_service_1.SubscriptionService])
+        subscription_service_1.SubscriptionService,
+        sns_verify_service_1.SnsVerifyService])
 ], AuthService);
 //# sourceMappingURL=auth.service.js.map

@@ -18,16 +18,23 @@ const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
 const crypto_1 = require("crypto");
 const typeorm_2 = require("typeorm");
+const app_store_server_library_1 = require("@apple/app-store-server-library");
+const coupon_entity_1 = require("../coupon/entities/coupon.entity");
 const response_dto_1 = require("../../../shared/dto/response.dto");
 const subscription_entity_1 = require("./entities/subscription.entity");
+const subscription_payment_entity_1 = require("./entities/subscription-payment.entity");
 const subscription_platform_enum_1 = require("./enum/subscription-platform.enum");
 const subscription_status_enum_1 = require("./enum/subscription-status.enum");
 const apple_store_client_1 = require("./store/apple-store.client");
 const google_play_client_1 = require("./store/google-play.client");
+const GOOGLE_PRODUCT_TYPE_ONE_TIME = 2;
+const DEFAULT_SUBSCRIPTION_PRICE = 40000;
 const DEFAULT_PRODUCT_IDS = 'jikhalsi_membership_monthly';
 let SubscriptionService = SubscriptionService_1 = class SubscriptionService {
-    constructor(subscriptionRepository, appleStoreClient, googlePlayClient) {
+    constructor(subscriptionRepository, paymentRepository, couponRepository, appleStoreClient, googlePlayClient) {
         this.subscriptionRepository = subscriptionRepository;
+        this.paymentRepository = paymentRepository;
+        this.couponRepository = couponRepository;
         this.appleStoreClient = appleStoreClient;
         this.googlePlayClient = googlePlayClient;
         this.logger = new common_1.Logger(SubscriptionService_1.name);
@@ -119,10 +126,16 @@ let SubscriptionService = SubscriptionService_1 = class SubscriptionService {
         return subscriptions.some((item) => this.toResponse(item).isActive);
     }
     async handleAppleNotification(signedPayload) {
-        const { notification, transactionId } = await this.appleStoreClient.decodeNotification(signedPayload);
+        const { notification, transactionId, isConsumable } = await this.appleStoreClient.decodeNotification(signedPayload);
         this.logger.log(`애플 알림: ${notification.notificationType}/${notification.subtype ?? '-'} transactionId=${transactionId ?? '-'}`);
         if (!transactionId)
             return new response_dto_1.ResponseDto();
+        if (isConsumable) {
+            if (notification.notificationType === app_store_server_library_1.NotificationTypeV2.REFUND) {
+                await this.markCouponRefundedByStore(transactionId, '애플 환불');
+            }
+            return new response_dto_1.ResponseDto();
+        }
         const state = await this.appleStoreClient.getSubscriptionState(transactionId);
         await this.applyNotificationState(state);
         return new response_dto_1.ResponseDto();
@@ -141,6 +154,18 @@ let SubscriptionService = SubscriptionService_1 = class SubscriptionService {
         }
         catch {
             throw new common_1.BadRequestException('알림 데이터를 해석할 수 없습니다.');
+        }
+        const voided = payload.voidedPurchaseNotification;
+        if (voided?.orderId &&
+            payload.packageName === this.googlePlayClient.packageName) {
+            this.logger.log(`구글 환불 알림: orderId=${voided.orderId} productType=${voided.productType ?? '-'}`);
+            if (voided.productType === GOOGLE_PRODUCT_TYPE_ONE_TIME) {
+                await this.markCouponRefundedByStore(voided.orderId, '구글 환불');
+            }
+            else {
+                await this.markPaymentRefundedByStore(voided.orderId, '구글 환불');
+            }
+            return new response_dto_1.ResponseDto();
         }
         const purchaseToken = payload.subscriptionNotification?.purchaseToken;
         this.logger.log(`구글 알림: type=${payload.subscriptionNotification?.notificationType ?? '-'} package=${payload.packageName}`);
@@ -169,6 +194,14 @@ let SubscriptionService = SubscriptionService_1 = class SubscriptionService {
             }
         }
     }
+    async refreshById(subscriptionId) {
+        const subscription = await this.subscriptionRepository.findOneBy({
+            id: subscriptionId,
+        });
+        if (!subscription)
+            return null;
+        return this.refresh(subscription);
+    }
     async refresh(subscription) {
         const state = subscription.platform === subscription_platform_enum_1.SubscriptionPlatformEnum.IOS
             ? await this.appleStoreClient.getSubscriptionState(subscription.latestTransactionId ?? subscription.storeKey)
@@ -192,10 +225,57 @@ let SubscriptionService = SubscriptionService_1 = class SubscriptionService {
             environment: state.environment,
         });
         const saved = await repository.save(entity);
+        await this.recordPayment(saved, state, manager);
         if (state.linkedStoreKey) {
             await repository.update({ storeKey: state.linkedStoreKey, userId }, { status: subscription_status_enum_1.SubscriptionStatusEnum.EXPIRED, autoRenewing: false });
         }
         return saved;
+    }
+    async markCouponRefundedByStore(purchaseId, reason) {
+        const result = await this.couponRepository.update({ purchaseId, refundedAt: (0, typeorm_2.IsNull)() }, { refundedAt: new Date(), refundReason: reason });
+        if (result.affected) {
+            this.logger.log(`쿠폰 스토어 환불 반영: purchaseId=${purchaseId}`);
+        }
+    }
+    async markPaymentRefundedByStore(transactionId, reason) {
+        await this.paymentRepository.update({ transactionId, refundedAt: (0, typeorm_2.IsNull)() }, { refundedAt: new Date(), refundReason: reason });
+    }
+    async recordPayment(subscription, state, manager) {
+        const transactionId = state.latestTransactionId;
+        if (!transactionId || state.status === subscription_status_enum_1.SubscriptionStatusEnum.PENDING) {
+            return;
+        }
+        const repository = manager
+            ? manager.getRepository(subscription_payment_entity_1.SubscriptionPayment)
+            : this.paymentRepository;
+        const existing = await repository.findOneBy({ transactionId });
+        if (!existing) {
+            if (state.status === subscription_status_enum_1.SubscriptionStatusEnum.REVOKED)
+                return;
+            await repository
+                .createQueryBuilder()
+                .insert()
+                .values({
+                subscriptionId: subscription.id,
+                userId: subscription.userId,
+                platform: state.platform,
+                productId: state.productId,
+                transactionId,
+                amount: Number(process.env.SUBSCRIPTION_PRICE ?? DEFAULT_SUBSCRIPTION_PRICE),
+                paidAt: new Date(),
+                periodEndAt: state.expiresAt ?? null,
+                environment: state.environment ?? null,
+            })
+                .orIgnore()
+                .execute();
+            return;
+        }
+        if (state.status === subscription_status_enum_1.SubscriptionStatusEnum.REVOKED &&
+            !existing.refundedAt) {
+            existing.refundedAt = new Date();
+            existing.refundReason = existing.refundReason ?? '스토어 환불/취소';
+            await repository.save(existing);
+        }
     }
     toResponse(subscription) {
         if (!subscription)
@@ -219,7 +299,11 @@ exports.SubscriptionService = SubscriptionService;
 exports.SubscriptionService = SubscriptionService = SubscriptionService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, typeorm_1.InjectRepository)(subscription_entity_1.Subscription)),
+    __param(1, (0, typeorm_1.InjectRepository)(subscription_payment_entity_1.SubscriptionPayment)),
+    __param(2, (0, typeorm_1.InjectRepository)(coupon_entity_1.Coupon)),
     __metadata("design:paramtypes", [typeorm_2.Repository,
+        typeorm_2.Repository,
+        typeorm_2.Repository,
         apple_store_client_1.AppleStoreClient,
         google_play_client_1.GooglePlayClient])
 ], SubscriptionService);

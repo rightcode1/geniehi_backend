@@ -6,6 +6,7 @@ export declare class SignUpAuthRequestDto {
     readonly username: string;
     readonly role: RoleEnum;
     readonly provider: SnsTypeEnum;
+    readonly snsAccessToken?: string;
     readonly tel?: string;
     readonly name?: string;
     readonly affiliationName?: string;

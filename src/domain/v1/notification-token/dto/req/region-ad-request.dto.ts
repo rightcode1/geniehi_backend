@@ -22,7 +22,8 @@ export class RegionAdRequestDto {
   discountId: number;
 
   @ApiProperty({
-    description: '사용할 쿠폰 ID',
+    description:
+      '사용할 쿠폰 ID (couponId 또는 organizationCouponId 중 하나는 필수)',
     required: false,
   })
   @IsOptional()
@@ -40,7 +41,8 @@ export class RegionAdRequestDto {
   organizationCouponId?: number;
 
   @ApiProperty({
-    description: '광고 방식',
+    description:
+      "광고 방식 (발송은 'radius' 만 가능, 'dong' 은 미리보기 하위 호환용)",
     enum: ['radius', 'dong'],
   })
   @IsString()

@@ -13,12 +13,13 @@ const company_entity_1 = require("../company/entities/company.entity");
 const coupon_controller_1 = require("./coupon.controller");
 const coupon_service_1 = require("./coupon.service");
 const coupon_entity_1 = require("./entities/coupon.entity");
+const subscription_module_1 = require("../subscription/subscription.module");
 let CouponModule = class CouponModule {
 };
 exports.CouponModule = CouponModule;
 exports.CouponModule = CouponModule = __decorate([
     (0, common_1.Module)({
-        imports: [typeorm_1.TypeOrmModule.forFeature([coupon_entity_1.Coupon, company_entity_1.Company])],
+        imports: [typeorm_1.TypeOrmModule.forFeature([coupon_entity_1.Coupon, company_entity_1.Company]), subscription_module_1.SubscriptionModule],
         controllers: [coupon_controller_1.CouponController],
         providers: [coupon_service_1.CouponService],
         exports: [coupon_service_1.CouponService],

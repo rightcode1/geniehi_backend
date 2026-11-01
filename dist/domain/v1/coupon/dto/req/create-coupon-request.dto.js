@@ -37,7 +37,9 @@ class CreateCouponRequestDto {
         entity.companyId = this.companyId;
         entity.name = this.name;
         entity.type = this.type;
-        entity.distanceKm = isNationwide ? null : Number(this.type.replace('km', ''));
+        entity.distanceKm = isNationwide
+            ? null
+            : Number(this.type.replace('km', ''));
         entity.isNationwide = isNationwide;
         entity.startAt = new Date(this.startAt);
         entity.endAt = new Date(this.endAt);

@@ -38,7 +38,12 @@ __decorate([
     __metadata("design:type", Object)
 ], Coupon.prototype, "distanceKm", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ type: 'boolean', nullable: false, default: false, comment: '전국 쿠폰 여부' }),
+    (0, typeorm_1.Column)({
+        type: 'boolean',
+        nullable: false,
+        default: false,
+        comment: '전국 쿠폰 여부',
+    }),
     __metadata("design:type", Boolean)
 ], Coupon.prototype, "isNationwide", void 0);
 __decorate([
@@ -53,6 +58,63 @@ __decorate([
     (0, typeorm_1.Column)({ type: 'timestamptz', nullable: true, comment: '사용일' }),
     __metadata("design:type", Object)
 ], Coupon.prototype, "usedAt", void 0);
+__decorate([
+    (0, typeorm_1.Column)({
+        type: 'int',
+        nullable: true,
+        comment: '구매한 유저 id (관리자 발급이면 null)',
+    }),
+    __metadata("design:type", Object)
+], Coupon.prototype, "userId", void 0);
+__decorate([
+    (0, typeorm_1.Column)({
+        type: 'int',
+        nullable: true,
+        comment: '구매 금액 (관리자 발급이면 null)',
+    }),
+    __metadata("design:type", Object)
+], Coupon.prototype, "price", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'varchar', nullable: true, comment: '인앱 상품 id' }),
+    __metadata("design:type", Object)
+], Coupon.prototype, "productId", void 0);
+__decorate([
+    (0, typeorm_1.Index)({ unique: true, where: '"purchaseId" IS NOT NULL' }),
+    (0, typeorm_1.Column)({
+        type: 'varchar',
+        nullable: true,
+        comment: '스토어 거래 id (IOS: transactionId / ANDROID: orderId). 중복 지급 방지',
+    }),
+    __metadata("design:type", Object)
+], Coupon.prototype, "purchaseId", void 0);
+__decorate([
+    (0, typeorm_1.Column)({
+        type: 'varchar',
+        nullable: true,
+        comment: '결제 플랫폼 (IOS/ANDROID)',
+    }),
+    __metadata("design:type", Object)
+], Coupon.prototype, "platform", void 0);
+__decorate([
+    (0, typeorm_1.Column)({
+        type: 'varchar',
+        nullable: true,
+        comment: '스토어 환경 (Production/Sandbox/Test)',
+    }),
+    __metadata("design:type", Object)
+], Coupon.prototype, "environment", void 0);
+__decorate([
+    (0, typeorm_1.Column)({
+        type: 'timestamptz',
+        nullable: true,
+        comment: '환불일 (환불된 쿠폰은 사용할 수 없다)',
+    }),
+    __metadata("design:type", Object)
+], Coupon.prototype, "refundedAt", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'varchar', nullable: true, comment: '환불 사유' }),
+    __metadata("design:type", Object)
+], Coupon.prototype, "refundReason", void 0);
 exports.Coupon = Coupon = __decorate([
     (0, typeorm_1.Entity)({
         name: 'coupon',

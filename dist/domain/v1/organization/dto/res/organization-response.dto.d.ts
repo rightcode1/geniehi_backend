@@ -40,3 +40,15 @@ export declare class OrganizationCouponResponseDto {
     remainingCount?: number;
     createdAt: Date;
 }
+export declare class OrganizationCouponUseResponseDto {
+    id: number;
+    userId: number;
+    userName?: string;
+    username?: string;
+    companyName?: string;
+    discountName?: string;
+    targetLabel?: string;
+    targetCount?: number;
+    successCount?: number;
+    usedAt: Date;
+}
