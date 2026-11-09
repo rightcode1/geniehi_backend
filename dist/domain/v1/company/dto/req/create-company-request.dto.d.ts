@@ -6,6 +6,7 @@ export declare class CreateCompanyRequestDto {
     readonly description: string;
     readonly address: string;
     readonly addressDetail: string;
+    readonly ownerName?: string;
     readonly latitude: number;
     readonly longitude: number;
     readonly tel: string;

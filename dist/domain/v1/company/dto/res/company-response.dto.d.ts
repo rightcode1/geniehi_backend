@@ -8,6 +8,7 @@ export declare class CompanyResponseDto extends BaseResponseDto {
     description: string;
     address: string;
     addressDetail: string;
+    ownerName: string;
     latitude: number;
     longitude: number;
     tel: string;

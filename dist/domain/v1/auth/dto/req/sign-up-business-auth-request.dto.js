@@ -116,6 +116,16 @@ __decorate([
     __metadata("design:type", String)
 ], SignUpBusinessAuthRequestDto.prototype, "companyAddressDetail", void 0);
 __decorate([
+    (0, swagger_1.ApiProperty)({
+        description: '업체 대표자명 (선택). 미입력 시 SNS 실명(name)으로 등록한다.',
+        required: false,
+    }),
+    (0, class_transformer_1.Transform)(trimToUndefined),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], SignUpBusinessAuthRequestDto.prototype, "companyOwnerName", void 0);
+__decorate([
     (0, swagger_1.ApiProperty)({ description: '업체 위도', required: false }),
     (0, class_transformer_1.Transform)(toOptionalNumber),
     (0, class_validator_1.IsOptional)(),

@@ -38,6 +38,11 @@ export class CreateCompanyRequestDto {
   @IsNotEmpty()
   readonly addressDetail: string;
 
+  @ApiProperty({ description: '대표자명', required: false })
+  @IsString()
+  @IsOptional()
+  readonly ownerName?: string;
+
   @ApiProperty({ description: '위도' })
   @IsNumber()
   readonly latitude: number;
@@ -75,6 +80,7 @@ export class CreateCompanyRequestDto {
     entity.description = this.description;
     entity.address = this.address;
     entity.addressDetail = this.addressDetail;
+    entity.ownerName = this.ownerName ?? '';
     entity.latitude = this.latitude;
     entity.longitude = this.longitude;
     entity.tel = this.tel;

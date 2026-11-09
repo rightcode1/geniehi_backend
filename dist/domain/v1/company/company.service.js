@@ -132,6 +132,7 @@ let CompanyService = class CompanyService {
         }, undefined, true);
         const entity = await this.companyRepository.save(Object.assign(new company_entity_1.Company(), {
             ...payload,
+            ownerName: payload.ownerName ?? userEntity.name ?? '',
             active: payload.active ?? false,
         }));
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(company_response_dto_1.CompanyResponseDto, entity, {

@@ -38,6 +38,7 @@ export declare class CompanyService {
         description: string;
         address: string;
         addressDetail: string;
+        ownerName: string;
         latitude: number;
         longitude: number;
         tel: string;
@@ -60,6 +61,7 @@ export declare class CompanyService {
         description: string;
         address: string;
         addressDetail: string;
+        ownerName: string;
         latitude: number;
         longitude: number;
         tel: string;

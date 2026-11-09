@@ -97,6 +97,15 @@ export class SignUpBusinessAuthRequestDto {
   @IsString()
   readonly companyAddressDetail?: string;
 
+  @ApiProperty({
+    description: '업체 대표자명 (선택). 미입력 시 SNS 실명(name)으로 등록한다.',
+    required: false,
+  })
+  @Transform(trimToUndefined)
+  @IsOptional()
+  @IsString()
+  readonly companyOwnerName?: string;
+
   @ApiProperty({ description: '업체 위도', required: false })
   @Transform(toOptionalNumber)
   @IsOptional()

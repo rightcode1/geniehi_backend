@@ -53,6 +53,11 @@ __decorate([
     __metadata("design:type", String)
 ], CompanyResponseDto.prototype, "addressDetail", void 0);
 __decorate([
+    (0, swagger_1.ApiProperty)({ description: '대표자명' }),
+    (0, class_transformer_1.Expose)(),
+    __metadata("design:type", String)
+], CompanyResponseDto.prototype, "ownerName", void 0);
+__decorate([
     (0, swagger_1.ApiProperty)({ description: '위도' }),
     (0, class_transformer_1.Expose)(),
     __metadata("design:type", Number)

@@ -46,6 +46,10 @@ __decorate([
     __metadata("design:type", String)
 ], Company.prototype, "addressDetail", void 0);
 __decorate([
+    (0, typeorm_1.Column)({ nullable: false, default: '', comment: '대표자명' }),
+    __metadata("design:type", String)
+], Company.prototype, "ownerName", void 0);
+__decorate([
     (0, typeorm_1.Column)({ type: 'float', nullable: false, comment: '위도' }),
     __metadata("design:type", Number)
 ], Company.prototype, "latitude", void 0);

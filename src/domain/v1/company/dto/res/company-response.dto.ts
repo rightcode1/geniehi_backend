@@ -32,6 +32,10 @@ export class CompanyResponseDto extends BaseResponseDto {
   @Expose()
   addressDetail: string;
 
+  @ApiProperty({ description: '대표자명' })
+  @Expose()
+  ownerName: string;
+
   @ApiProperty({ description: '위도' })
   @Expose()
   latitude: number;

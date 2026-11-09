@@ -36,6 +36,9 @@ export class Company extends CustomBaseEntity {
   @Column({ nullable: false, comment: '업체 상세 주소' })
   addressDetail: string;
 
+  @Column({ nullable: false, default: '', comment: '대표자명' })
+  ownerName: string;
+
   @Column({ type: 'float', nullable: false, comment: '위도' })
   latitude: number;
 

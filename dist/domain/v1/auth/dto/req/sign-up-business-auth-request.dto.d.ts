@@ -13,6 +13,7 @@ export declare class SignUpBusinessAuthRequestDto {
     readonly companyCategory: string;
     readonly companyAddress: string;
     readonly companyAddressDetail?: string;
+    readonly companyOwnerName?: string;
     readonly companyLatitude?: number;
     readonly companyLongitude?: number;
     readonly companyTel: string;

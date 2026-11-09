@@ -359,6 +359,7 @@ export class AuthService {
           description: '',
           address: requestDto.companyAddress,
           addressDetail: requestDto.companyAddressDetail ?? '',
+          ownerName: requestDto.companyOwnerName ?? requestDto.name ?? '',
           latitude,
           longitude,
           tel: requestDto.companyTel,

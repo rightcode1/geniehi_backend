@@ -22,6 +22,7 @@ class CreateCompanyRequestDto {
         entity.description = this.description;
         entity.address = this.address;
         entity.addressDetail = this.addressDetail;
+        entity.ownerName = this.ownerName ?? '';
         entity.latitude = this.latitude;
         entity.longitude = this.longitude;
         entity.tel = this.tel;
@@ -67,6 +68,12 @@ __decorate([
     (0, class_validator_1.IsNotEmpty)(),
     __metadata("design:type", String)
 ], CreateCompanyRequestDto.prototype, "addressDetail", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '대표자명', required: false }),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.IsOptional)(),
+    __metadata("design:type", String)
+], CreateCompanyRequestDto.prototype, "ownerName", void 0);
 __decorate([
     (0, swagger_1.ApiProperty)({ description: '위도' }),
     (0, class_validator_1.IsNumber)(),

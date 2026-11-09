@@ -24,6 +24,7 @@ export declare class CompanyController {
         description: string;
         address: string;
         addressDetail: string;
+        ownerName: string;
         latitude: number;
         longitude: number;
         tel: string;
@@ -46,6 +47,7 @@ export declare class CompanyController {
         description: string;
         address: string;
         addressDetail: string;
+        ownerName: string;
         latitude: number;
         longitude: number;
         tel: string;

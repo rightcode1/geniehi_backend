@@ -164,6 +164,8 @@ export class CompanyService {
     const entity = await this.companyRepository.save(
       Object.assign(new Company(), {
         ...payload,
+        // 대표자명 미입력 시 유저 실명으로 등록한다.
+        ownerName: payload.ownerName ?? userEntity.name ?? '',
         active: payload.active ?? false,
       }),
     );
