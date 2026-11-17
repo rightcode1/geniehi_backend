@@ -512,7 +512,7 @@ export class AuthService {
         );
       }
 
-      /* SNS 계정 소유자 검증 (네이버·카카오 계정은 액세스 토큰으로 검증한다) */
+      /* SNS 계정 소유자 검증 (네이버·카카오는 액세스 토큰, 애플은 identityToken 으로 검증한다) */
       if (this.snsVerifyService.supportsVerification(userEntity.provider)) {
         const prefix = userEntity.provider;
         if (!userEntity.username.startsWith(prefix)) {

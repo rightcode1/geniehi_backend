@@ -44,7 +44,7 @@ export class SignUpAuthRequestDto {
 
   @ApiProperty({
     description:
-      'SNS 액세스 토큰. NAVER 는 필수, KAKAO 는 전달 시 검증(KAKAO_TOKEN_REQUIRED=true 이면 필수)하며, 서버가 SNS 서버에 조회하여 계정 소유자를 검증한다.',
+      'SNS 액세스 토큰. NAVER 는 필수, KAKAO 는 전달 시 검증(KAKAO_TOKEN_REQUIRED=true 이면 필수)하며, 서버가 SNS 서버에 조회하여 계정 소유자를 검증한다. APPLE 은 identityToken(JWT)을 필수로 전달한다.',
     required: false,
   })
   @IsOptional()
