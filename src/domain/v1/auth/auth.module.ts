@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { SnsVerifyService } from './sns-verify.service';
+import { AppleAuthService } from './apple-auth.service';
 import { UserModule } from '../user/user.module';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
@@ -33,6 +34,6 @@ import { SubscriptionModule } from '../subscription/subscription.module';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, SnsVerifyService],
+  providers: [AuthService, SnsVerifyService, AppleAuthService],
 })
 export class AuthModule {}

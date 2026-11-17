@@ -51,6 +51,15 @@ export class SignUpAuthRequestDto {
   @IsString()
   readonly snsAccessToken?: string;
 
+  @ApiProperty({
+    description:
+      'Apple 로그인 authorizationCode (APPLE 계정만, 선택). 서버가 refresh token 으로 교환·보관하여 회원탈퇴 시 Apple 토큰 revoke 에 사용한다.',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  readonly appleAuthorizationCode?: string;
+
   @ApiProperty({ description: '연락처', required: false })
   @Transform(({ value }) => {
     const text = (value ?? '').toString().trim();

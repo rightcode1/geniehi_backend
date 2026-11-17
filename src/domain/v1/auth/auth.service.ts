@@ -43,6 +43,8 @@ import { OrganizationService } from '../organization/organization.service';
 import { SubscriptionService } from '../subscription/subscription.service';
 import { SubscriptionPlatformEnum } from '../subscription/enum/subscription-platform.enum';
 import { SnsVerifyService } from './sns-verify.service';
+import { AppleAuthService } from './apple-auth.service';
+import { SnsTypeEnum } from '../../../shared/enum/sns-type.enum';
 
 @Injectable()
 export class AuthService {
@@ -55,6 +57,7 @@ export class AuthService {
     private readonly organizationService: OrganizationService,
     private readonly subscriptionService: SubscriptionService,
     private readonly snsVerifyService: SnsVerifyService,
+    private readonly appleAuthService: AppleAuthService,
   ) {}
 
   /**
@@ -279,6 +282,12 @@ export class AuthService {
       await queryRunner.manager.save(userEntity);
       await queryRunner.commitTransaction();
 
+      await this.saveAppleRefreshToken(
+        userEntity.id,
+        requestDto.provider,
+        requestDto.appleAuthorizationCode,
+      );
+
       return await this.toSignUpResponse(userEntity);
     } catch (err) {
       await queryRunner.rollbackTransaction();
@@ -393,6 +402,12 @@ export class AuthService {
       }
 
       await queryRunner.commitTransaction();
+
+      await this.saveAppleRefreshToken(
+        userEntity.id,
+        requestDto.provider,
+        requestDto.appleAuthorizationCode,
+      );
 
       return await this.toSignUpResponse(userEntity);
     } catch (err) {
@@ -539,6 +554,12 @@ export class AuthService {
         tel: await CipherUtils.decryptWithAES256CTR(userEntity.tel),
       };
 
+      await this.saveAppleRefreshToken(
+        userEntity.id,
+        userEntity.provider,
+        requestDto.appleAuthorizationCode,
+      );
+
       const token = await this.jwtService.signAsync(payload);
       return new ResponseDto(
         plainToInstance(
@@ -616,10 +637,28 @@ export class AuthService {
       // 탈퇴 회원의 업체도 함께 삭제(soft delete)하여 앱/관리자 목록과 할인 노출에서 제외한다.
       await queryRunner.manager.softDelete(Company, { userId: userEntity.id });
 
+      // Apple 로그인 회원은 탈퇴 후 Apple 토큰을 revoke 하기 위해 refresh token 을 미리 읽어둔다.
+      const appleRefreshToken =
+        userEntity.provider === SnsTypeEnum.APPLE
+          ? (
+              await queryRunner.manager.findOne(User, {
+                where: { id: userEntity.id },
+                select: { id: true, appleRefreshToken: true },
+              })
+            )?.appleRefreshToken
+          : null;
+
       // 유저 엔티티를 softRemove 한다.
       await queryRunner.manager.softRemove(userEntity);
 
       await queryRunner.commitTransaction();
+
+      // Apple 계정 연결 해제 (실패해도 탈퇴는 완료된 상태로 둔다)
+      if (appleRefreshToken) {
+        const decrypted =
+          await CipherUtils.decryptWithAES256CTR(appleRefreshToken);
+        await this.appleAuthService.revokeRefreshToken(decrypted);
+      }
 
       return new ResponseDto();
     } catch (err) {
@@ -628,6 +667,32 @@ export class AuthService {
       throw err;
     } finally {
       await queryRunner.release();
+    }
+  }
+
+  /**
+   * Apple 로그인 회원의 authorizationCode 를 refresh token 으로 교환하여 (암호화 후) 보관한다.
+   * 탈퇴 시 Apple 토큰 revoke 에 사용하며, 교환에 실패해도 가입/로그인은 막지 않는다.
+   */
+  private async saveAppleRefreshToken(
+    userId: number,
+    provider: SnsTypeEnum | undefined | null,
+    authorizationCode?: string,
+  ): Promise<void> {
+    if (provider !== SnsTypeEnum.APPLE || !authorizationCode) return;
+
+    try {
+      const refreshToken =
+        await this.appleAuthService.exchangeAuthorizationCode(
+          authorizationCode,
+        );
+      if (!refreshToken) return;
+
+      await this.dataSource.getRepository(User).update(userId, {
+        appleRefreshToken: await CipherUtils.encryptWithAES256CTR(refreshToken),
+      });
+    } catch (err) {
+      console.log('[Apple] refresh token 저장 실패', err);
     }
   }
 

@@ -94,6 +94,15 @@ export class User extends CustomBaseEntity {
   })
   affiliationName: string | null;
 
+  /** Apple 로그인 회원의 refresh token (AES 암호화). 탈퇴 시 Apple 토큰 revoke 에 사용한다. */
+  @Column({
+    type: 'varchar',
+    nullable: true,
+    select: false,
+    comment: 'Apple refresh token (암호화, 탈퇴 시 revoke 용)',
+  })
+  appleRefreshToken: string | null;
+
   @Column({ nullable: false, default: true, comment: '앱 푸시 여부' })
   isPush: boolean;
 
