@@ -45,6 +45,7 @@ import { SubscriptionPlatformEnum } from '../subscription/enum/subscription-plat
 import { SnsVerifyService } from './sns-verify.service';
 import { AppleAuthService } from './apple-auth.service';
 import { SnsTypeEnum } from '../../../shared/enum/sns-type.enum';
+import { isReviewAccount } from './review-account.constant';
 
 @Injectable()
 export class AuthService {
@@ -527,8 +528,12 @@ export class AuthService {
         );
       }
 
-      /* SNS 계정 소유자 검증 (네이버·카카오는 액세스 토큰, 애플은 identityToken 으로 검증한다) */
-      if (this.snsVerifyService.supportsVerification(userEntity.provider)) {
+      /* SNS 계정 소유자 검증 (네이버·카카오는 액세스 토큰, 애플은 identityToken 으로 검증한다)
+       * 앱 심사 전용 계정은 SNS 연동이 없으므로 비밀번호만 검증한다. */
+      if (
+        !isReviewAccount(userEntity.username) &&
+        this.snsVerifyService.supportsVerification(userEntity.provider)
+      ) {
         const prefix = userEntity.provider;
         if (!userEntity.username.startsWith(prefix)) {
           throw new UnauthorizedException(
