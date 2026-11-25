@@ -12,7 +12,7 @@ import { QueryOrganizationRequestDto } from './dto/req/query-organization-reques
 import { QueryOrganizationAdHistoryRequestDto } from './dto/req/query-organization-ad-history-request.dto';
 import { CreateOrganizationCouponRequestDto } from './dto/req/create-organization-coupon-request.dto';
 import { QueryOrganizationCouponRequestDto, QueryOrganizationCouponUseRequestDto } from './dto/req/query-organization-coupon-request.dto';
-import { OrganizationAdHistoryResponseDto, OrganizationCodeResponseDto, OrganizationCouponResponseDto, OrganizationCouponUseResponseDto, OrganizationResponseDto } from './dto/res/organization-response.dto';
+import { OrganizationAdHistoryResponseDto, OrganizationMemberResponseDto, OrganizationCodeResponseDto, OrganizationCouponResponseDto, OrganizationCouponUseResponseDto, OrganizationResponseDto } from './dto/res/organization-response.dto';
 export declare class OrganizationService {
     private readonly dataSource;
     private readonly organizationRepository;
@@ -25,6 +25,7 @@ export declare class OrganizationService {
     findAll(queries: QueryOrganizationRequestDto): Promise<ResponseDto<OrganizationResponseDto[]>>;
     findOne(id: number): Promise<ResponseDto<OrganizationResponseDto>>;
     update(id: number, requestDto: UpdateOrganizationRequestDto): Promise<ResponseDto<OrganizationResponseDto>>;
+    findMembers(id: number): Promise<ResponseDto<OrganizationMemberResponseDto[]>>;
     findAdHistories(id: number, queries: QueryOrganizationAdHistoryRequestDto): Promise<ResponseDto<OrganizationAdHistoryResponseDto[]>>;
     createCoupon(id: number, requestDto: CreateOrganizationCouponRequestDto): Promise<ResponseDto<OrganizationCouponResponseDto>>;
     findCoupons(id: number, queries: QueryOrganizationCouponRequestDto): Promise<ResponseDto<OrganizationCouponResponseDto[]>>;

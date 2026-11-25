@@ -9,7 +9,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.OrganizationCouponUseResponseDto = exports.OrganizationCouponResponseDto = exports.OrganizationAdHistoryResponseDto = exports.OrganizationCodeResponseDto = exports.OrganizationResponseDto = void 0;
+exports.OrganizationMemberResponseDto = exports.OrganizationMemberCompanyDto = exports.OrganizationCouponUseResponseDto = exports.OrganizationCouponResponseDto = exports.OrganizationAdHistoryResponseDto = exports.OrganizationCodeResponseDto = exports.OrganizationResponseDto = void 0;
 const swagger_1 = require("@nestjs/swagger");
 class OrganizationResponseDto {
 }
@@ -213,4 +213,45 @@ __decorate([
     (0, swagger_1.ApiProperty)({ description: '사용 일시' }),
     __metadata("design:type", Date)
 ], OrganizationCouponUseResponseDto.prototype, "usedAt", void 0);
+class OrganizationMemberCompanyDto {
+}
+exports.OrganizationMemberCompanyDto = OrganizationMemberCompanyDto;
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '업체 id' }),
+    __metadata("design:type", Number)
+], OrganizationMemberCompanyDto.prototype, "id", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '업체명' }),
+    __metadata("design:type", String)
+], OrganizationMemberCompanyDto.prototype, "name", void 0);
+class OrganizationMemberResponseDto {
+}
+exports.OrganizationMemberResponseDto = OrganizationMemberResponseDto;
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '유저 id' }),
+    __metadata("design:type", Number)
+], OrganizationMemberResponseDto.prototype, "userId", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '유저 계정' }),
+    __metadata("design:type", String)
+], OrganizationMemberResponseDto.prototype, "username", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '유저 이름' }),
+    __metadata("design:type", String)
+], OrganizationMemberResponseDto.prototype, "name", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '전화번호' }),
+    __metadata("design:type", String)
+], OrganizationMemberResponseDto.prototype, "tel", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '단체 코드 등록일', required: false }),
+    __metadata("design:type", Object)
+], OrganizationMemberResponseDto.prototype, "organizationJoinedAt", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({
+        description: '유저의 업체 목록',
+        type: [OrganizationMemberCompanyDto],
+    }),
+    __metadata("design:type", Array)
+], OrganizationMemberResponseDto.prototype, "companies", void 0);
 //# sourceMappingURL=organization-response.dto.js.map

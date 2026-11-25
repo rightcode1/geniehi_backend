@@ -21,6 +21,7 @@ import { MapService } from '../map/map.service';
 import { OrganizationService } from '../organization/organization.service';
 import { SubscriptionService } from '../subscription/subscription.service';
 import { SnsVerifyService } from './sns-verify.service';
+import { AppleAuthService } from './apple-auth.service';
 export declare class AuthService {
     private readonly dataSource;
     private readonly jwtService;
@@ -29,7 +30,8 @@ export declare class AuthService {
     private readonly organizationService;
     private readonly subscriptionService;
     private readonly snsVerifyService;
-    constructor(dataSource: DataSource, jwtService: JwtService, notificationTokenRepository: Repository<NotificationToken>, mapService: MapService, organizationService: OrganizationService, subscriptionService: SubscriptionService, snsVerifyService: SnsVerifyService);
+    private readonly appleAuthService;
+    constructor(dataSource: DataSource, jwtService: JwtService, notificationTokenRepository: Repository<NotificationToken>, mapService: MapService, organizationService: OrganizationService, subscriptionService: SubscriptionService, snsVerifyService: SnsVerifyService, appleAuthService: AppleAuthService);
     certCodeSend(requestDto: CertCodeSendAuthRequestDto): Promise<ResponseDto<unknown> | undefined>;
     certCodeConfirm(requestDto: CertCodeConfirmAuthRequestDto): Promise<true | ResponseDto<unknown>>;
     checkUsername(username: string): Promise<boolean>;
@@ -41,6 +43,7 @@ export declare class AuthService {
     signIn(requestDto: SignInAuthRequestDto): Promise<ResponseDto<SignInAuthResponseDto>>;
     signOut(user: CustomJwtPayload, queries: QueryUserSignOutRequestDto): Promise<ResponseDto<unknown>>;
     withdrawal(user: CustomJwtPayload, queries: QueryUserWithdrawalRequestDto): Promise<ResponseDto<unknown>>;
+    private saveAppleRefreshToken;
     findUsername(queries: QueryUserFindUsernameRequestDto): Promise<ResponseDto<UserUsernameResponseDto>>;
     updateLostPassword(requestDto: UserLostPasswordUpdateRequestDto): Promise<ResponseDto<SignUpAuthResponseDto>>;
     updatePassword(user: CustomJwtPayload, queries: QueryUserPasswordRequestDto, requestDto: UserPasswordUpdateRequestDto): Promise<ResponseDto<SignUpAuthResponseDto>>;

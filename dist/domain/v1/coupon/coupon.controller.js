@@ -21,6 +21,7 @@ const auth_decorator_1 = require("../../../shared/decorator/auth.decorator");
 const role_enum_1 = require("../../../shared/enum/role.enum");
 const coupon_service_1 = require("./coupon.service");
 const create_coupon_request_dto_1 = require("./dto/req/create-coupon-request.dto");
+const create_bulk_coupon_request_dto_1 = require("./dto/req/create-bulk-coupon-request.dto");
 const query_coupon_request_dto_1 = require("./dto/req/query-coupon-request.dto");
 const purchase_coupon_request_dto_1 = require("./dto/req/purchase-coupon-request.dto");
 const coupon_response_dto_1 = require("./dto/res/coupon-response.dto");
@@ -36,6 +37,9 @@ let CouponController = class CouponController {
     }
     create(dto) {
         return this.couponService.create(dto);
+    }
+    createBulk(dto) {
+        return this.couponService.createBulk(dto);
     }
     purchase(request, dto) {
         return this.couponService.purchase(this.userIdOf(request), dto);
@@ -67,6 +71,18 @@ __decorate([
     __metadata("design:paramtypes", [create_coupon_request_dto_1.CreateCouponRequestDto]),
     __metadata("design:returntype", void 0)
 ], CouponController.prototype, "create", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[ADMIN] 쿠폰 일괄 생성',
+        description: '같은 쿠폰을 여러 업체에 한 번에 발급한다. (업체마다 1장)',
+    }),
+    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.ADMIN),
+    (0, common_1.Post)('bulk'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [create_bulk_coupon_request_dto_1.CreateBulkCouponRequestDto]),
+    __metadata("design:returntype", void 0)
+], CouponController.prototype, "createBulk", null);
 __decorate([
     (0, swagger_1.ApiOperation)({
         summary: '[BUSINESS] 반경 쿠폰 구매',

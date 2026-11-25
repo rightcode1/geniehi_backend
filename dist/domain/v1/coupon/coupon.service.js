@@ -20,6 +20,7 @@ const class_transformer_1 = require("class-transformer");
 const response_dto_1 = require("../../../shared/dto/response.dto");
 const company_entity_1 = require("../company/entities/company.entity");
 const coupon_entity_1 = require("./entities/coupon.entity");
+const create_coupon_request_dto_1 = require("./dto/req/create-coupon-request.dto");
 const purchase_coupon_request_dto_1 = require("./dto/req/purchase-coupon-request.dto");
 const subscription_platform_enum_1 = require("../subscription/enum/subscription-platform.enum");
 const apple_store_client_1 = require("../subscription/store/apple-store.client");
@@ -65,6 +66,32 @@ let CouponService = class CouponService {
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(coupon_response_dto_1.CouponResponseDto, this.toResponse(entity), {
             excludeExtraneousValues: true,
         }));
+    }
+    async createBulk(dto) {
+        if (dto.endAt < dto.startAt) {
+            throw new common_1.BadRequestException('마감일은 시작일 이후여야 합니다.');
+        }
+        const companyIds = [...new Set(dto.companyIds.map(Number))];
+        const companies = await this.companyRepository.find({
+            select: { id: true },
+            where: { id: (0, typeorm_2.In)(companyIds) },
+        });
+        const found = new Set(companies.map((c) => c.id));
+        const missing = companyIds.filter((id) => !found.has(id));
+        if (missing.length > 0) {
+            throw new common_1.NotFoundException(`업체를 찾을 수 없습니다. companyId=${missing.join(',')}`);
+        }
+        const entities = companyIds.map((companyId) => Object.assign(new create_coupon_request_dto_1.CreateCouponRequestDto(), {
+            companyId,
+            name: dto.name,
+            type: dto.type,
+            startAt: dto.startAt,
+            endAt: dto.endAt,
+        }).toEntity());
+        await this.couponRepository.manager.transaction(async (manager) => {
+            await manager.getRepository(coupon_entity_1.Coupon).save(entities, { chunk: 200 });
+        });
+        return new response_dto_1.ResponseDto({ count: entities.length });
     }
     async purchase(userId, dto) {
         const verified = dto.platform === subscription_platform_enum_1.SubscriptionPlatformEnum.IOS

@@ -52,3 +52,15 @@ export declare class OrganizationCouponUseResponseDto {
     successCount?: number;
     usedAt: Date;
 }
+export declare class OrganizationMemberCompanyDto {
+    id: number;
+    name: string;
+}
+export declare class OrganizationMemberResponseDto {
+    userId: number;
+    username: string;
+    name: string;
+    tel: string;
+    organizationJoinedAt?: Date | null;
+    companies: OrganizationMemberCompanyDto[];
+}

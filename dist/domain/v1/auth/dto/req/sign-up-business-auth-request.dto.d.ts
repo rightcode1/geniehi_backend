@@ -6,6 +6,7 @@ export declare class SignUpBusinessAuthRequestDto {
     readonly username: string;
     readonly provider: SnsTypeEnum;
     readonly snsAccessToken?: string;
+    readonly appleAuthorizationCode?: string;
     readonly gender: UserGenderEnum;
     readonly name?: string;
     readonly tel?: string;

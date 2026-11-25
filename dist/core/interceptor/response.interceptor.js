@@ -17,7 +17,7 @@ let ResponseInterceptor = class ResponseInterceptor {
             statusCode: response.statusCode,
             success: true,
             message: response.statusMessage ?? null,
-            meta: data.meta,
+            meta: data?.meta,
             data: data ? (data.data ?? {}) : {},
         })));
     }

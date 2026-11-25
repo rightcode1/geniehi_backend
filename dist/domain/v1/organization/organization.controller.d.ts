@@ -7,7 +7,7 @@ import { QueryOrganizationAdHistoryRequestDto } from './dto/req/query-organizati
 import { OrganizationCodeRequestDto } from './dto/req/organization-code-request.dto';
 import { CreateOrganizationCouponRequestDto } from './dto/req/create-organization-coupon-request.dto';
 import { QueryOrganizationCouponRequestDto, QueryOrganizationCouponUseRequestDto } from './dto/req/query-organization-coupon-request.dto';
-import { OrganizationAdHistoryResponseDto, OrganizationCodeResponseDto, OrganizationCouponResponseDto, OrganizationCouponUseResponseDto, OrganizationResponseDto } from './dto/res/organization-response.dto';
+import { OrganizationAdHistoryResponseDto, OrganizationMemberResponseDto, OrganizationCodeResponseDto, OrganizationCouponResponseDto, OrganizationCouponUseResponseDto, OrganizationResponseDto } from './dto/res/organization-response.dto';
 export declare class OrganizationController {
     private readonly organizationService;
     constructor(organizationService: OrganizationService);
@@ -18,6 +18,7 @@ export declare class OrganizationController {
     findAll(queries: QueryOrganizationRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<OrganizationResponseDto[]>>;
     findOne(id: number): Promise<import("../../../shared/dto/response.dto").ResponseDto<OrganizationResponseDto>>;
     update(id: number, requestDto: UpdateOrganizationRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<OrganizationResponseDto>>;
+    findMembers(id: number): Promise<import("../../../shared/dto/response.dto").ResponseDto<OrganizationMemberResponseDto[]>>;
     findAdHistories(id: number, queries: QueryOrganizationAdHistoryRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<OrganizationAdHistoryResponseDto[]>>;
     findCoupons(id: number, queries: QueryOrganizationCouponRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<OrganizationCouponResponseDto[]>>;
     createCoupon(id: number, requestDto: CreateOrganizationCouponRequestDto): Promise<import("../../../shared/dto/response.dto").ResponseDto<OrganizationCouponResponseDto>>;

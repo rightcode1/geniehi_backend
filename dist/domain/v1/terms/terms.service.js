@@ -39,6 +39,34 @@ let TermsService = class TermsService {
             excludeExtraneousValues: true,
         }));
     }
+    async getPageHtml() {
+        const list = await this.termsRepository.find({
+            order: { id: 'DESC' },
+            take: 1,
+        });
+        const content = list[0]?.content?.trim() || '등록된 이용약관이 없습니다.';
+        return `<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>직할시 이용약관</title>
+<style>
+  body { margin: 0; background: #fff; color: #222;
+    font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 24px; }
+  .content { font-size: 15px; line-height: 1.75; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <h1>직할시 이용약관</h1>
+  <div class="content">${escapeHtml(content)}</div>
+</main>
+</body>
+</html>`;
+    }
     async update(dto) {
         const list = await this.termsRepository.find({
             order: { id: 'DESC' },
@@ -65,4 +93,12 @@ exports.TermsService = TermsService = __decorate([
     __param(0, (0, typeorm_1.InjectRepository)(terms_entity_1.Terms)),
     __metadata("design:paramtypes", [typeorm_2.Repository])
 ], TermsService);
+function escapeHtml(text) {
+    return text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
 //# sourceMappingURL=terms.service.js.map

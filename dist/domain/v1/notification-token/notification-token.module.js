@@ -24,6 +24,7 @@ const user_entity_1 = require("../user/entities/user.entity");
 const ad_send_history_entity_1 = require("./entities/ad-send-history.entity");
 const subscription_module_1 = require("../subscription/subscription.module");
 const organization_module_1 = require("../organization/organization.module");
+const notification_inbox_module_1 = require("../notification-inbox/notification-inbox.module");
 let NotificationTokenModule = class NotificationTokenModule {
 };
 exports.NotificationTokenModule = NotificationTokenModule;
@@ -44,6 +45,7 @@ exports.NotificationTokenModule = NotificationTokenModule = __decorate([
             ]),
             subscription_module_1.SubscriptionModule,
             organization_module_1.OrganizationModule,
+            notification_inbox_module_1.NotificationInboxModule,
         ],
         controllers: [notification_token_controller_1.NotificationTokenController],
         providers: [notification_token_service_1.NotificationTokenService, firebase_admin_service_1.FirebaseAdminService],

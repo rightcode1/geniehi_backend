@@ -7,6 +7,7 @@ export declare class SignUpAuthRequestDto {
     readonly role: RoleEnum;
     readonly provider: SnsTypeEnum;
     readonly snsAccessToken?: string;
+    readonly appleAuthorizationCode?: string;
     readonly tel?: string;
     readonly name?: string;
     readonly affiliationName?: string;

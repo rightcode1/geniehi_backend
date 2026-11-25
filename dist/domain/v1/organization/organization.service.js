@@ -67,6 +67,25 @@ let OrganizationService = class OrganizationService {
         const saved = await this.organizationRepository.save(Object.assign(organization, requestDto));
         return new response_dto_1.ResponseDto(this.toResponse(saved, usedCount));
     }
+    async findMembers(id) {
+        await this.getOrganization(id);
+        const users = await this.userRepository.find({
+            where: { organizationId: id },
+            relations: { companies: true },
+            order: { organizationJoinedAt: 'DESC', id: 'DESC' },
+        });
+        const data = users.map((u) => ({
+            userId: u.id,
+            username: u.username,
+            name: u.name,
+            tel: u.tel,
+            organizationJoinedAt: u.organizationJoinedAt,
+            companies: (u.companies ?? [])
+                .filter((c) => !c.deletedAt)
+                .map((c) => ({ id: c.id, name: c.name })),
+        }));
+        return new response_dto_1.ResponseDto(data);
+    }
     async findAdHistories(id, queries) {
         await this.getOrganization(id);
         const [histories, totalCount] = await this.adSendHistoryRepository

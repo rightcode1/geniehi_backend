@@ -7,5 +7,6 @@ export declare class TermsService {
     private readonly termsRepository;
     constructor(termsRepository: Repository<Terms>);
     get(): Promise<ResponseDto<TermsResponseDto>>;
+    getPageHtml(): Promise<string>;
     update(dto: UpdateTermsRequestDto): Promise<ResponseDto<TermsResponseDto>>;
 }

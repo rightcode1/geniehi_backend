@@ -28,6 +28,10 @@ let TermsController = class TermsController {
     get() {
         return this.termsService.get();
     }
+    async page(res) {
+        const html = await this.termsService.getPageHtml();
+        res.type('html').send(html);
+    }
     update(dto) {
         return this.termsService.update(dto);
     }
@@ -45,6 +49,18 @@ __decorate([
     __metadata("design:paramtypes", []),
     __metadata("design:returntype", void 0)
 ], TermsController.prototype, "get", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[PUBLIC] 이용약관 웹페이지',
+        description: '이용약관을 브라우저에서 볼 수 있는 HTML 페이지로 반환한다.',
+    }),
+    (0, auth_decorator_1.AuthPublic)(),
+    (0, common_1.Get)('page'),
+    __param(0, (0, common_1.Res)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", Promise)
+], TermsController.prototype, "page", null);
 __decorate([
     (0, swagger_1.ApiOperation)({
         summary: '[ADMIN] 이용약관 수정',

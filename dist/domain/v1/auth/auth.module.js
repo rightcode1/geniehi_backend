@@ -11,6 +11,7 @@ const common_1 = require("@nestjs/common");
 const auth_service_1 = require("./auth.service");
 const auth_controller_1 = require("./auth.controller");
 const sns_verify_service_1 = require("./sns-verify.service");
+const apple_auth_service_1 = require("./apple-auth.service");
 const user_module_1 = require("../user/user.module");
 const jwt_1 = require("@nestjs/jwt");
 const config_1 = require("@nestjs/config");
@@ -44,7 +45,7 @@ exports.AuthModule = AuthModule = __decorate([
             }),
         ],
         controllers: [auth_controller_1.AuthController],
-        providers: [auth_service_1.AuthService, sns_verify_service_1.SnsVerifyService],
+        providers: [auth_service_1.AuthService, sns_verify_service_1.SnsVerifyService, apple_auth_service_1.AppleAuthService],
     })
 ], AuthModule);
 //# sourceMappingURL=auth.module.js.map

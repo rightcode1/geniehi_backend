@@ -23,6 +23,7 @@ import { User } from '../user/entities/user.entity';
 import { AdSendHistory } from './entities/ad-send-history.entity';
 import { SubscriptionService } from '../subscription/subscription.service';
 import { OrganizationService } from '../organization/organization.service';
+import { NotificationInboxService } from '../notification-inbox/notification-inbox.service';
 export declare class NotificationTokenService {
     private readonly notificationTokenRepository;
     private readonly regionSettingRepository;
@@ -36,7 +37,8 @@ export declare class NotificationTokenService {
     private readonly firebaseAdminService;
     private readonly subscriptionService;
     private readonly organizationService;
-    constructor(notificationTokenRepository: Repository<NotificationToken>, regionSettingRepository: Repository<NotificationTokenRegionSetting>, interestRepository: Repository<Interest>, notificationLogRepository: Repository<NotificationLog>, discountRepository: Repository<Discount>, areaRepository: Repository<Area>, couponRepository: Repository<Coupon>, userRepository: Repository<User>, adSendHistoryRepository: Repository<AdSendHistory>, firebaseAdminService: FirebaseAdminService, subscriptionService: SubscriptionService, organizationService: OrganizationService);
+    private readonly notificationInboxService;
+    constructor(notificationTokenRepository: Repository<NotificationToken>, regionSettingRepository: Repository<NotificationTokenRegionSetting>, interestRepository: Repository<Interest>, notificationLogRepository: Repository<NotificationLog>, discountRepository: Repository<Discount>, areaRepository: Repository<Area>, couponRepository: Repository<Coupon>, userRepository: Repository<User>, adSendHistoryRepository: Repository<AdSendHistory>, firebaseAdminService: FirebaseAdminService, subscriptionService: SubscriptionService, organizationService: OrganizationService, notificationInboxService: NotificationInboxService);
     private syncInterestTokenBindings;
     private syncNotificationSettingsFromPreviousToken;
     create(requestDto: CreateNotificationTokenRequestDto, user?: CustomJwtPayload): Promise<ResponseDto<NotificationTokenResponseDto>>;

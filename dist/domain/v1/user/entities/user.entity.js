@@ -113,6 +113,15 @@ __decorate([
     __metadata("design:type", Object)
 ], User.prototype, "affiliationName", void 0);
 __decorate([
+    (0, typeorm_1.Column)({
+        type: 'varchar',
+        nullable: true,
+        select: false,
+        comment: 'Apple refresh token (암호화, 탈퇴 시 revoke 용)',
+    }),
+    __metadata("design:type", Object)
+], User.prototype, "appleRefreshToken", void 0);
+__decorate([
     (0, typeorm_1.Column)({ nullable: false, default: true, comment: '앱 푸시 여부' }),
     __metadata("design:type", Boolean)
 ], User.prototype, "isPush", void 0);

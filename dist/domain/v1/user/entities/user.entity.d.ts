@@ -26,6 +26,7 @@ export declare class User extends CustomBaseEntity {
     name: string;
     gender: UserGenderEnum;
     affiliationName: string | null;
+    appleRefreshToken: string | null;
     isPush: boolean;
     isActive: boolean;
     isBlacked: boolean;

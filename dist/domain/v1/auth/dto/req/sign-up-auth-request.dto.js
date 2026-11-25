@@ -58,13 +58,22 @@ __decorate([
 ], SignUpAuthRequestDto.prototype, "provider", void 0);
 __decorate([
     (0, swagger_1.ApiProperty)({
-        description: 'SNS 액세스 토큰. NAVER 는 필수, KAKAO 는 전달 시 검증(KAKAO_TOKEN_REQUIRED=true 이면 필수)하며, 서버가 SNS 서버에 조회하여 계정 소유자를 검증한다.',
+        description: 'SNS 액세스 토큰. NAVER 는 필수, KAKAO 는 전달 시 검증(KAKAO_TOKEN_REQUIRED=true 이면 필수)하며, 서버가 SNS 서버에 조회하여 계정 소유자를 검증한다. APPLE 은 identityToken(JWT)을 필수로 전달한다.',
         required: false,
     }),
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
 ], SignUpAuthRequestDto.prototype, "snsAccessToken", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({
+        description: 'Apple 로그인 authorizationCode (APPLE 계정만, 선택). 서버가 refresh token 으로 교환·보관하여 회원탈퇴 시 Apple 토큰 revoke 에 사용한다.',
+        required: false,
+    }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], SignUpAuthRequestDto.prototype, "appleAuthorizationCode", void 0);
 __decorate([
     (0, swagger_1.ApiProperty)({ description: '연락처', required: false }),
     (0, class_transformer_1.Transform)(({ value }) => {

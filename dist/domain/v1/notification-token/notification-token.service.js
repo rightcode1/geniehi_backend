@@ -34,8 +34,9 @@ const user_entity_1 = require("../user/entities/user.entity");
 const ad_send_history_entity_1 = require("./entities/ad-send-history.entity");
 const subscription_service_1 = require("../subscription/subscription.service");
 const organization_service_1 = require("../organization/organization.service");
+const notification_inbox_service_1 = require("../notification-inbox/notification-inbox.service");
 let NotificationTokenService = class NotificationTokenService {
-    constructor(notificationTokenRepository, regionSettingRepository, interestRepository, notificationLogRepository, discountRepository, areaRepository, couponRepository, userRepository, adSendHistoryRepository, firebaseAdminService, subscriptionService, organizationService) {
+    constructor(notificationTokenRepository, regionSettingRepository, interestRepository, notificationLogRepository, discountRepository, areaRepository, couponRepository, userRepository, adSendHistoryRepository, firebaseAdminService, subscriptionService, organizationService, notificationInboxService) {
         this.notificationTokenRepository = notificationTokenRepository;
         this.regionSettingRepository = regionSettingRepository;
         this.interestRepository = interestRepository;
@@ -48,6 +49,7 @@ let NotificationTokenService = class NotificationTokenService {
         this.firebaseAdminService = firebaseAdminService;
         this.subscriptionService = subscriptionService;
         this.organizationService = organizationService;
+        this.notificationInboxService = notificationInboxService;
     }
     async syncInterestTokenBindings(params) {
         const { token, previousToken, userId } = params;
@@ -106,6 +108,7 @@ let NotificationTokenService = class NotificationTokenService {
         tokenEntity.serviceEnabled = previousEntity.serviceEnabled ?? true;
     }
     async create(requestDto, user) {
+        await this.notificationInboxService.migrateToken(requestDto.previousToken, requestDto.token);
         const tokenEntity = await this.notificationTokenRepository.findOneBy({
             token: requestDto.token,
         });
@@ -261,6 +264,12 @@ let NotificationTokenService = class NotificationTokenService {
             targetCount: 1,
             successCount: pushResult.successCount,
         });
+        await this.notificationInboxService.recordForTokens([tokenEntity.token], {
+            category: 'admin',
+            title: requestDto.title,
+            body: requestDto.message,
+            data: requestDto.data,
+        });
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(send_push_response_dto_1.SendPushResponseDto, {
             targetCount: 1,
             successCount: pushResult.successCount,
@@ -295,6 +304,12 @@ let NotificationTokenService = class NotificationTokenService {
             message: requestDto.message,
             targetCount: tokens.length,
             successCount: pushResult.successCount,
+        });
+        await this.notificationInboxService.recordForTokens(tokens, {
+            category: 'admin',
+            title: requestDto.title,
+            body: requestDto.message,
+            data: requestDto.data,
         });
         return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(send_push_response_dto_1.SendPushResponseDto, {
             targetCount: tokens.length,
@@ -936,14 +951,15 @@ let NotificationTokenService = class NotificationTokenService {
         const organizationCouponUse = organizationCoupon
             ? await this.organizationService.markCouponUsed(organizationCoupon.id, userId)
             : null;
+        const pushData = {
+            clickAction: 'discountDetail',
+            storeId: String(discount.companyId),
+            productId: String(discount.id),
+            ...(imageUrl ? { imageUrl: String(imageUrl) } : {}),
+        };
         let pushResult;
         try {
-            pushResult = await this.firebaseAdminService.appPush(body, tokens, {
-                clickAction: 'discountDetail',
-                storeId: String(discount.companyId),
-                productId: String(discount.id),
-                ...(imageUrl ? { imageUrl: String(imageUrl) } : {}),
-            }, title);
+            pushResult = await this.firebaseAdminService.appPush(body, tokens, pushData, title);
         }
         catch (e) {
             if (organizationCouponUse) {
@@ -959,6 +975,12 @@ let NotificationTokenService = class NotificationTokenService {
             message: `${title} | ${body}`,
             targetCount: tokens.length,
             successCount: pushResult.successCount,
+        });
+        await this.notificationInboxService.recordForTokens(tokens, {
+            category: 'discount',
+            title,
+            body,
+            data: pushData,
         });
         const paymentType = coupon
             ? ad_send_history_entity_1.AdPaymentTypeEnum.COUPON
@@ -1010,6 +1032,7 @@ exports.NotificationTokenService = NotificationTokenService = __decorate([
         typeorm_2.Repository,
         firebase_admin_service_1.FirebaseAdminService,
         subscription_service_1.SubscriptionService,
-        organization_service_1.OrganizationService])
+        organization_service_1.OrganizationService,
+        notification_inbox_service_1.NotificationInboxService])
 ], NotificationTokenService);
 //# sourceMappingURL=notification-token.service.js.map

@@ -42,8 +42,10 @@ const organization_service_1 = require("../organization/organization.service");
 const subscription_service_1 = require("../subscription/subscription.service");
 const subscription_platform_enum_1 = require("../subscription/enum/subscription-platform.enum");
 const sns_verify_service_1 = require("./sns-verify.service");
+const apple_auth_service_1 = require("./apple-auth.service");
+const sns_type_enum_1 = require("../../../shared/enum/sns-type.enum");
 let AuthService = class AuthService {
-    constructor(dataSource, jwtService, notificationTokenRepository, mapService, organizationService, subscriptionService, snsVerifyService) {
+    constructor(dataSource, jwtService, notificationTokenRepository, mapService, organizationService, subscriptionService, snsVerifyService, appleAuthService) {
         this.dataSource = dataSource;
         this.jwtService = jwtService;
         this.notificationTokenRepository = notificationTokenRepository;
@@ -51,6 +53,7 @@ let AuthService = class AuthService {
         this.organizationService = organizationService;
         this.subscriptionService = subscriptionService;
         this.snsVerifyService = snsVerifyService;
+        this.appleAuthService = appleAuthService;
     }
     async certCodeSend(requestDto) {
         const queryRunner = this.dataSource.createQueryRunner();
@@ -161,6 +164,7 @@ let AuthService = class AuthService {
             const userEntity = await requestDto.toEntity();
             await queryRunner.manager.save(userEntity);
             await queryRunner.commitTransaction();
+            await this.saveAppleRefreshToken(userEntity.id, requestDto.provider, requestDto.appleAuthorizationCode);
             return await this.toSignUpResponse(userEntity);
         }
         catch (err) {
@@ -227,6 +231,7 @@ let AuthService = class AuthService {
                 })));
             }
             await queryRunner.commitTransaction();
+            await this.saveAppleRefreshToken(userEntity.id, requestDto.provider, requestDto.appleAuthorizationCode);
             return await this.toSignUpResponse(userEntity);
         }
         catch (err) {
@@ -306,6 +311,7 @@ let AuthService = class AuthService {
                 role: userEntity.role,
                 tel: await cipher_utils_1.CipherUtils.decryptWithAES256CTR(userEntity.tel),
             };
+            await this.saveAppleRefreshToken(userEntity.id, userEntity.provider, requestDto.appleAuthorizationCode);
             const token = await this.jwtService.signAsync(payload);
             return new response_dto_1.ResponseDto((0, class_transformer_1.plainToInstance)(sign_in_auth_response_dto_1.SignInAuthResponseDto, { accessToken: token }, {
                 excludeExtraneousValues: true,
@@ -345,8 +351,18 @@ let AuthService = class AuthService {
                 userId: userEntity.id,
             });
             await queryRunner.manager.softDelete(company_entity_1.Company, { userId: userEntity.id });
+            const appleRefreshToken = userEntity.provider === sns_type_enum_1.SnsTypeEnum.APPLE
+                ? (await queryRunner.manager.findOne(user_entity_1.User, {
+                    where: { id: userEntity.id },
+                    select: { id: true, appleRefreshToken: true },
+                }))?.appleRefreshToken
+                : null;
             await queryRunner.manager.softRemove(userEntity);
             await queryRunner.commitTransaction();
+            if (appleRefreshToken) {
+                const decrypted = await cipher_utils_1.CipherUtils.decryptWithAES256CTR(appleRefreshToken);
+                await this.appleAuthService.revokeRefreshToken(decrypted);
+            }
             return new response_dto_1.ResponseDto();
         }
         catch (err) {
@@ -356,6 +372,21 @@ let AuthService = class AuthService {
         }
         finally {
             await queryRunner.release();
+        }
+    }
+    async saveAppleRefreshToken(userId, provider, authorizationCode) {
+        if (provider !== sns_type_enum_1.SnsTypeEnum.APPLE || !authorizationCode)
+            return;
+        try {
+            const refreshToken = await this.appleAuthService.exchangeAuthorizationCode(authorizationCode);
+            if (!refreshToken)
+                return;
+            await this.dataSource.getRepository(user_entity_1.User).update(userId, {
+                appleRefreshToken: await cipher_utils_1.CipherUtils.encryptWithAES256CTR(refreshToken),
+            });
+        }
+        catch (err) {
+            console.log('[Apple] refresh token 저장 실패', err);
         }
     }
     async findUsername(queries) {
@@ -501,6 +532,7 @@ exports.AuthService = AuthService = __decorate([
         map_service_1.MapService,
         organization_service_1.OrganizationService,
         subscription_service_1.SubscriptionService,
-        sns_verify_service_1.SnsVerifyService])
+        sns_verify_service_1.SnsVerifyService,
+        apple_auth_service_1.AppleAuthService])
 ], AuthService);
 //# sourceMappingURL=auth.service.js.map

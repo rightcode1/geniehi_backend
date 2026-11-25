@@ -54,6 +54,9 @@ let OrganizationController = class OrganizationController {
     update(id, requestDto) {
         return this.organizationService.update(id, requestDto);
     }
+    findMembers(id) {
+        return this.organizationService.findMembers(id);
+    }
     findAdHistories(id, queries) {
         return this.organizationService.findAdHistories(id, queries);
     }
@@ -159,6 +162,19 @@ __decorate([
     __metadata("design:paramtypes", [Number, update_organization_request_dto_1.UpdateOrganizationRequestDto]),
     __metadata("design:returntype", void 0)
 ], OrganizationController.prototype, "update", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: '[ADMIN] 단체 회원 목록',
+        description: '해당 단체 코드를 등록한 회원과 회원별 업체를 조회한다.',
+    }),
+    (0, custom_api_ok_response_decorator_1.CustomApiOkResponse)(organization_response_dto_1.OrganizationMemberResponseDto, true),
+    (0, auth_decorator_1.AuthRoles)(role_enum_1.RoleEnum.ADMIN),
+    (0, common_1.Get)(':id/members'),
+    __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Number]),
+    __metadata("design:returntype", void 0)
+], OrganizationController.prototype, "findMembers", null);
 __decorate([
     (0, swagger_1.ApiOperation)({
         summary: '[ADMIN] 단체 손님 불러오기 내역',
