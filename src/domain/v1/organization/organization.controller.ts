@@ -35,6 +35,7 @@ import {
 } from './dto/req/query-organization-coupon-request.dto';
 import {
   OrganizationAdHistoryResponseDto,
+  OrganizationMemberResponseDto,
   OrganizationCodeResponseDto,
   OrganizationCouponResponseDto,
   OrganizationCouponUseResponseDto,
@@ -125,6 +126,17 @@ export class OrganizationController {
     @Body() requestDto: UpdateOrganizationRequestDto,
   ) {
     return this.organizationService.update(id, requestDto);
+  }
+
+  @ApiOperation({
+    summary: '[ADMIN] 단체 회원 목록',
+    description: '해당 단체 코드를 등록한 회원과 회원별 업체를 조회한다.',
+  })
+  @CustomApiOkResponse(OrganizationMemberResponseDto, true)
+  @AuthRoles(RoleEnum.ADMIN)
+  @Get(':id/members')
+  findMembers(@Param('id', ParseIntPipe) id: number) {
+    return this.organizationService.findMembers(id);
   }
 
   @ApiOperation({

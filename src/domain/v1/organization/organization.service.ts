@@ -31,6 +31,7 @@ import {
 } from './dto/req/query-organization-coupon-request.dto';
 import {
   OrganizationAdHistoryResponseDto,
+  OrganizationMemberResponseDto,
   OrganizationCodeResponseDto,
   OrganizationCouponResponseDto,
   OrganizationCouponUseResponseDto,
@@ -116,6 +117,32 @@ export class OrganizationService {
       Object.assign(organization, requestDto),
     );
     return new ResponseDto(this.toResponse(saved, usedCount));
+  }
+
+  /**
+   * 해당 단체 코드를 등록한 회원 목록 (회원별 업체 포함)
+   */
+  async findMembers(id: number) {
+    await this.getOrganization(id);
+
+    const users = await this.userRepository.find({
+      where: { organizationId: id },
+      relations: { companies: true },
+      order: { organizationJoinedAt: 'DESC', id: 'DESC' },
+    });
+
+    const data: OrganizationMemberResponseDto[] = users.map((u) => ({
+      userId: u.id,
+      username: u.username,
+      name: u.name,
+      tel: u.tel,
+      organizationJoinedAt: u.organizationJoinedAt,
+      companies: (u.companies ?? [])
+        .filter((c) => !c.deletedAt)
+        .map((c) => ({ id: c.id, name: c.name })),
+    }));
+
+    return new ResponseDto(data);
   }
 
   /**

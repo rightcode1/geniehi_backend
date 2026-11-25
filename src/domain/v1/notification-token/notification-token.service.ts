@@ -34,6 +34,7 @@ import {
 } from './entities/ad-send-history.entity';
 import { SubscriptionService } from '../subscription/subscription.service';
 import { OrganizationService } from '../organization/organization.service';
+import { NotificationInboxService } from '../notification-inbox/notification-inbox.service';
 
 @Injectable()
 export class NotificationTokenService {
@@ -59,6 +60,7 @@ export class NotificationTokenService {
     private readonly firebaseAdminService: FirebaseAdminService,
     private readonly subscriptionService: SubscriptionService,
     private readonly organizationService: OrganizationService,
+    private readonly notificationInboxService: NotificationInboxService,
   ) {}
 
   private async syncInterestTokenBindings(params: {
@@ -142,6 +144,12 @@ export class NotificationTokenService {
     requestDto: CreateNotificationTokenRequestDto,
     user?: CustomJwtPayload,
   ) {
+    // FCM 토큰이 바뀐 경우 이전 토큰으로 받은 알림을 새 토큰으로 옮긴다.
+    await this.notificationInboxService.migrateToken(
+      requestDto.previousToken,
+      requestDto.token,
+    );
+
     /* 데이터베이스에 기존 존재하는 토큰이 있는지 확인한다. 만일, 존재할 경우 등록하지 않는다. 그러나, 요청 유저 고유키가 존재할 경우 기존 존재하는 엔티티의 유저 고유키를 업데이트한다. */
     const tokenEntity = await this.notificationTokenRepository.findOneBy({
       token: requestDto.token,
@@ -371,6 +379,12 @@ export class NotificationTokenService {
       targetCount: 1,
       successCount: pushResult.successCount,
     });
+    await this.notificationInboxService.recordForTokens([tokenEntity.token], {
+      category: 'admin',
+      title: requestDto.title,
+      body: requestDto.message,
+      data: requestDto.data,
+    });
 
     return new ResponseDto(
       plainToInstance(SendPushResponseDto, {
@@ -422,6 +436,12 @@ export class NotificationTokenService {
       message: requestDto.message,
       targetCount: tokens.length,
       successCount: pushResult.successCount,
+    });
+    await this.notificationInboxService.recordForTokens(tokens, {
+      category: 'admin',
+      title: requestDto.title,
+      body: requestDto.message,
+      data: requestDto.data,
     });
 
     return new ResponseDto(
@@ -1285,17 +1305,19 @@ export class NotificationTokenService {
         )
       : null;
 
+    const pushData: Record<string, string> = {
+      clickAction: 'discountDetail',
+      storeId: String(discount.companyId),
+      productId: String(discount.id),
+      ...(imageUrl ? { imageUrl: String(imageUrl) } : {}),
+    };
+
     let pushResult: Awaited<ReturnType<FirebaseAdminService['appPush']>>;
     try {
       pushResult = await this.firebaseAdminService.appPush(
         body,
         tokens,
-        {
-          clickAction: 'discountDetail',
-          storeId: String(discount.companyId),
-          productId: String(discount.id),
-          ...(imageUrl ? { imageUrl: String(imageUrl) } : {}),
-        },
+        pushData,
         title,
       );
     } catch (e) {
@@ -1313,6 +1335,13 @@ export class NotificationTokenService {
       message: `${title} | ${body}`,
       targetCount: tokens.length,
       successCount: pushResult.successCount,
+    });
+    // 앱 알림 화면에 표시되도록 받는 기기마다 알림함에 저장한다.
+    await this.notificationInboxService.recordForTokens(tokens, {
+      category: 'discount',
+      title,
+      body,
+      data: pushData,
     });
 
     const paymentType = coupon

@@ -4,13 +4,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, Repository } from 'typeorm';
+import { Brackets, In, Repository } from 'typeorm';
 import { plainToInstance } from 'class-transformer';
 
 import { ResponseDto } from '../../../shared/dto/response.dto';
 import { Company } from '../company/entities/company.entity';
 import { Coupon } from './entities/coupon.entity';
 import { CreateCouponRequestDto } from './dto/req/create-coupon-request.dto';
+import { CreateBulkCouponRequestDto } from './dto/req/create-bulk-coupon-request.dto';
 import {
   COUPON_PRODUCTS,
   isCouponProductId,
@@ -74,6 +75,46 @@ export class CouponService {
         excludeExtraneousValues: true,
       }),
     );
+  }
+
+  /**
+   * 같은 쿠폰을 여러 업체에 한 번에 발급한다. (업체마다 1장)
+   * 하나라도 없는 업체가 있으면 아무것도 발급하지 않는다.
+   */
+  async createBulk(dto: CreateBulkCouponRequestDto) {
+    if (dto.endAt < dto.startAt) {
+      throw new BadRequestException('마감일은 시작일 이후여야 합니다.');
+    }
+
+    const companyIds = [...new Set(dto.companyIds.map(Number))];
+    const companies = await this.companyRepository.find({
+      select: { id: true },
+      where: { id: In(companyIds) },
+    });
+    const found = new Set(companies.map((c) => c.id));
+    const missing = companyIds.filter((id) => !found.has(id));
+    if (missing.length > 0) {
+      throw new NotFoundException(
+        `업체를 찾을 수 없습니다. companyId=${missing.join(',')}`,
+      );
+    }
+
+    const entities = companyIds.map((companyId) =>
+      Object.assign(new CreateCouponRequestDto(), {
+        companyId,
+        name: dto.name,
+        type: dto.type,
+        startAt: dto.startAt,
+        endAt: dto.endAt,
+      }).toEntity(),
+    );
+
+    // 전부 발급되거나 전부 실패하도록 트랜잭션으로 저장한다.
+    await this.couponRepository.manager.transaction(async (manager) => {
+      await manager.getRepository(Coupon).save(entities, { chunk: 200 });
+    });
+
+    return new ResponseDto({ count: entities.length });
   }
 
   /**

@@ -19,6 +19,7 @@ import { RoleEnum } from '../../../shared/enum/role.enum';
 import { CustomRequest } from '../../../shared/interface/custom-request.interface';
 import { CouponService } from './coupon.service';
 import { CreateCouponRequestDto } from './dto/req/create-coupon-request.dto';
+import { CreateBulkCouponRequestDto } from './dto/req/create-bulk-coupon-request.dto';
 import { QueryCouponRequestDto } from './dto/req/query-coupon-request.dto';
 import { PurchaseCouponRequestDto } from './dto/req/purchase-coupon-request.dto';
 import { CouponResponseDto } from './dto/res/coupon-response.dto';
@@ -40,6 +41,16 @@ export class CouponController {
   @Post()
   create(@Body() dto: CreateCouponRequestDto) {
     return this.couponService.create(dto);
+  }
+
+  @ApiOperation({
+    summary: '[ADMIN] 쿠폰 일괄 생성',
+    description: '같은 쿠폰을 여러 업체에 한 번에 발급한다. (업체마다 1장)',
+  })
+  @AuthRoles(RoleEnum.ADMIN)
+  @Post('bulk')
+  createBulk(@Body() dto: CreateBulkCouponRequestDto) {
+    return this.couponService.createBulk(dto);
   }
 
   @ApiOperation({

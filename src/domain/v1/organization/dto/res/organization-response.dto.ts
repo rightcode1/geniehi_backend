@@ -153,3 +153,34 @@ export class OrganizationCouponUseResponseDto {
   @ApiProperty({ description: '사용 일시' })
   usedAt: Date;
 }
+
+export class OrganizationMemberCompanyDto {
+  @ApiProperty({ description: '업체 id' })
+  id: number;
+
+  @ApiProperty({ description: '업체명' })
+  name: string;
+}
+
+export class OrganizationMemberResponseDto {
+  @ApiProperty({ description: '유저 id' })
+  userId: number;
+
+  @ApiProperty({ description: '유저 계정' })
+  username: string;
+
+  @ApiProperty({ description: '유저 이름' })
+  name: string;
+
+  @ApiProperty({ description: '전화번호' })
+  tel: string;
+
+  @ApiProperty({ description: '단체 코드 등록일', required: false })
+  organizationJoinedAt?: Date | null;
+
+  @ApiProperty({
+    description: '유저의 업체 목록',
+    type: [OrganizationMemberCompanyDto],
+  })
+  companies: OrganizationMemberCompanyDto[];
+}

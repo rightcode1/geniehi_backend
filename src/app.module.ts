@@ -30,6 +30,7 @@ import { SubscriptionModule } from './domain/v1/subscription/subscription.module
 import { OrganizationModule } from './domain/v1/organization/organization.module';
 import { AreaModule } from './domain/v1/area/area.module';
 import { NotificationLogModule } from './domain/v1/notification-log/notification-log.module';
+import { NotificationInboxModule } from './domain/v1/notification-inbox/notification-inbox.module';
 import { MapModule } from './domain/v1/map/map.module';
 import { CouponModule } from './domain/v1/coupon/coupon.module';
 import { PaymentModule } from './domain/v1/payment/payment.module';
@@ -100,6 +101,7 @@ process.env.NODE_ENV = nodeEnv;
     InterestModule,
     InquiryModule,
     NotificationLogModule,
+    NotificationInboxModule,
     PointModule,
     SubscriptionModule,
     OrganizationModule,

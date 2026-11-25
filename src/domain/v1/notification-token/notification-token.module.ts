@@ -16,6 +16,7 @@ import { User } from '../user/entities/user.entity';
 import { AdSendHistory } from './entities/ad-send-history.entity';
 import { SubscriptionModule } from '../subscription/subscription.module';
 import { OrganizationModule } from '../organization/organization.module';
+import { NotificationInboxModule } from '../notification-inbox/notification-inbox.module';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { OrganizationModule } from '../organization/organization.module';
     ]),
     SubscriptionModule,
     OrganizationModule,
+    NotificationInboxModule,
   ],
   controllers: [NotificationTokenController],
   providers: [NotificationTokenService, FirebaseAdminService],
