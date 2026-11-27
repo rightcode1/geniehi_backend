@@ -1259,6 +1259,13 @@ export class NotificationTokenService {
     const res = await this._buildRegionAdTargets(dto);
     const tokens = res.tokens;
     const discount = res.discount;
+    // 승인 전(비활성) 업체의 할인은 업체 주인·관리자에게만 보이므로,
+    // 발송하면 받은 사람이 알림을 눌러도 할인이 보이지 않는다.
+    if (!discount.company.active) {
+      throw new BadRequestException(
+        '관리자 승인 후 손님 불러오기를 이용할 수 있습니다. 업체 승인을 기다려주세요.',
+      );
+    }
     if (dto.couponId && dto.organizationCouponId) {
       throw new BadRequestException('쿠폰은 하나만 사용할 수 있습니다.');
     }
