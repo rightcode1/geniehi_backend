@@ -122,12 +122,7 @@ export class QuestionService {
         });
       }
 
-      if (members.length === 0) {
-        throw new BadRequestException(
-          '질문을 받을 지인이 없어요. 연락처를 다시 불러와 주세요.',
-        );
-      }
-
+      // 받을 지인이 없어도 질문은 등록한다. (전달 0명, 홈 목록에는 노출)
       const firstDegreeCount = members.filter((m) => m.degree === 1).length;
       const secondDegreeCount = members.length - firstDegreeCount;
       const expiresAt = new Date(

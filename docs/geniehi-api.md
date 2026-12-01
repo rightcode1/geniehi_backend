@@ -218,7 +218,7 @@
 | degree | 필수, `1` 또는 `2` |
 | images | 선택, 이미지 파일 최대 3장 (jpg/jpeg/png) |
 
-- 받을 사람이 0명이면 400 `질문을 받을 지인이 없어요. 연락처를 다시 불러와 주세요.`
+- 받을 사람이 0명이어도 질문은 등록된다. 이때 `firstDegreeCount`, `secondDegreeCount`는 0이다.
 - 응답:
 ```json
 { "id": 10, "firstDegreeCount": 23, "secondDegreeCount": 40, "expiresAt": "..." }
