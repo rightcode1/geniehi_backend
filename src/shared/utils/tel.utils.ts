@@ -11,6 +11,8 @@ export class TelUtils {
     let digits = tel.replace(/\D/g, '');
     if (digits.startsWith('82') && digits.length >= 11) {
       digits = `0${digits.slice(2)}`;
+      // +82 010-... 처럼 0 을 함께 쓴 경우 (앱 PhoneUtils.normalize 와 같은 규칙)
+      if (digits.startsWith('00')) digits = digits.slice(1);
     }
     return digits;
   }
