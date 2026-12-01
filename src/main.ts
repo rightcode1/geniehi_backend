@@ -8,9 +8,16 @@ import { ValidationPipe, VersioningType } from '@nestjs/common';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { initializeApp } from 'firebase-admin/app';
+import { NestExpressApplication } from '@nestjs/platform-express';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {});
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {});
+
+  /*
+   * Nginx 뒤에서 실행되므로 X-Forwarded-For 의 실제 접속 IP 를 쓴다.
+   * 이 설정이 없으면 모든 요청이 127.0.0.1 로 잡혀, 인증번호 요청 제한(분당 5회)이 전체 사용자에게 함께 걸린다.
+   */
+  app.set('trust proxy', 1);
 
   /* Swagger Initialize */
   const config = new DocumentBuilder()

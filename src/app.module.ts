@@ -33,7 +33,8 @@ process.env.NODE_ENV = nodeEnv;
     HealthModule,
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: `./src/.env.${nodeEnv}`,
+      // 운영 서버는 ENV_FILE 로 저장소 밖의 설정 파일을 지정한다. (git pull 로 덮어쓰이지 않도록)
+      envFilePath: process.env.ENV_FILE ?? `./src/.env.${nodeEnv}`,
       validate,
     }),
     TypeOrmModule.forRoot({
@@ -47,18 +48,21 @@ process.env.NODE_ENV = nodeEnv;
       database: process.env.DATABASE_NAME,
       autoLoadEntities: true,
       logging: nodeEnv !== 'prod',
-      ssl: ['prod', 'dev'].includes(nodeEnv)
-        ? {
-            // 다운로드한 인증서 파일 경로 추가
-            ca: fs.readFileSync('./src/global-bundle.pem'),
-          }
-        : undefined,
-      extra: ['prod', 'dev'].includes(nodeEnv)
-        ? {
-            // SSL 연결을 강제 설정
-            ssl: { rejectUnauthorized: false },
-          }
-        : undefined,
+      // RDS 처럼 SSL 접속이 필요한 DB 일 때만 DATABASE_SSL=true 로 켠다. (EC2 안의 Postgres 는 끈다)
+      ssl:
+        process.env.DATABASE_SSL === 'true'
+          ? {
+              // 다운로드한 인증서 파일 경로 추가
+              ca: fs.readFileSync('./src/global-bundle.pem'),
+            }
+          : undefined,
+      extra:
+        process.env.DATABASE_SSL === 'true'
+          ? {
+              // SSL 연결을 강제 설정
+              ssl: { rejectUnauthorized: false },
+            }
+          : undefined,
 
       // 운영 DB 를 실수로 바꾸지 않도록 DATABASE_SYNCHRONIZE=true 일 때만 스키마를 자동 반영한다.
       synchronize: process.env.DATABASE_SYNCHRONIZE === 'true',

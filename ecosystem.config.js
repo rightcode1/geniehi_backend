@@ -1,23 +1,19 @@
+// pm2 실행 설정 (EC2 에서 `pm2 start ecosystem.config.js`)
 module.exports = {
   apps: [
     {
-      "[SOME]": "[CONFIGS]",
-      "args": [
-        "--color"
-      ],
-      name: "jikhalsi", // pm2로 실행한 프로세스 목록에서 이 애플리케이션의 이름으로 지정될 문자열
-      script: "npm run start:prod", // pm2로 실행될 파일 경로
-      watch: false, // 파일이 변경되면 자동으로 재실행 (true || false)
-      ignore_watch: ["uploads", "node_modules"],
-      watch_options: {
-        "followSymlinks": false
-      },
+      name: 'geniehi',
+      script: 'dist/main.js',
+      cwd: __dirname,
+      instances: 1,
+      exec_mode: 'fork',
+      watch: false,
+      max_memory_restart: '700M',
       env: {
-        "NODE_ENV": "development", // 개발환경시 적용될 설정 지정
+        NODE_ENV: 'prod',
+        // 실제 설정 파일. 저장소 밖에 두어 git pull 로 덮어쓰이지 않게 한다.
+        ENV_FILE: '/home/ubuntu/geniehi.env',
       },
-      env_production: {
-        "NODE_ENV": "production" // 배포환경시 적용될 설정 지정
-      },
-    }
-  ]
+    },
+  ],
 };

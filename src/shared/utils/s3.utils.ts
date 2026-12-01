@@ -1,33 +1,39 @@
 import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import multerS3 from 'multer-s3';
-import { S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectsCommand, S3Client } from '@aws-sdk/client-s3';
 import { BadRequestException } from '@nestjs/common';
-import AWS from 'aws-sdk';
 
 import * as dotenv from 'dotenv';
 
 const nodeEnv = process.env.NODE_ENV ?? 'local';
 
+// 이 파일은 ConfigModule 보다 먼저 읽히므로 .env 를 직접 불러온다. (app.module.ts 와 같은 파일)
 dotenv.config({
-  path: path.resolve(__dirname, `../../.env.${nodeEnv}`),
+  path:
+    process.env.ENV_FILE ?? path.resolve(__dirname, `../../.env.${nodeEnv}`),
 });
 
-const accessKeyId = process.env.AWS_ACCESS_KEY_ID as string;
-const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY as string;
+const accessKeyId = process.env.AWS_ACCESS_KEY_ID;
+const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY;
 const bucket = process.env.AWS_S3_BUCKET as string;
+
+/**
+ * 액세스 키가 .env 에 있으면 그 키를 쓰고, 없으면 EC2 에 연결한 IAM 역할 권한을 쓴다.
+ */
+const s3Client = new S3Client({
+  region: 'ap-northeast-2',
+  credentials:
+    accessKeyId && secretAccessKey
+      ? { accessKeyId, secretAccessKey }
+      : undefined,
+});
 
 export class S3Utils {
   static multerConfig = (filePath: string, acceptAll: boolean = false) => {
     return {
       storage: multerS3({
-        s3: new S3Client({
-          region: 'ap-northeast-2',
-          credentials: {
-            accessKeyId: accessKeyId,
-            secretAccessKey: secretAccessKey,
-          },
-        }),
+        s3: s3Client,
         bucket, // 버킷 이름
         key: function (
           req: Express.Request,
@@ -46,125 +52,21 @@ export class S3Utils {
         },
         // eslint-disable-next-line @typescript-eslint/unbound-method
         contentType: multerS3.AUTO_CONTENT_TYPE, // 자동을 콘텐츠 타입 세팅
-        acl: 'public-read', // 클라이언트에서 자유롭게 가용하기 위함
       }),
       limits: { fileSize: 20 * 1024 * 1024 }, // 용량 제한
     };
   };
 
   static deleteFiles = (files: string[]) => {
-    const s3 = new AWS.S3({
-      apiVersion: '2006-03-01',
-      params: {
-        accessKeyId: accessKeyId,
-        secretAccessKey: secretAccessKey,
-      },
-    });
-
-    const objects: {
-      Key: string;
-    }[] = [];
-    for (const k of files) {
-      objects.push({
-        Key: String(k),
-      });
-    }
-    const params: {
-      Bucket: string;
-      Delete: {
-        Objects: {
-          Key: string;
-        }[];
-        Quiet: boolean;
-      };
-    } = {
-      Bucket: bucket,
-      Delete: {
-        Objects: objects,
-        Quiet: false,
-      },
-    };
-
-    return s3.deleteObjects(params).promise();
+    if (files.length === 0) return Promise.resolve();
+    return s3Client.send(
+      new DeleteObjectsCommand({
+        Bucket: bucket,
+        Delete: {
+          Objects: files.map((k) => ({ Key: String(k) })),
+          Quiet: true,
+        },
+      }),
+    );
   };
 }
-
-// export const multerConfig = (filePath: string) => {
-//   return {
-//     storage: multerS3({
-//       s3: new S3Client({
-//         credentials: {
-//           accessKeyId: accessKeyId,
-//           secretAccessKey: secretAccessKey,
-//         },
-//       }),
-//       bucket, // 버킷 이름
-//       key: function (
-//         req: Express.Request,
-//         file: Express.Multer.File,
-//         callback: (error: Error | null, destination?: string) => void,
-//       ) {
-//         let ext = path.extname(file.originalname);
-//         ext = ext.toLowerCase();
-//         if (!ext.match(/\.(jpg|jpeg|png)$/)) {
-//           return callback(
-//             new BadRequestException('이미지 파일만 업로드 해주세요.'),
-//           );
-//         }
-//         const uuid = uuidv4();
-//         callback(null, `${filePath}${uuid}${ext}`);
-//       },
-//       // eslint-disable-next-line @typescript-eslint/unbound-method
-//       contentType: multerS3.AUTO_CONTENT_TYPE, // 자동을 콘텐츠 타입 세팅
-//       acl: 'public-read', // 클라이언트에서 자유롭게 가용하기 위함
-//     }),
-//     limits: { fileSize: 20 * 1024 * 1024 }, // 용량 제한
-//   };
-// };
-//
-// export const deleteFiles = (files: string[]) => {
-//   const s3 = new AWS.S3({
-//     apiVersion: '2006-03-01',
-//     params: {
-//       accessKeyId: accessKeyId,
-//       secretAccessKey: secretAccessKey,
-//     },
-//   });
-//
-//   const objects: {
-//     Key: string;
-//   }[] = [];
-//   for (const k of files) {
-//     objects.push({
-//       Key: String(k),
-//     });
-//   }
-//   const params: {
-//     Bucket: string;
-//     Delete: {
-//       Objects: {
-//         Key: string;
-//       }[];
-//       Quiet: boolean;
-//     };
-//   } = {
-//     Bucket: process.env.AWS_BUCKET as string,
-//     Delete: {
-//       Objects: objects,
-//       Quiet: false,
-//     },
-//   };
-//
-//   return s3.deleteObjects(params).promise();
-// };
-
-// export const createdFiles = async (fileName: string, fileBuffer: Buffer) => {
-//   const params: PutObjectRequest = {
-//     Bucket: bucket,
-//     Key: 'image/' + fileName,
-//     ACL: 'public-read',
-//     Body: fileBuffer,
-//     ContentType: 'image/png',
-//   };
-//   return s3.upload(params).promise();
-// };
