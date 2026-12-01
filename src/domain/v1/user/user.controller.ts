@@ -1,67 +1,100 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  Param,
   ParseIntPipe,
   Patch,
   Query,
-  Req,
 } from '@nestjs/common';
-import { UserService } from './user.service';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { AuthRoles, AuthUser } from '../../../shared/decorator/auth.decorator';
 import { CustomApiOkResponse } from '../../../shared/decorator/custom-api-ok-response.decorator';
-import { InfoUserResponseDto } from './dto/res/info-user-response.dto';
-import { CustomRequest } from '../../../shared/interface/custom-request.interface';
-import { QueryUserRequestDto } from './dto/req/query-user-request.dto';
 import { RoleEnum } from '../../../shared/enum/role.enum';
-import { AuthRoles } from '../../../shared/decorator/auth.decorator';
-import { FirebaseAdminService } from '../../../shared/lib/firebase-admin/firebase-admin.service';
-import { UserAdminUpdateRequestDto } from './dto/req/user-admin-update-request.dto';
-import { QueryUserInfoRequestDto } from './dto/req/query-user-info-request.dto';
+import { CustomJwtPayload } from '../../../shared/interface/jwt-payload.interface';
+import { UserService } from './user.service';
+import {
+  QueryUserAdminRequestDto,
+  UpdateNotificationRequestDto,
+  UpdateRegionRequestDto,
+  UpdateTelRequestDto,
+  UpdateUserAdminRequestDto,
+} from './dto/req/update-user-request.dto';
+import {
+  UserAdminResponseDto,
+  UserMeResponseDto,
+} from './dto/res/user-me-response.dto';
 
-@ApiTags('User - 유저')
+@ApiTags('User - 사용자')
 @Controller('user')
 export class UserController {
-  constructor(
-    private readonly userService: UserService,
-    private readonly firebaseAdminService: FirebaseAdminService,
-  ) {}
+  constructor(private readonly userService: UserService) {}
 
-  @ApiOperation({
-    summary: '[USER, ADMIN] 유저 정보 조회',
-    description:
-      '유저 정보를 조회한다.\n\n일반 회원일 경우, 본인의 정보를 반환한다.\n\n관리자일 경우, userId 쿼리파라미터를 통해 해당하는 유저의 정보를 조회할 수 있다. 만일, 권한이 일반 유저인 경우 userId 를 조회하려고 시도할 경우 400 예외를 반환한다.',
-  })
-  @CustomApiOkResponse(InfoUserResponseDto)
-  @Get('info')
-  async info(
-    @Req() request: CustomRequest,
-    @Query() queries: QueryUserInfoRequestDto,
+  @ApiOperation({ summary: '내 정보' })
+  @CustomApiOkResponse(UserMeResponseDto)
+  @Get('me')
+  findMe(@AuthUser() user: CustomJwtPayload) {
+    return this.userService.findMe(user.sub);
+  }
+
+  @ApiOperation({ summary: '휴대폰 번호 변경' })
+  @CustomApiOkResponse(UserMeResponseDto)
+  @Patch('tel')
+  updateTel(
+    @AuthUser() user: CustomJwtPayload,
+    @Body() requestDto: UpdateTelRequestDto,
   ) {
-    return this.userService.info(request, queries);
+    return this.userService.updateTel(user.sub, requestDto);
   }
 
-  @ApiOperation({
-    summary: '[ADMIN] 유저 전체 조회',
-    description: '유저를 전체 조회한다. 관리자만 열람할 수 있다.',
-  })
-  @CustomApiOkResponse(InfoUserResponseDto, true)
-  @AuthRoles(RoleEnum.ADMIN)
-  @Get('all')
-  async fetchAll(@Query() queries: QueryUserRequestDto) {
-    return this.userService.findAll(queries);
+  @ApiOperation({ summary: '지역 설정' })
+  @CustomApiOkResponse(UserMeResponseDto)
+  @Patch('region')
+  updateRegion(
+    @AuthUser() user: CustomJwtPayload,
+    @Body() requestDto: UpdateRegionRequestDto,
+  ) {
+    return this.userService.updateRegion(user.sub, requestDto);
   }
 
-  @ApiOperation({
-    summary: '[ADMIN] 유저 정보 수정',
-    description: '관리자가 유저 정보를 수정한다.',
-  })
-  @CustomApiOkResponse(InfoUserResponseDto)
+  @ApiOperation({ summary: '알림 설정' })
+  @CustomApiOkResponse(UserMeResponseDto)
+  @Patch('notification')
+  updateNotification(
+    @AuthUser() user: CustomJwtPayload,
+    @Body() requestDto: UpdateNotificationRequestDto,
+  ) {
+    return this.userService.updateNotification(user.sub, requestDto);
+  }
+
+  @ApiOperation({ summary: '내 질문·답변 기록 수' })
+  @Get('data')
+  dataSummary(@AuthUser() user: CustomJwtPayload) {
+    return this.userService.dataSummary(user.sub);
+  }
+
+  @ApiOperation({ summary: '내 질문·답변 기록 삭제' })
+  @Delete('data')
+  deleteData(@AuthUser() user: CustomJwtPayload) {
+    return this.userService.deleteData(user.sub);
+  }
+
+  @ApiOperation({ summary: '[ADMIN] 회원 목록' })
+  @CustomApiOkResponse(UserAdminResponseDto, true)
   @AuthRoles(RoleEnum.ADMIN)
-  @Patch('admin')
-  async adminUpdate(
-    @Query('userId', ParseIntPipe) id: number,
-    @Body() requestDto: UserAdminUpdateRequestDto,
+  @Get('admin/all')
+  adminFindAll(@Query() queries: QueryUserAdminRequestDto) {
+    return this.userService.adminFindAll(queries);
+  }
+
+  @ApiOperation({ summary: '[ADMIN] 회원 활성/정지' })
+  @CustomApiOkResponse(UserAdminResponseDto)
+  @AuthRoles(RoleEnum.ADMIN)
+  @Patch('admin/:id')
+  adminUpdate(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() requestDto: UpdateUserAdminRequestDto,
   ) {
     return this.userService.adminUpdate(id, requestDto);
   }

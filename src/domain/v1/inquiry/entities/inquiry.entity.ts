@@ -1,28 +1,31 @@
+import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { CustomBaseEntity } from '../../../../shared/entity/custom-base.entity';
-import { Column, Entity } from 'typeorm';
+import { User } from '../../user/entities/user.entity';
 
-@Entity({
-  comment: '문의 정보',
-})
+@Entity({ name: 'inquiry', comment: '1:1 문의' })
 export class Inquiry extends CustomBaseEntity {
-  @Column({
-    nullable: false,
-    comment: '유저 토큰',
-  })
-  token: string;
+  @Index()
+  @Column({ nullable: false })
+  userId: number;
 
-  @Column({ nullable: false, comment: '제목' })
-  title: string;
-
-  @Column({ nullable: false, comment: '내용' })
+  @Column({ type: 'text', nullable: false, comment: '문의 내용' })
   content: string;
 
-  @Column({ nullable: true, comment: '답변 제목' })
-  replyTitle: string;
+  @Column({
+    type: 'jsonb',
+    nullable: false,
+    default: () => "'[]'",
+    comment: '첨부 사진 URL',
+  })
+  imageUrls: string[];
 
-  @Column({ nullable: true, comment: '답변 내용' })
-  replyContent: string;
+  @Column({ type: 'text', nullable: true, comment: '답변 내용' })
+  replyContent: string | null;
 
-  @Column({ nullable: true, comment: '답변 일자' })
-  replyDate: string;
+  @Column({ type: 'timestamptz', nullable: true, comment: '답변 일시' })
+  repliedAt: Date | null;
+
+  @ManyToOne(() => User, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'userId' })
+  user?: User;
 }

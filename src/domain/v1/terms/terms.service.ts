@@ -1,12 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { plainToInstance } from 'class-transformer';
-
-import { Terms } from './entities/terms.entity';
+import { ResponseDto } from '../../../shared/dto/response.dto';
+import { Terms, TERMS_TITLES, TermsTypeEnum } from './entities/terms.entity';
 import { UpdateTermsRequestDto } from './dto/req/update-terms-request.dto';
 import { TermsResponseDto } from './dto/res/terms-response.dto';
-import { ResponseDto } from '../../../shared/dto/response.dto';
 
 @Injectable()
 export class TermsService {
@@ -15,48 +13,24 @@ export class TermsService {
     private readonly termsRepository: Repository<Terms>,
   ) {}
 
-  async get() {
-    const list = await this.termsRepository.find({
-      order: { id: 'DESC' },
-      take: 1,
-    });
-    const entity = list[0];
-
-    if (!entity) {
-      return new ResponseDto(
-        plainToInstance(TermsResponseDto, { id: 0, content: '' }, {
-          excludeExtraneousValues: true,
-        }),
-      );
-    }
-
-    return new ResponseDto(
-      plainToInstance(TermsResponseDto, entity, {
-        excludeExtraneousValues: true,
-      }),
-    );
+  async get(type: TermsTypeEnum) {
+    return new ResponseDto(await this.build(type));
   }
 
-  /**
-   * 이용약관을 브라우저에서 볼 수 있는 HTML 페이지로 만든다.
-   * 스토어 심사 등 외부에 제출하는 이용약관 URL 용도이다.
-   */
-  async getPageHtml() {
-    const list = await this.termsRepository.find({
-      order: { id: 'DESC' },
-      take: 1,
-    });
-    const content = list[0]?.content?.trim() || '등록된 이용약관이 없습니다.';
+  /** 약관을 브라우저(웹뷰)에서 볼 수 있는 HTML 로 만든다. */
+  async getPageHtml(type: TermsTypeEnum) {
+    const { title, content } = await this.build(type);
+    const body = content.trim() || `등록된 ${title}이 없습니다.`;
 
     return `<!doctype html>
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>직할시 이용약관</title>
+<title>지니 HI ${escapeHtml(title)}</title>
 <style>
-  body { margin: 0; background: #fff; color: #222;
-    font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+  body { margin: 0; background: #FBFAFE; color: #1E1A2B;
+    font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif; }
   main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
   h1 { font-size: 22px; margin: 0 0 24px; }
   .content { font-size: 15px; line-height: 1.75; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
@@ -64,38 +38,24 @@ export class TermsService {
 </head>
 <body>
 <main>
-  <h1>직할시 이용약관</h1>
-  <div class="content">${escapeHtml(content)}</div>
+  <h1>${escapeHtml(title)}</h1>
+  <div class="content">${escapeHtml(body)}</div>
 </main>
 </body>
 </html>`;
   }
 
   async update(dto: UpdateTermsRequestDto) {
-    const list = await this.termsRepository.find({
-      order: { id: 'DESC' },
-      take: 1,
-    });
-    let entity = list[0];
-
-    if (!entity) {
-      entity = this.termsRepository.create({ content: dto.content });
-      const saved = await this.termsRepository.save(entity);
-      return new ResponseDto(
-        plainToInstance(TermsResponseDto, saved, {
-          excludeExtraneousValues: true,
-        }),
-      );
-    }
-
-    entity.content = dto.content;
-    await this.termsRepository.save(entity);
-
-    return new ResponseDto(
-      plainToInstance(TermsResponseDto, entity, {
-        excludeExtraneousValues: true,
-      }),
+    await this.termsRepository.upsert(
+      { type: dto.type, content: dto.content },
+      { conflictPaths: ['type'] },
     );
+    return new ResponseDto(await this.build(dto.type));
+  }
+
+  private async build(type: TermsTypeEnum): Promise<TermsResponseDto> {
+    const entity = await this.termsRepository.findOneBy({ type });
+    return { type, title: TERMS_TITLES[type], content: entity?.content ?? '' };
   }
 }
 

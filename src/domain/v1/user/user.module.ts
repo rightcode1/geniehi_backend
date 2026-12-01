@@ -1,16 +1,16 @@
 import { Module } from '@nestjs/common';
-import { UserService } from './user.service';
-import { UserController } from './user.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuthCertCode } from '../auth/entities/auth-cert-code.entity';
+import { CertCodeService } from '../auth/cert-code.service';
+import { QuestionModule } from '../question/question.module';
 import { User } from './entities/user.entity';
-import { FirebaseAdminService } from '../../../shared/lib/firebase-admin/firebase-admin.service';
-import { NotificationTokenService } from '../notification-token/notification-token.service';
-import { Interest } from '../interest/entities/interest.entity';
+import { UserController } from './user.controller';
+import { UserService } from './user.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([User, Interest])],
+  imports: [TypeOrmModule.forFeature([User, AuthCertCode]), QuestionModule],
   controllers: [UserController],
-  providers: [UserService, FirebaseAdminService],
+  providers: [UserService, CertCodeService],
   exports: [UserService],
 })
 export class UserModule {}

@@ -1,157 +1,96 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { CreateInquiryRequestDto } from './dto/req/create-inquiry-request.dto';
-import { UpdateInquiryRequestDto } from './dto/req/update-inquiry-request.dto';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, Repository } from 'typeorm';
-import { User } from '../user/entities/user.entity';
+import { IsNull, Not, Repository } from 'typeorm';
 import { ResponseDto } from '../../../shared/dto/response.dto';
-import { plainToInstance } from 'class-transformer';
-import { InquiryResponseDto } from './dto/res/inquiry-response.dto';
-import { QueryFindAllInquiryRequestDto } from './dto/req/query-find-all-inquiry-request.dto';
-import dayjs from 'dayjs';
+import { NotificationService } from '../notification/notification.service';
+import { NotificationTypeEnum } from '../notification/entities/notification.entity';
 import { Inquiry } from './entities/inquiry.entity';
-import { NotificationTokenService } from '../notification-token/notification-token.service';
+import {
+  CreateInquiryRequestDto,
+  QueryInquiryAdminRequestDto,
+  QueryInquiryRequestDto,
+  ReplyInquiryRequestDto,
+} from './dto/req/inquiry-request.dto';
+import { InquiryResponseDto } from './dto/res/inquiry-response.dto';
 
 @Injectable()
 export class InquiryService {
   constructor(
-    @InjectRepository(User)
-    private readonly userRepository: Repository<User>,
     @InjectRepository(Inquiry)
     private readonly inquiryRepository: Repository<Inquiry>,
-    private readonly notificationTokenService: NotificationTokenService,
+    private readonly notificationService: NotificationService,
   ) {}
 
-  async create(requestDto: CreateInquiryRequestDto) {
-    const entity = await this.inquiryRepository.save(requestDto.toEntity());
-
-    return new ResponseDto(
-      plainToInstance(InquiryResponseDto, entity, {
-        excludeExtraneousValues: true,
+  async create(
+    userId: number,
+    requestDto: CreateInquiryRequestDto,
+    files: Express.MulterS3.File[] = [],
+  ) {
+    const entity = await this.inquiryRepository.save(
+      this.inquiryRepository.create({
+        userId,
+        content: requestDto.content,
+        imageUrls: files.map((f) => f.location),
       }),
     );
+    return new ResponseDto(InquiryResponseDto.from(entity));
   }
 
-  async findAll(queries: QueryFindAllInquiryRequestDto) {
-    const qb = this.inquiryRepository
-      .createQueryBuilder('inquiry')
-      // 날짜 필터
-      .where(
-        new Brackets((and) => {
-          if (queries.startDate && !queries.endDate) {
-            and.where('inquiry.createdAt >= :startDate', {
-              startDate: dayjs(queries.startDate).startOf('day').toDate(),
-            });
-          } else if (!queries.startDate && queries.endDate) {
-            and.where('inquiry.createdAt <= :endDate', {
-              endDate: dayjs(queries.endDate).endOf('day').toDate(),
-            });
-          } else if (queries.startDate && queries.endDate) {
-            and.where('inquiry.createdAt BETWEEN :startDate AND :endDate', {
-              startDate: dayjs(queries.startDate).startOf('day').toDate(),
-              endDate: dayjs(queries.endDate).endOf('day').toDate(),
-            });
-          }
-        }),
-      );
-
-    // token 필터 (요청에 token이 오면 해당 토큰의 관심만)
-    if (queries.token) {
-      qb.andWhere('inquiry.token = :token', { token: queries.token });
-    }
-
-    // (선택) 검색어: 존재하는 컬럼에만 적용
-    if (queries.search) {
-      qb.andWhere(
-        new Brackets((or) => {
-          or.where('inquiry.category LIKE :search', {
-            search: `%${queries.search}%`,
-          }).orWhere('inquiry.region LIKE :search', {
-            search: `%${queries.search}%`,
-          });
-        }),
-      );
-    }
-
-    qb.orderBy('inquiry.id', 'DESC')
-      .skip(queries.getPagingProps().skip)
-      .take(queries.getPagingProps().take);
-
-    const [entities, totalCount] = await qb.getManyAndCount();
-
+  async findMine(userId: number, queries: QueryInquiryRequestDto) {
+    const [entities, totalCount] = await this.inquiryRepository.findAndCount({
+      where: { userId },
+      order: { createdAt: 'DESC' },
+      ...queries.getPagingProps(),
+    });
     return new ResponseDto(
-      plainToInstance(InquiryResponseDto, entities, {
-        excludeExtraneousValues: true,
-      }),
+      entities.map((e) => InquiryResponseDto.from(e)),
       queries.getMeta(totalCount),
     );
   }
 
-  async findOne(id: number) {
-    const entity = await this.inquiryRepository.findOne({
-      where: { id },
+  async findMineOne(userId: number, id: number) {
+    const entity = await this.inquiryRepository.findOneBy({ id, userId });
+    if (!entity) throw new NotFoundException('문의를 찾을 수 없어요.');
+    return new ResponseDto(InquiryResponseDto.from(entity));
+  }
+
+  async adminFindAll(queries: QueryInquiryAdminRequestDto) {
+    const where =
+      queries.status === 'WAITING'
+        ? { repliedAt: IsNull() }
+        : queries.status === 'DONE'
+          ? { repliedAt: Not(IsNull()) }
+          : {};
+    const [entities, totalCount] = await this.inquiryRepository.findAndCount({
+      where,
+      order: { createdAt: 'DESC' },
+      ...queries.getPagingProps(),
+    });
+    return new ResponseDto(
+      entities.map((e) => ({
+        ...InquiryResponseDto.from(e),
+        userId: e.userId,
+      })),
+      queries.getMeta(totalCount),
+    );
+  }
+
+  async adminReply(id: number, requestDto: ReplyInquiryRequestDto) {
+    const entity = await this.inquiryRepository.findOneBy({ id });
+    if (!entity) throw new NotFoundException('문의를 찾을 수 없어요.');
+
+    entity.replyContent = requestDto.replyContent;
+    entity.repliedAt = new Date();
+    await this.inquiryRepository.save(entity);
+
+    void this.notificationService.send({
+      userIds: [entity.userId],
+      type: NotificationTypeEnum.INQUIRY_REPLY,
+      title: '문의에 답변이 등록됐어요',
+      body: '마이 > 문의하기에서 확인해 주세요.',
+      inquiryId: entity.id,
     });
 
-    if (!entity) {
-      throw new NotFoundException(`해당 회사를 찾을 수 없습니다. id=${id}`);
-    }
-
-    return new ResponseDto(
-      plainToInstance(InquiryResponseDto, entity, {
-        excludeExtraneousValues: true,
-      }),
-    );
-  }
-
-  async update(id: number, requestDto: UpdateInquiryRequestDto) {
-    const entity = await this.inquiryRepository.findOneBy({ id });
-
-    if (!entity) {
-      throw new NotFoundException(`해당 관심을 찾을 수 없습니다. id=${id}`);
-    }
-
-    const wasReplied = !!entity.replyContent;
-
-    await this.inquiryRepository.update(id, requestDto);
-    await entity.reload();
-
-    const isRepliedNow = !!entity.replyContent;
-
-    if (!wasReplied && isRepliedNow && entity.token) {
-      const message = '1:1 문의 답변이 작성되었습니다.';
-      const body = entity.replyTitle || entity.title || '문의 답변을 확인해주세요.';
-      await this.notificationTokenService.sendServicePush({
-        token: entity.token,
-        title: message,
-        message: body,
-        data: {
-          clickAction: 'inquiryDetail',
-          inquiryId: String(entity.id),
-          type: 'inquiry',
-        },
-      });
-    }
-
-    return new ResponseDto(
-      plainToInstance(InquiryResponseDto, entity, {
-        excludeExtraneousValues: true,
-      }),
-    );
-  }
-
-  async remove(id: number) {
-    const entity = await this.inquiryRepository.findOneBy({ id });
-
-    if (!entity) {
-      throw new NotFoundException(`해당 회사를 찾을 수 없습니다. id=${id}`);
-    }
-
-    await entity.softRemove({ reload: true });
-
-    return new ResponseDto(
-      plainToInstance(InquiryResponseDto, entity, {
-        excludeExtraneousValues: true,
-      }),
-    );
+    return new ResponseDto(InquiryResponseDto.from(entity));
   }
 }

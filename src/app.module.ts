@@ -4,7 +4,6 @@ import { ConfigModule } from '@nestjs/config';
 import { validate } from './core/validator/env.validator';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import * as process from 'node:process';
-import { ExampleModule } from './domain/v1/example/example.module';
 import { AuthModule } from './domain/v1/auth/auth.module';
 import { UserModule } from './domain/v1/user/user.module';
 import { APP_GUARD } from '@nestjs/core';
@@ -14,26 +13,15 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import * as fs from 'node:fs';
 import { NoticeModule } from './domain/v1/notice/notice.module';
 import { FirebaseAdminModule } from './shared/lib/firebase-admin/firebase-admin.module';
-import { NotificationTokenModule } from './domain/v1/notification-token/notification-token.module';
 import { VersionModule } from './domain/v1/version/version.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { TaskModule } from './shared/scheduler/task.module';
-import { CompanyModule } from './domain/v1/company/company.module';
-import { DiscountModule } from './domain/v1/discount/discount.module';
-import { BannerModule } from './domain/v1/banner/banner.module';
 import { TermsModule } from './domain/v1/terms/terms.module';
-import { TemplateModule } from './domain/v1/template/template.module';
-import { InterestModule } from './domain/v1/interest/interest.module';
 import { InquiryModule } from './domain/v1/inquiry/inquiry.module';
-import { PointModule } from './domain/v1/point/point.module';
-import { SubscriptionModule } from './domain/v1/subscription/subscription.module';
-import { OrganizationModule } from './domain/v1/organization/organization.module';
-import { AreaModule } from './domain/v1/area/area.module';
-import { NotificationLogModule } from './domain/v1/notification-log/notification-log.module';
-import { NotificationInboxModule } from './domain/v1/notification-inbox/notification-inbox.module';
 import { MapModule } from './domain/v1/map/map.module';
-import { CouponModule } from './domain/v1/coupon/coupon.module';
-import { PaymentModule } from './domain/v1/payment/payment.module';
+import { ContactModule } from './domain/v1/contact/contact.module';
+import { QuestionModule } from './domain/v1/question/question.module';
+import { NotificationModule } from './domain/v1/notification/notification.module';
 
 // NODE_ENV 미지정 시 로컬 DB 를 사용한다. (s3.utils.ts 의 기본값과 동일해야 한다)
 // dev 환경은 운영 DB 를 가리키고 synchronize 가 켜져 있으므로, 명시적으로 지정한 경우에만 사용한다.
@@ -72,8 +60,8 @@ process.env.NODE_ENV = nodeEnv;
           }
         : undefined,
 
-      // synchronize: process.env.DATABASE_SYNCHRONIZE === 'true',
-      synchronize: true,
+      // 운영 DB 를 실수로 바꾸지 않도록 DATABASE_SYNCHRONIZE=true 일 때만 스키마를 자동 반영한다.
+      synchronize: process.env.DATABASE_SYNCHRONIZE === 'true',
     }),
     ThrottlerModule.forRoot({
       throttlers: [
@@ -87,28 +75,16 @@ process.env.NODE_ENV = nodeEnv;
     ScheduleModule.forRoot({}),
     TaskModule,
     FirebaseAdminModule,
-    ExampleModule,
     AuthModule,
     UserModule,
     NoticeModule,
-    NotificationTokenModule,
     VersionModule,
-    CompanyModule,
-    DiscountModule,
-    BannerModule,
     TermsModule,
-    TemplateModule,
-    InterestModule,
     InquiryModule,
-    NotificationLogModule,
-    NotificationInboxModule,
-    PointModule,
-    SubscriptionModule,
-    OrganizationModule,
-    AreaModule,
     MapModule,
-    CouponModule,
-    PaymentModule,
+    ContactModule,
+    QuestionModule,
+    NotificationModule,
   ],
   controllers: [],
   providers: [

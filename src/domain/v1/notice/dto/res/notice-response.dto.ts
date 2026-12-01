@@ -1,8 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { BaseResponseDto } from '../../../../../shared/dto/base-response.dto';
 import { Expose } from 'class-transformer';
 
-export class NoticeResponseDto extends BaseResponseDto {
+export class NoticeResponseDto {
   @ApiProperty({ description: '고유키' })
   @Expose()
   id: number;
@@ -14,4 +13,8 @@ export class NoticeResponseDto extends BaseResponseDto {
   @ApiProperty({ description: '내용' })
   @Expose()
   content: string;
+
+  @ApiProperty({ description: '등록일 (ISO 8601)' })
+  @Expose()
+  createdAt: Date;
 }

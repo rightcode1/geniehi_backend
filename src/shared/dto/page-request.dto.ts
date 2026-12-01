@@ -1,28 +1,39 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNumber, IsOptional } from 'class-validator';
+import { IsInt, IsOptional, Max, Min } from 'class-validator';
 import { Transform } from 'class-transformer';
+import { ResponseMeta } from './response.dto';
+
+const DEFAULT_LIMIT = 20;
 
 export abstract class PageRequestDto {
-  @ApiProperty({ description: '페이지', required: false })
+  @ApiProperty({ description: '페이지 (기본 1)', required: false })
   @IsOptional()
-  @IsNumber()
+  @IsInt()
+  @Min(1)
   @Transform((params) => Number(params.value))
-  page: number;
+  page?: number;
 
-  @ApiProperty({ description: '조회 개수', required: false })
+  @ApiProperty({
+    description: '조회 개수 (기본 20, 최대 100)',
+    required: false,
+  })
   @IsOptional()
-  @IsNumber()
+  @IsInt()
+  @Min(1)
+  @Max(100)
   @Transform((params) => Number(params.value))
-  limit: number;
+  limit?: number;
 
-  getSkip(): number | undefined {
-    if (!this.page || !this.limit) return undefined;
-    return (this.page - 1) * this.limit;
+  getPage(): number {
+    return this.page ?? 1;
   }
 
-  getLimit(): number | undefined {
-    if (!this.page || !this.limit) return undefined;
-    return this.limit;
+  getLimit(): number {
+    return this.limit ?? DEFAULT_LIMIT;
+  }
+
+  getSkip(): number {
+    return (this.getPage() - 1) * this.getLimit();
   }
 
   /**
@@ -39,19 +50,16 @@ export abstract class PageRequestDto {
 
   /**
    * 응답전문에 필요한 메타 데이터를 반환한다.
-   * @param totalCount 전체 조회 개수 (findCount 메소드 호출 시 두 번째 인자로 전달받을 수 있다.)
+   * @param totalCount 전체 조회 개수
+   * @param extra 추가로 내려줄 값 (예: 미답변 수)
    */
-  getMeta(totalCount: number): {
-    page: number;
-    limit: number;
-    totalPage: number;
-    totalCount: number;
-  } {
+  getMeta(totalCount: number, extra?: Record<string, unknown>): ResponseMeta {
     return {
-      page: this.page ?? 1,
-      limit: this.limit ?? totalCount,
-      totalPage: Math.ceil(totalCount / this.limit) || 1,
+      page: this.getPage(),
+      limit: this.getLimit(),
+      totalPage: Math.ceil(totalCount / this.getLimit()) || 1,
       totalCount,
+      ...extra,
     };
   }
 }

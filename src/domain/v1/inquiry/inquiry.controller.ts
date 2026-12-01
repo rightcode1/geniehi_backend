@@ -1,78 +1,85 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   Param,
+  ParseIntPipe,
   Patch,
   Post,
   Query,
+  UploadedFiles,
+  UseInterceptors,
 } from '@nestjs/common';
-import { InquiryService } from './inquiry.service';
-import { CreateInquiryRequestDto } from './dto/req/create-inquiry-request.dto';
-import { UpdateInquiryRequestDto } from './dto/req/update-inquiry-request.dto';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { CustomApiCreatedResponse } from '../../../shared/decorator/custom-api-created-response.decorator';
-import { InquiryResponseDto } from './dto/res/inquiry-response.dto';
-import { AuthPublic } from '../../../shared/decorator/auth.decorator';
+import { FilesInterceptor } from '@nestjs/platform-express';
+import { ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { AuthRoles, AuthUser } from '../../../shared/decorator/auth.decorator';
 import { CustomApiOkResponse } from '../../../shared/decorator/custom-api-ok-response.decorator';
-import { QueryFindAllInquiryRequestDto } from './dto/req/query-find-all-inquiry-request.dto';
+import { RoleEnum } from '../../../shared/enum/role.enum';
+import { CustomJwtPayload } from '../../../shared/interface/jwt-payload.interface';
+import { S3Utils } from '../../../shared/utils/s3.utils';
+import { InquiryService } from './inquiry.service';
+import {
+  CreateInquiryRequestDto,
+  QueryInquiryAdminRequestDto,
+  QueryInquiryRequestDto,
+  ReplyInquiryRequestDto,
+} from './dto/req/inquiry-request.dto';
+import { InquiryResponseDto } from './dto/res/inquiry-response.dto';
 
-@ApiTags('Inquiry - 문의 정보')
+@ApiTags('Inquiry - 1:1 문의')
 @Controller('inquiry')
 export class InquiryController {
   constructor(private readonly inquiryService: InquiryService) {}
 
-  @ApiOperation({
-    summary: '문의 등록',
-    description: '문의를 등록합니다.',
-  })
-  @CustomApiCreatedResponse(InquiryResponseDto)
-  @AuthPublic()
+  @ApiOperation({ summary: '문의 작성', description: 'images 최대 3장' })
+  @ApiConsumes('multipart/form-data')
+  @CustomApiOkResponse(InquiryResponseDto)
+  @UseInterceptors(
+    FilesInterceptor('images', 3, S3Utils.multerConfig('inquiry/')),
+  )
   @Post()
-  create(@Body() requestDto: CreateInquiryRequestDto) {
-    return this.inquiryService.create(requestDto);
+  create(
+    @AuthUser() user: CustomJwtPayload,
+    @Body() requestDto: CreateInquiryRequestDto,
+    @UploadedFiles() files: Express.MulterS3.File[] = [],
+  ) {
+    return this.inquiryService.create(user.sub, requestDto, files);
   }
 
-  @ApiOperation({
-    summary: '문의 전체 조회',
-    description: '문의 전체 조회한다.',
-  })
+  @ApiOperation({ summary: '내 문의 목록' })
   @CustomApiOkResponse(InquiryResponseDto, true)
-  @AuthPublic()
   @Get()
-  findAll(@Query() queries: QueryFindAllInquiryRequestDto) {
-    return this.inquiryService.findAll(queries);
+  findMine(
+    @AuthUser() user: CustomJwtPayload,
+    @Query() queries: QueryInquiryRequestDto,
+  ) {
+    return this.inquiryService.findMine(user.sub, queries);
   }
 
-  @ApiOperation({
-    summary: '문의 단건 조회',
-    description: '문의 단건 조회한다.',
-  })
-  @CustomApiOkResponse(InquiryResponseDto, true)
-  @AuthPublic()
+  @ApiOperation({ summary: '[ADMIN] 전체 문의' })
+  @AuthRoles(RoleEnum.ADMIN)
+  @Get('admin/all')
+  adminFindAll(@Query() queries: QueryInquiryAdminRequestDto) {
+    return this.inquiryService.adminFindAll(queries);
+  }
+
+  @ApiOperation({ summary: '[ADMIN] 문의 답변' })
+  @AuthRoles(RoleEnum.ADMIN)
+  @Patch('admin/:id/reply')
+  adminReply(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() requestDto: ReplyInquiryRequestDto,
+  ) {
+    return this.inquiryService.adminReply(id, requestDto);
+  }
+
+  @ApiOperation({ summary: '내 문의 상세' })
+  @CustomApiOkResponse(InquiryResponseDto)
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.inquiryService.findOne(+id);
-  }
-
-  @ApiOperation({
-    summary: '[ADMIN] 문의 수정',
-    description: '문의 수정한다',
-  })
-  @CustomApiOkResponse(InquiryResponseDto)
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() requestDto: UpdateInquiryRequestDto) {
-    return this.inquiryService.update(+id, requestDto);
-  }
-
-  @ApiOperation({
-    summary: '문의 삭제',
-    description: '문의를 삭제한다. ',
-  })
-  @CustomApiOkResponse(InquiryResponseDto)
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.inquiryService.remove(+id);
+  findMineOne(
+    @AuthUser() user: CustomJwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.inquiryService.findMineOne(user.sub, id);
   }
 }

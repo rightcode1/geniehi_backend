@@ -1,173 +1,81 @@
-import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
+import { Column, Entity, Index } from 'typeorm';
 import { CustomBaseEntity } from '../../../../shared/entity/custom-base.entity';
 import { RoleEnum } from '../../../../shared/enum/role.enum';
-import { NotificationToken } from '../../notification-token/entities/notification-token.entity';
-import { UserAdminUpdateRequestDto } from '../dto/req/user-admin-update-request.dto';
-import { BcryptUtils } from '../../../../shared/utils/bcrypt.utils';
-import { CipherUtils } from '../../../../shared/utils/cipher.utils';
-import { SnsTypeEnum } from '../../../../shared/enum/sns-type.enum';
-import { UserGenderEnum } from '../enum/user-gender.enum';
-import { Company } from '../../company/entities/company.entity';
-import { Interest } from '../../interest/entities/interest.entity';
-import { Organization } from '../../organization/entities/organization.entity';
 
-@Entity({
-  comment: '유저',
-})
+@Entity({ name: 'user', comment: '유저' })
 export class User extends CustomBaseEntity {
-  constructor(props?: {
-    username: string;
-    password: string;
-    role: RoleEnum;
-    provider: SnsTypeEnum;
-    tel: string;
-    name: string;
-    gender: UserGenderEnum;
-    affiliationName?: string;
-  }) {
-    super();
+  @Column({ nullable: false, comment: '휴대폰 번호 (AES 암호화)' })
+  tel: string;
 
-    if (props) {
-      this.username = props.username;
-      this.password = props.password;
-      this.role = props.role;
-      this.tel = props.tel;
-      this.provider = props.provider;
-      this.name = props.name;
-      this.gender = props.gender;
-      this.affiliationName = props.affiliationName ?? null;
-    }
-  }
-
+  @Index({ unique: true })
   @Column({
     nullable: false,
-    comment: '계정',
+    length: 64,
+    comment: '정규화한 휴대폰 번호의 SHA-256 (지인망 매칭용)',
   })
-  username: string;
-
-  @Column({
-    nullable: false,
-    comment: '패스워드',
-  })
-  password: string;
+  telHash: string;
 
   @Column({
     type: 'enum',
-    nullable: false,
     enum: RoleEnum,
+    nullable: false,
+    default: RoleEnum.USER,
     comment: '권한',
   })
   role: RoleEnum;
 
-  @Column({
-    type: 'enum',
-    nullable: false,
-    enum: SnsTypeEnum,
-    comment: 'SNS 타입',
-  })
-  provider: SnsTypeEnum;
-
-  @Column({
-    nullable: false,
-    comment: '연락처',
-  })
-  tel: string;
-
-  @Column({
-    nullable: false,
-    comment: '이름',
-  })
-  name: string;
-
-  @Column({
-    type: 'enum',
-    nullable: false,
-    enum: UserGenderEnum,
-    comment: '성별',
-  })
-  gender: UserGenderEnum;
-
-  @Column({
-    type: 'varchar',
-    nullable: true,
-    comment: '소속단체명',
-  })
-  affiliationName: string | null;
-
-  /** Apple 로그인 회원의 refresh token (AES 암호화). 탈퇴 시 Apple 토큰 revoke 에 사용한다. */
-  @Column({
-    type: 'varchar',
-    nullable: true,
-    select: false,
-    comment: 'Apple refresh token (암호화, 탈퇴 시 revoke 용)',
-  })
-  appleRefreshToken: string | null;
-
-  @Column({ nullable: false, default: true, comment: '앱 푸시 여부' })
-  isPush: boolean;
-
-  @Column({
-    nullable: false,
-    default: true,
-    type: 'boolean',
-    comment: '활성화 여부',
-  })
+  @Column({ nullable: false, default: true, comment: '활성화 여부' })
   isActive: boolean;
 
+  /* 알림 설정 */
   @Column({
     nullable: false,
     default: false,
-    type: 'boolean',
-    comment: '블랙 여부',
+    comment: '이용 알림 (공지·서비스 안내)',
   })
-  isBlacked: boolean;
+  pushService: boolean;
+
+  @Column({ nullable: false, default: true, comment: '새 질문 알림' })
+  pushNewQuestion: boolean;
+
+  @Column({ nullable: false, default: true, comment: '새 답변 알림' })
+  pushNewAnswer: boolean;
+
+  /* 지역 설정 */
+  @Column({ nullable: false, default: false, comment: '지역 설정 사용 여부' })
+  regionEnabled: boolean;
+
+  @Column({ type: 'varchar', nullable: true, comment: '지역 주소 (표시용)' })
+  regionAddress: string | null;
+
+  @Column({ type: 'double precision', nullable: true, comment: '지역 위도' })
+  latitude: number | null;
+
+  @Column({ type: 'double precision', nullable: true, comment: '지역 경도' })
+  longitude: number | null;
 
   @Column({
     type: 'int',
-    nullable: true,
-    comment: '소속 단체 id (단체 코드 등록)',
+    nullable: false,
+    default: 3,
+    comment: '지역 반경 (km)',
   })
-  organizationId: number | null;
+  radiusKm: number;
 
   @Column({
     type: 'timestamptz',
     nullable: true,
-    comment: '단체 코드 등록 일시',
+    comment: '마지막 연락처 동기화 일시',
   })
-  organizationJoinedAt: Date | null;
+  contactsSyncedAt: Date | null;
 
-  @ManyToOne(() => Organization, (organization) => organization.users, {
-    onDelete: 'SET NULL',
+  @Column({ type: 'timestamptz', nullable: true, comment: '약관 동의 일시' })
+  termsAgreedAt: Date | null;
+
+  @Column({
+    type: 'timestamptz',
+    nullable: true,
+    comment: '마지막 로그인 일시',
   })
-  @JoinColumn({ name: 'organizationId' })
-  organization?: Organization | null;
-
-  @OneToMany(
-    () => NotificationToken,
-    (notificationToken) => notificationToken.user,
-    { cascade: true },
-  )
-  notificationTokens: NotificationToken[];
-
-  @OneToMany(() => Company, (company) => company.user, { cascade: true })
-  companies: Company[];
-
-  @OneToMany(() => Interest, (interest) => interest.user, { cascade: true })
-  interests: Interest[];
-
-  async adminUpdate(requestDto: UserAdminUpdateRequestDto) {
-    this.username = requestDto.username ?? this.username;
-
-    if (requestDto.password) {
-      this.password = await BcryptUtils.encrypt(requestDto.password);
-    }
-
-    this.name = requestDto.name ?? this.name;
-    if (requestDto.tel) {
-      this.tel = await CipherUtils.encryptWithAES256CTR(requestDto.tel);
-    }
-    this.isActive = requestDto.isActive ?? this.isActive;
-
-    await this.save();
-  }
+  lastLoginAt: Date | null;
 }

@@ -1,0 +1,738 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import {
+  Brackets,
+  DataSource,
+  EntityManager,
+  In,
+  QueryFailedError,
+  Repository,
+  SelectQueryBuilder,
+} from 'typeorm';
+import { ResponseDto } from '../../../shared/dto/response.dto';
+import { S3Utils } from '../../../shared/utils/s3.utils';
+import { User } from '../user/entities/user.entity';
+import { NetworkService } from '../contact/network.service';
+import { NotificationService } from '../notification/notification.service';
+import { NotificationTypeEnum } from '../notification/entities/notification.entity';
+import { Question } from './entities/question.entity';
+import { QuestionRecipient } from './entities/question-recipient.entity';
+import { Answer } from './entities/answer.entity';
+import { AnswerHelpful } from './entities/answer-helpful.entity';
+import {
+  QUESTION_CATEGORY_NAMES,
+  QuestionCategoryEnum,
+} from './enum/question-category.enum';
+import {
+  AnswerSortEnum,
+  MyQuestionStatusEnum,
+  QUESTION_ANSWER_HOURS,
+  ReceivedQuestionStatusEnum,
+} from './enum/question-status.enum';
+import { CreateQuestionRequestDto } from './dto/req/create-question-request.dto';
+import { CreateAnswerRequestDto } from './dto/req/create-answer-request.dto';
+import {
+  QueryAnswerRequestDto,
+  QueryMyQuestionRequestDto,
+  QueryQuestionRequestDto,
+  QueryReceivedQuestionRequestDto,
+} from './dto/req/query-question-request.dto';
+import {
+  AnswerResponseDto,
+  CreateQuestionResponseDto,
+  QuestionDetailResponseDto,
+  QuestionListItemResponseDto,
+} from './dto/res/question-response.dto';
+
+const INSERT_CHUNK = 1000;
+const POPULAR_LIMIT = 3;
+const PREVIEW_LENGTH = 40;
+const ANSWERED_BY_ME_SQL =
+  'EXISTS (SELECT 1 FROM answer a WHERE a."questionId" = q.id AND a."userId" = :uid)';
+
+type ListExtras = {
+  myDegree?: number | null;
+  isAnsweredByMe?: boolean;
+  newAnswerCount?: number;
+};
+
+@Injectable()
+export class QuestionService {
+  private readonly logger = new Logger(QuestionService.name);
+
+  constructor(
+    private readonly dataSource: DataSource,
+    @InjectRepository(Question)
+    private readonly questionRepository: Repository<Question>,
+    @InjectRepository(QuestionRecipient)
+    private readonly recipientRepository: Repository<QuestionRecipient>,
+    @InjectRepository(Answer)
+    private readonly answerRepository: Repository<Answer>,
+    @InjectRepository(AnswerHelpful)
+    private readonly helpfulRepository: Repository<AnswerHelpful>,
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
+    private readonly networkService: NetworkService,
+    private readonly notificationService: NotificationService,
+  ) {}
+
+  categories() {
+    return new ResponseDto(
+      Object.values(QuestionCategoryEnum).map((value) => ({
+        value,
+        name: QUESTION_CATEGORY_NAMES[value],
+      })),
+    );
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 질문                                                                 */
+  /* ------------------------------------------------------------------ */
+
+  async create(
+    userId: number,
+    requestDto: CreateQuestionRequestDto,
+    files: Express.MulterS3.File[] = [],
+  ) {
+    const imageUrls = files.map((f) => f.location);
+
+    try {
+      const user = await this.userRepository.findOneByOrFail({ id: userId });
+
+      let members = await this.networkService.findMembers(
+        userId,
+        requestDto.degree,
+      );
+      if (
+        user.regionEnabled &&
+        user.latitude != null &&
+        user.longitude != null
+      ) {
+        members = NetworkService.filterByRegion(members, {
+          latitude: user.latitude,
+          longitude: user.longitude,
+          radiusKm: user.radiusKm,
+        });
+      }
+
+      if (members.length === 0) {
+        throw new BadRequestException(
+          '질문을 받을 지인이 없어요. 연락처를 다시 불러와 주세요.',
+        );
+      }
+
+      const firstDegreeCount = members.filter((m) => m.degree === 1).length;
+      const secondDegreeCount = members.length - firstDegreeCount;
+      const expiresAt = new Date(
+        Date.now() + QUESTION_ANSWER_HOURS * 60 * 60 * 1000,
+      );
+
+      const question = await this.dataSource.transaction(async (manager) => {
+        const saved = await manager.save(
+          manager.create(Question, {
+            userId,
+            category: requestDto.category,
+            content: requestDto.content,
+            imageUrls,
+            degree: requestDto.degree,
+            expiresAt,
+            firstDegreeCount,
+            secondDegreeCount,
+          }),
+        );
+        for (let i = 0; i < members.length; i += INSERT_CHUNK) {
+          await manager.insert(
+            QuestionRecipient,
+            members.slice(i, i + INSERT_CHUNK).map((m) => ({
+              questionId: saved.id,
+              userId: m.userId,
+              degree: m.degree,
+            })),
+          );
+        }
+        return saved;
+      });
+
+      void this.notificationService.send({
+        userIds: members.map((m) => m.userId),
+        type: NotificationTypeEnum.NEW_QUESTION,
+        title: '새 질문이 도착했어요',
+        body: preview(question.content),
+        questionId: question.id,
+      });
+
+      const response: CreateQuestionResponseDto = {
+        id: question.id,
+        firstDegreeCount,
+        secondDegreeCount,
+        expiresAt: question.expiresAt,
+      };
+      return new ResponseDto(response);
+    } catch (err) {
+      await this.deleteImages(imageUrls);
+      throw err;
+    }
+  }
+
+  /** 홈·검색: 모든 사용자 질문, 최신순 */
+  async findAll(queries: QueryQuestionRequestDto) {
+    const qb = this.questionRepository.createQueryBuilder('q');
+    this.applyCategoryAndKeyword(qb, queries);
+    qb.orderBy('q.createdAt', 'DESC')
+      .addOrderBy('q.id', 'DESC')
+      .skip(queries.getSkip())
+      .take(queries.getLimit());
+
+    const [entities, totalCount] = await qb.getManyAndCount();
+    return new ResponseDto(
+      entities.map((e) => toListItem(e)),
+      queries.getMeta(totalCount),
+    );
+  }
+
+  /** 홈 배너: 답변 받는 중인 질문 조회수 상위 3개, 없으면 최근 7일 상위 3개 */
+  async popular() {
+    const now = new Date();
+    let entities = await this.questionRepository
+      .createQueryBuilder('q')
+      .where('q.expiresAt > :now', { now })
+      .orderBy('q.viewCount', 'DESC')
+      .addOrderBy('q.createdAt', 'DESC')
+      .take(POPULAR_LIMIT)
+      .getMany();
+
+    if (entities.length === 0) {
+      entities = await this.questionRepository
+        .createQueryBuilder('q')
+        .where('q.createdAt > :since', {
+          since: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000),
+        })
+        .orderBy('q.viewCount', 'DESC')
+        .addOrderBy('q.createdAt', 'DESC')
+        .take(POPULAR_LIMIT)
+        .getMany();
+    }
+
+    return new ResponseDto(entities.map((e) => toListItem(e)));
+  }
+
+  /** 받은 질문 */
+  async received(userId: number, queries: QueryReceivedQuestionRequestDto) {
+    const now = new Date();
+    const status = queries.status ?? ReceivedQuestionStatusEnum.ALL;
+
+    const qb = this.receivedBaseQuery(userId);
+    this.applyCategoryAndKeyword(qb, queries);
+    this.applyReceivedStatus(qb, status, now);
+    qb.orderBy('q.createdAt', 'DESC')
+      .addOrderBy('q.id', 'DESC')
+      .skip(queries.getSkip())
+      .take(queries.getLimit());
+
+    const unansweredQb = this.receivedBaseQuery(userId);
+    this.applyReceivedStatus(
+      unansweredQb,
+      ReceivedQuestionStatusEnum.UNANSWERED,
+      now,
+    );
+
+    const [[entities, totalCount], unansweredCount] = await Promise.all([
+      qb.getManyAndCount(),
+      unansweredQb.getCount(),
+    ]);
+
+    const ids = entities.map((e) => e.id);
+    const [recipients, myAnswers] = ids.length
+      ? await Promise.all([
+          this.recipientRepository.findBy({ userId, questionId: In(ids) }),
+          this.answerRepository.find({
+            select: { questionId: true },
+            where: { userId, questionId: In(ids) },
+          }),
+        ])
+      : [[], []];
+    const degreeByQuestion = new Map(
+      recipients.map((r) => [r.questionId, r.degree]),
+    );
+    const answered = new Set(myAnswers.map((a) => a.questionId));
+
+    return new ResponseDto(
+      entities.map((e) =>
+        toListItem(e, {
+          myDegree: degreeByQuestion.get(e.id) ?? null,
+          isAnsweredByMe: answered.has(e.id),
+        }),
+      ),
+      queries.getMeta(totalCount, { unansweredCount }),
+    );
+  }
+
+  /** 내 질문 */
+  async mine(userId: number, queries: QueryMyQuestionRequestDto) {
+    const now = new Date();
+    const qb = this.questionRepository
+      .createQueryBuilder('q')
+      .where('q.userId = :userId', { userId });
+
+    if (queries.status === MyQuestionStatusEnum.ACTIVE) {
+      qb.andWhere('q.expiresAt > :now', { now });
+    } else if (queries.status === MyQuestionStatusEnum.CLOSED) {
+      qb.andWhere('q.expiresAt <= :now', { now });
+    }
+
+    qb.orderBy('q.createdAt', 'DESC')
+      .addOrderBy('q.id', 'DESC')
+      .skip(queries.getSkip())
+      .take(queries.getLimit());
+
+    const [entities, totalCount] = await qb.getManyAndCount();
+    const newCounts = await this.newAnswerCounts(entities.map((e) => e.id));
+
+    return new ResponseDto(
+      entities.map((e) =>
+        toListItem(e, { newAnswerCount: newCounts.get(e.id) ?? 0 }),
+      ),
+      queries.getMeta(totalCount),
+    );
+  }
+
+  async mineStats(userId: number) {
+    const [questionCount, sum, newAnswerCount] = await Promise.all([
+      this.questionRepository.countBy({ userId }),
+      this.questionRepository.sum('answerCount', { userId }),
+      this.answerRepository
+        .createQueryBuilder('a')
+        .innerJoin(Question, 'q', 'q.id = a.questionId')
+        .where('q.userId = :userId', { userId })
+        .andWhere('a.isReadByAsker = false')
+        .getCount(),
+    ]);
+    return new ResponseDto({
+      questionCount,
+      answerCount: sum ?? 0,
+      newAnswerCount,
+    });
+  }
+
+  async findOne(id: number, viewerId?: number) {
+    const question = await this.findQuestionOrFail(id);
+    const isMine = viewerId === question.userId;
+
+    if (!isMine) {
+      await this.questionRepository.increment({ id }, 'viewCount', 1);
+      question.viewCount += 1;
+    }
+
+    const [recipient, myAnswer] = viewerId
+      ? await Promise.all([
+          this.recipientRepository.findOneBy({
+            questionId: id,
+            userId: viewerId,
+          }),
+          this.answerRepository.findOneBy({ questionId: id, userId: viewerId }),
+        ])
+      : [null, null];
+
+    const myAnswerDto = myAnswer
+      ? toAnswer(myAnswer, {
+          viewerId,
+          isAsker: false,
+          helpful: await this.isHelpfulByMe(myAnswer.id, viewerId),
+        })
+      : null;
+
+    const detail: QuestionDetailResponseDto = {
+      ...toListItem(question, {
+        myDegree: recipient?.degree ?? null,
+        isAnsweredByMe: myAnswer != null,
+      }),
+      isMine,
+      canAnswer:
+        !isMine &&
+        recipient != null &&
+        myAnswer == null &&
+        !question.isExpired(),
+      myAnswer: myAnswerDto,
+      firstDegreeCount: isMine ? question.firstDegreeCount : null,
+      secondDegreeCount: isMine ? question.secondDegreeCount : null,
+    };
+    return new ResponseDto(detail);
+  }
+
+  async remove(userId: number, id: number) {
+    const question = await this.findQuestionOrFail(id);
+    if (question.userId !== userId) {
+      throw new ForbiddenException('내 질문만 지울 수 있어요.');
+    }
+    await this.questionRepository.delete({ id });
+    await this.deleteImages(question.imageUrls);
+    return new ResponseDto();
+  }
+
+  async adminRemove(id: number) {
+    const question = await this.findQuestionOrFail(id);
+    await this.questionRepository.delete({ id });
+    await this.deleteImages(question.imageUrls);
+    return new ResponseDto();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 답변                                                                 */
+  /* ------------------------------------------------------------------ */
+
+  async findAnswers(
+    questionId: number,
+    queries: QueryAnswerRequestDto,
+    viewerId?: number,
+  ) {
+    const question = await this.findQuestionOrFail(questionId);
+    const isAsker = viewerId === question.userId;
+
+    const order =
+      queries.sort === AnswerSortEnum.HELPFUL
+        ? { helpfulCount: 'DESC' as const, createdAt: 'DESC' as const }
+        : { createdAt: 'DESC' as const };
+
+    const [entities, totalCount] = await this.answerRepository.findAndCount({
+      where: { questionId },
+      order: { ...order, id: 'DESC' },
+      ...queries.getPagingProps(),
+    });
+
+    const helpfulIds = new Set<number>();
+    if (viewerId && entities.length) {
+      const rows = await this.helpfulRepository.find({
+        select: { answerId: true },
+        where: { userId: viewerId, answerId: In(entities.map((e) => e.id)) },
+      });
+      rows.forEach((r) => helpfulIds.add(r.answerId));
+    }
+
+    const result = entities.map((e) =>
+      toAnswer(e, { viewerId, isAsker, helpful: helpfulIds.has(e.id) }),
+    );
+
+    if (isAsker) {
+      await this.answerRepository.update(
+        { questionId, isReadByAsker: false },
+        { isReadByAsker: true },
+      );
+    }
+
+    return new ResponseDto(result, queries.getMeta(totalCount));
+  }
+
+  async createAnswer(
+    userId: number,
+    questionId: number,
+    requestDto: CreateAnswerRequestDto,
+  ) {
+    const question = await this.findQuestionOrFail(questionId);
+    const recipient = await this.recipientRepository.findOneBy({
+      questionId,
+      userId,
+    });
+    if (question.userId === userId || !recipient) {
+      throw new ForbiddenException('이 질문에 답변할 수 없어요.');
+    }
+    if (question.isExpired()) {
+      throw new BadRequestException('답변 시간이 끝난 질문이에요.');
+    }
+
+    let answer: Answer;
+    try {
+      answer = await this.dataSource.transaction(async (manager) => {
+        const saved = await manager.save(
+          manager.create(Answer, {
+            questionId,
+            userId,
+            content: requestDto.content,
+            degree: recipient.degree,
+          }),
+        );
+        await manager.increment(Question, { id: questionId }, 'answerCount', 1);
+        return saved;
+      });
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        throw new ConflictException('이미 답변한 질문이에요.');
+      }
+      throw err;
+    }
+
+    void this.notificationService.send({
+      userIds: [question.userId],
+      type: NotificationTypeEnum.NEW_ANSWER,
+      title: '내 질문에 새 답변이 달렸어요',
+      body: preview(question.content),
+      questionId,
+    });
+
+    return new ResponseDto(
+      toAnswer(answer, { viewerId: userId, isAsker: false, helpful: false }),
+    );
+  }
+
+  async removeAnswer(userId: number, answerId: number) {
+    const answer = await this.answerRepository.findOneBy({ id: answerId });
+    if (!answer) throw new NotFoundException('답변을 찾을 수 없어요.');
+    if (answer.userId !== userId) {
+      throw new ForbiddenException('내 답변만 지울 수 있어요.');
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      await manager.delete(Answer, { id: answerId });
+      await decrementAnswerCount(manager, [answer.questionId]);
+    });
+    return new ResponseDto();
+  }
+
+  async toggleHelpful(userId: number, answerId: number) {
+    const answer = await this.answerRepository.findOneBy({ id: answerId });
+    if (!answer) throw new NotFoundException('답변을 찾을 수 없어요.');
+    if (answer.userId === userId) {
+      throw new BadRequestException('내 답변에는 누를 수 없어요.');
+    }
+
+    const isHelpfulByMe = await this.dataSource.transaction(async (manager) => {
+      const removed = await manager.delete(AnswerHelpful, { answerId, userId });
+      if (removed.affected) {
+        await manager.query(
+          `UPDATE answer SET "helpfulCount" = GREATEST("helpfulCount" - 1, 0) WHERE id = $1`,
+          [answerId],
+        );
+        return false;
+      }
+      await manager
+        .createQueryBuilder()
+        .insert()
+        .into(AnswerHelpful)
+        .values({ answerId, userId })
+        .orIgnore()
+        .execute();
+      await manager.increment(Answer, { id: answerId }, 'helpfulCount', 1);
+      return true;
+    });
+
+    const { helpfulCount } = await this.answerRepository.findOneByOrFail({
+      id: answerId,
+    });
+    return new ResponseDto({ helpfulCount, isHelpfulByMe });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 사용자 데이터 (데이터 관리, 탈퇴)                                        */
+  /* ------------------------------------------------------------------ */
+
+  async countUserData(userId: number) {
+    const [questionCount, answerCount] = await Promise.all([
+      this.questionRepository.countBy({ userId }),
+      this.answerRepository.countBy({ userId }),
+    ]);
+    return { questionCount, answerCount };
+  }
+
+  /**
+   * 내가 보낸 질문(달린 답변 포함)과 내가 쓴 답변을 모두 지운다.
+   * includeHelpful=true 면 내가 누른 '도움돼요'도 지우고 숫자를 맞춘다. (탈퇴)
+   */
+  async deleteUserData(
+    userId: number,
+    options: { includeHelpful?: boolean } = {},
+  ) {
+    const myQuestions = await this.questionRepository.find({
+      select: { id: true, imageUrls: true },
+      where: { userId },
+    });
+
+    await this.dataSource.transaction(async (manager) => {
+      await manager.query(
+        `UPDATE question q SET "answerCount" = GREATEST(q."answerCount" - 1, 0)
+         FROM answer a WHERE a."questionId" = q.id AND a."userId" = $1`,
+        [userId],
+      );
+      await manager.delete(Answer, { userId });
+
+      if (options.includeHelpful) {
+        await manager.query(
+          `UPDATE answer an SET "helpfulCount" = GREATEST(an."helpfulCount" - 1, 0)
+           FROM answer_helpful h WHERE h."answerId" = an.id AND h."userId" = $1`,
+          [userId],
+        );
+        await manager.delete(AnswerHelpful, { userId });
+      }
+
+      await manager.delete(Question, { userId });
+    });
+
+    await this.deleteImages(myQuestions.flatMap((q) => q.imageUrls));
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 내부                                                                 */
+  /* ------------------------------------------------------------------ */
+
+  private async findQuestionOrFail(id: number) {
+    const question = await this.questionRepository.findOneBy({ id });
+    if (!question) throw new NotFoundException('질문을 찾을 수 없어요.');
+    return question;
+  }
+
+  private receivedBaseQuery(userId: number) {
+    return this.questionRepository
+      .createQueryBuilder('q')
+      .innerJoin(
+        QuestionRecipient,
+        'r',
+        'r.questionId = q.id AND r.userId = :uid',
+        { uid: userId },
+      );
+  }
+
+  private applyReceivedStatus(
+    qb: SelectQueryBuilder<Question>,
+    status: ReceivedQuestionStatusEnum,
+    now: Date,
+  ) {
+    switch (status) {
+      case ReceivedQuestionStatusEnum.UNANSWERED:
+        qb.andWhere('q.expiresAt > :now', { now }).andWhere(
+          `NOT ${ANSWERED_BY_ME_SQL}`,
+        );
+        break;
+      case ReceivedQuestionStatusEnum.ANSWERED:
+        qb.andWhere(ANSWERED_BY_ME_SQL);
+        break;
+      case ReceivedQuestionStatusEnum.EXPIRED:
+        qb.andWhere('q.expiresAt <= :now', { now }).andWhere(
+          `NOT ${ANSWERED_BY_ME_SQL}`,
+        );
+        break;
+      default:
+        break;
+    }
+  }
+
+  private applyCategoryAndKeyword(
+    qb: SelectQueryBuilder<Question>,
+    queries: { category?: QuestionCategoryEnum; keyword?: string },
+  ) {
+    if (queries.category) {
+      qb.andWhere('q.category = :category', { category: queries.category });
+    }
+    const keyword = queries.keyword?.trim();
+    if (keyword) {
+      const escaped = keyword.replace(/[\\%_]/g, (c) => `\\${c}`);
+      qb.andWhere(
+        new Brackets((w) =>
+          w.where('q.content ILIKE :keyword', { keyword: `%${escaped}%` }),
+        ),
+      );
+    }
+  }
+
+  private async newAnswerCounts(questionIds: number[]) {
+    const map = new Map<number, number>();
+    if (questionIds.length === 0) return map;
+    const rows = await this.answerRepository
+      .createQueryBuilder('a')
+      .select('a.questionId', 'questionId')
+      .addSelect('COUNT(*)', 'count')
+      .where('a.questionId IN (:...questionIds)', { questionIds })
+      .andWhere('a.isReadByAsker = false')
+      .groupBy('a.questionId')
+      .getRawMany<{ questionId: number; count: string }>();
+    rows.forEach((r) => map.set(Number(r.questionId), Number(r.count)));
+    return map;
+  }
+
+  private async isHelpfulByMe(answerId: number, viewerId?: number) {
+    if (!viewerId) return false;
+    return this.helpfulRepository.existsBy({ answerId, userId: viewerId });
+  }
+
+  private async deleteImages(urls: string[]) {
+    const keys = urls
+      .map((url) => {
+        try {
+          return decodeURIComponent(new URL(url).pathname.replace(/^\//, ''));
+        } catch {
+          return null;
+        }
+      })
+      .filter((k): k is string => !!k);
+    if (keys.length === 0) return;
+    await S3Utils.deleteFiles(keys).catch((err) =>
+      this.logger.warn(`S3 이미지 삭제 실패: ${String(err)}`),
+    );
+  }
+}
+
+/* ---------------------------------------------------------------------- */
+
+function preview(content: string) {
+  const oneLine = content.replace(/\s+/g, ' ').trim();
+  return oneLine.length > PREVIEW_LENGTH
+    ? `${oneLine.slice(0, PREVIEW_LENGTH)}…`
+    : oneLine;
+}
+
+function toListItem(
+  q: Question,
+  extras: ListExtras = {},
+): QuestionListItemResponseDto {
+  return {
+    id: q.id,
+    category: q.category,
+    content: q.content,
+    imageUrls: q.imageUrls ?? [],
+    createdAt: q.createdAt,
+    expiresAt: q.expiresAt,
+    isExpired: q.isExpired(),
+    viewCount: q.viewCount,
+    answerCount: q.answerCount,
+    recipientCount: q.recipientCount,
+    degree: q.degree,
+    myDegree: extras.myDegree ?? null,
+    isAnsweredByMe: extras.isAnsweredByMe ?? false,
+    newAnswerCount: extras.newAnswerCount ?? 0,
+  };
+}
+
+function toAnswer(
+  a: Answer,
+  ctx: { viewerId?: number; isAsker: boolean; helpful: boolean },
+): AnswerResponseDto {
+  return {
+    id: a.id,
+    content: a.content,
+    degree: a.degree,
+    createdAt: a.createdAt,
+    helpfulCount: a.helpfulCount,
+    isHelpfulByMe: ctx.helpful,
+    isNew: ctx.isAsker && !a.isReadByAsker,
+    isMine: ctx.viewerId != null && a.userId === ctx.viewerId,
+  };
+}
+
+async function decrementAnswerCount(manager: EntityManager, ids: number[]) {
+  if (ids.length === 0) return;
+  await manager.query(
+    `UPDATE question SET "answerCount" = GREATEST("answerCount" - 1, 0) WHERE id = ANY($1)`,
+    [ids],
+  );
+}
+
+function isUniqueViolation(err: unknown) {
+  return (
+    err instanceof QueryFailedError &&
+    (err.driverError as { code?: string } | undefined)?.code === '23505'
+  );
+}

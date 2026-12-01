@@ -8,16 +8,28 @@ import { ResponseDto } from '../../../shared/dto/response.dto';
 import { plainToInstance } from 'class-transformer';
 import { NoticeResponseDto } from './dto/res/notice-response.dto';
 import { QueryNoticeRequestDto } from './dto/req/query-notice-request.dto';
+import { NotificationService } from '../notification/notification.service';
+import { NotificationTypeEnum } from '../notification/entities/notification.entity';
 
 @Injectable()
 export class NoticeService {
   constructor(
     @InjectRepository(Notice)
     private readonly noticeRepository: Repository<Notice>,
+    private readonly notificationService: NotificationService,
   ) {}
 
   async create(requestDto: CreateNoticeRequestDto) {
     const entity = await this.noticeRepository.save(requestDto.toEntity());
+
+    if (requestDto.notify) {
+      void this.notificationService.sendToAll({
+        type: NotificationTypeEnum.NOTICE,
+        title: '새 공지사항',
+        body: entity.title,
+        noticeId: entity.id,
+      });
+    }
 
     return new ResponseDto(
       plainToInstance(NoticeResponseDto, entity, {
@@ -78,7 +90,7 @@ export class NoticeService {
       throw new NotFoundException(`해당하는 공지사항이 없습니다. id=${id}`);
     }
 
-    await entity.softRemove();
+    await this.noticeRepository.delete({ id });
 
     return new ResponseDto(
       plainToInstance(NoticeResponseDto, entity, {

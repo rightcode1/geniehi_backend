@@ -1,16 +1,12 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { User } from '../user/entities/user.entity';
-import { InquiryController } from './inquiry.controller';
+import { NotificationModule } from '../notification/notification.module';
 import { Inquiry } from './entities/inquiry.entity';
+import { InquiryController } from './inquiry.controller';
 import { InquiryService } from './inquiry.service';
-import { NotificationTokenModule } from '../notification-token/notification-token.module';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([Inquiry, User]),
-    NotificationTokenModule,
-  ],
+  imports: [TypeOrmModule.forFeature([Inquiry]), NotificationModule],
   controllers: [InquiryController],
   providers: [InquiryService],
 })

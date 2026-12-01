@@ -1,206 +1,123 @@
 import {
-  BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { User } from './entities/user.entity';
-import { Brackets, In, Repository } from 'typeorm'; // ✅ In 추가
-import { CustomRequest } from '../../../shared/interface/custom-request.interface';
+import { Not, Repository } from 'typeorm';
 import { ResponseDto } from '../../../shared/dto/response.dto';
-import { plainToInstance } from 'class-transformer';
-import { InfoUserResponseDto } from './dto/res/info-user-response.dto';
 import { CipherUtils } from '../../../shared/utils/cipher.utils';
-import { QueryUserRequestDto } from './dto/req/query-user-request.dto';
-import { RoleEnum } from '../../../shared/enum/role.enum';
-import { UserAdminUpdateRequestDto } from './dto/req/user-admin-update-request.dto';
-import { QueryUserInfoRequestDto } from './dto/req/query-user-info-request.dto';
-import { Interest } from '../interest/entities/interest.entity'; // ✅ 경로 맞게 수정
+import { TelUtils } from '../../../shared/utils/tel.utils';
+import { CertCodeService } from '../auth/cert-code.service';
+import { AuthCertCodeEnum } from '../auth/enum/auth-cert-code.enum';
+import { QuestionService } from '../question/question.service';
+import { User } from './entities/user.entity';
+import {
+  QueryUserAdminRequestDto,
+  UpdateNotificationRequestDto,
+  UpdateRegionRequestDto,
+  UpdateTelRequestDto,
+  UpdateUserAdminRequestDto,
+} from './dto/req/update-user-request.dto';
+import {
+  UserAdminResponseDto,
+  UserMeResponseDto,
+} from './dto/res/user-me-response.dto';
 
 @Injectable()
 export class UserService {
   constructor(
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
-    @InjectRepository(Interest) // ✅ 추가
-    private readonly interestRepository: Repository<Interest>,
+    private readonly certCodeService: CertCodeService,
+    private readonly questionService: QuestionService,
   ) {}
 
-  private buildLabel(list: string[]) {
-    if (!list || list.length === 0) return '';
-    if (list.length === 1) return list[0];
-    return `${list[0]} 등 ${list.length}건`;
-  }
-
-  async info(request: CustomRequest, queries: QueryUserInfoRequestDto) {
-    const user = request.user;
-    const role = user.role;
-
-    if (role !== RoleEnum.ADMIN && queries.userId) {
-      throw new BadRequestException(
-        '관리자만 userId 를 활용한 유저 정보를 조회할 수 있습니다.',
-      );
-    }
-
-    if (role === RoleEnum.ADMIN && !queries.userId) {
-      throw new BadRequestException(
-        '관리자는 유저 정보를 조회하기 위해 userId 쿼리파라미터가 필수입니다.',
-      );
-    }
-
-    const userId = role === RoleEnum.ADMIN ? queries.userId : user.sub;
-
-    const userEntity = await this.userRepository.findOne({
-      where: { id: userId },
-      relations: { companies: true, organization: true }, // ✅ 업체, 소속 단체
-    });
-
-    if (!userEntity) {
-      throw new NotFoundException(
-        `해당 유저가 존재하지 않습니다. id=${userId}`,
-      );
-    }
-
-    // ✅ 관심(유저 귀속) 조회
-    const interests = await this.interestRepository.find({
-      where: { userId },
-      select: { region: true, category: true },
-      order: { id: 'DESC' },
-    });
-
-    const interestRegions = Array.from(
-      new Set(interests.map((i) => i.region).filter(Boolean)),
-    );
-    const interestCategories = Array.from(
-      new Set(interests.map((i) => i.category).filter(Boolean)),
-    );
-
+  async findMe(userId: number) {
     return new ResponseDto(
-      plainToInstance(
-        InfoUserResponseDto,
-        {
-          ...userEntity,
-          tel: await CipherUtils.decryptWithAES256CTR(userEntity.tel),
-
-          // ✅ DTO에 추가한 필드 채우기
-          organizationName: userEntity.organization?.name,
-          interestRegions,
-          interestRegionsLabel: this.buildLabel(interestRegions),
-          interestCategories,
-          interestCategoriesLabel: this.buildLabel(interestCategories),
-        },
-        { excludeExtraneousValues: true },
-      ),
+      await UserMeResponseDto.from(await this.getUser(userId)),
     );
   }
 
-  async findAll(queries: QueryUserRequestDto) {
-    const queryBuilder = this.userRepository
-      .createQueryBuilder('user')
-      .where('user.role != :role', { role: RoleEnum.ADMIN })
-      .andWhere(
-        new Brackets((qb) => {
-          qb.where('user.username LIKE :search', {
-            search: `%${queries.search ?? ''}%`,
-          }).orWhere('user.name LIKE :search', {
-            search: `%${queries.search ?? ''}%`,
-          });
-        }),
-      )
-      .orderBy('user.id', 'DESC')
-      .skip(queries.getPagingProps().skip)
-      .take(queries.getPagingProps().take);
+  async updateTel(userId: number, requestDto: UpdateTelRequestDto) {
+    const user = await this.getUser(userId);
+    const telHash = TelUtils.hash(requestDto.tel);
 
-    const [entities, totalCount] = await queryBuilder.getManyAndCount();
-
-    const userIds = entities.map((u) => u.id);
-
-    // ✅ 업체 한번에 로딩 (리스트에서 companies 안나오는 문제 해결)
-    const usersWithCompanies = await this.userRepository.find({
-      where: { id: In(userIds) },
-      relations: { companies: true },
+    const taken = await this.userRepository.existsBy({
+      telHash,
+      id: Not(userId),
     });
-    const companyMap = new Map<number, any[]>(
-      usersWithCompanies.map((u) => [u.id, u.companies ?? []]),
-    );
-
-    // ✅ 관심 한번에 로딩
-    const interests = await this.interestRepository.find({
-      where: { userId: In(userIds) },
-      select: { userId: true, region: true, category: true },
-      order: { id: 'DESC' },
-    });
-
-    const agg = new Map<
-      number,
-      { regions: Set<string>; categories: Set<string> }
-    >();
-
-    for (const it of interests) {
-      if (it.userId == null) continue; // ✅ 추가: null이면 유저 관심이 아님
-      const uid = it.userId; // ✅ number로 좁혀짐
-
-      const cur = agg.get(uid) ?? {
-        regions: new Set<string>(),
-        categories: new Set<string>(),
-      };
-
-      if (it.region) cur.regions.add(it.region);
-      if (it.category) cur.categories.add(it.category);
-
-      agg.set(uid, cur);
+    if (taken) {
+      throw new ConflictException('이미 다른 계정에서 쓰는 번호예요.');
     }
 
-    const entitiesWithExtras = await Promise.all(
-      entities.map(async (entity) => {
-        const tel = await CipherUtils.decryptWithAES256CTR(entity.tel);
-
-        const a = agg.get(entity.id) ?? {
-          regions: new Set<string>(),
-          categories: new Set<string>(),
-        };
-        const interestRegions = Array.from(a.regions);
-        const interestCategories = Array.from(a.categories);
-
-        return {
-          ...entity,
-          tel,
-
-          // ✅ 업체
-          companies: companyMap.get(entity.id) ?? [],
-
-          // ✅ 관심
-          interestRegions,
-          interestRegionsLabel: this.buildLabel(interestRegions),
-          interestCategories,
-          interestCategoriesLabel: this.buildLabel(interestCategories),
-        };
-      }),
+    await this.certCodeService.verify(
+      requestDto.tel,
+      AuthCertCodeEnum.CHANGE_TEL,
+      requestDto.code,
     );
 
+    user.tel = await CipherUtils.encryptWithAES256CTR(requestDto.tel);
+    user.telHash = telHash;
+    await this.userRepository.save(user);
+    return new ResponseDto(await UserMeResponseDto.from(user));
+  }
+
+  async updateRegion(userId: number, requestDto: UpdateRegionRequestDto) {
+    const user = await this.getUser(userId);
+    user.regionEnabled = requestDto.enabled;
+    if (requestDto.enabled) {
+      user.regionAddress = requestDto.address ?? user.regionAddress;
+      user.latitude = requestDto.latitude ?? user.latitude;
+      user.longitude = requestDto.longitude ?? user.longitude;
+      user.radiusKm = requestDto.radiusKm ?? user.radiusKm;
+    }
+    await this.userRepository.save(user);
+    return new ResponseDto(await UserMeResponseDto.from(user));
+  }
+
+  async updateNotification(
+    userId: number,
+    requestDto: UpdateNotificationRequestDto,
+  ) {
+    const user = await this.getUser(userId);
+    user.pushService = requestDto.service ?? user.pushService;
+    user.pushNewQuestion = requestDto.newQuestion ?? user.pushNewQuestion;
+    user.pushNewAnswer = requestDto.newAnswer ?? user.pushNewAnswer;
+    await this.userRepository.save(user);
+    return new ResponseDto(await UserMeResponseDto.from(user));
+  }
+
+  async dataSummary(userId: number) {
+    return new ResponseDto(await this.questionService.countUserData(userId));
+  }
+
+  async deleteData(userId: number) {
+    await this.questionService.deleteUserData(userId);
+    return new ResponseDto(await this.questionService.countUserData(userId));
+  }
+
+  async adminFindAll(queries: QueryUserAdminRequestDto) {
+    const [users, totalCount] = await this.userRepository.findAndCount({
+      order: { createdAt: 'DESC' },
+      ...queries.getPagingProps(),
+    });
     return new ResponseDto(
-      plainToInstance(InfoUserResponseDto, entitiesWithExtras, {
-        excludeExtraneousValues: true,
-      }),
+      await Promise.all(users.map((u) => UserAdminResponseDto.from(u))),
       queries.getMeta(totalCount),
     );
   }
 
-  async adminUpdate(userId: number, requestDto: UserAdminUpdateRequestDto) {
-    const entity = await this.userRepository.findOneBy({ id: userId });
+  async adminUpdate(id: number, requestDto: UpdateUserAdminRequestDto) {
+    const user = await this.getUser(id);
+    user.isActive = requestDto.isActive;
+    await this.userRepository.save(user);
+    return new ResponseDto(await UserAdminResponseDto.from(user));
+  }
 
-    if (!entity) {
-      throw new NotFoundException(
-        `해당 유저가 존재하지 않습니다. id=${userId}`,
-      );
-    }
-
-    await entity.adminUpdate(requestDto);
-
-    return new ResponseDto(
-      plainToInstance(InfoUserResponseDto, entity, {
-        excludeExtraneousValues: true,
-      }),
-    );
+  private async getUser(id: number) {
+    const user = await this.userRepository.findOneBy({ id });
+    if (!user) throw new NotFoundException('회원 정보를 찾을 수 없어요.');
+    return user;
   }
 }
