@@ -17,9 +17,11 @@ import {
   SelectQueryBuilder,
 } from 'typeorm';
 import { ResponseDto } from '../../../shared/dto/response.dto';
+import { CommonUtils } from '../../../shared/utils/common.utils';
 import { S3Utils } from '../../../shared/utils/s3.utils';
 import { User } from '../user/entities/user.entity';
-import { NetworkService } from '../contact/network.service';
+import { haversineKmSql, NetworkService } from '../contact/network.service';
+import { MapService } from '../map/map.service';
 import { NotificationService } from '../notification/notification.service';
 import { NotificationTypeEnum } from '../notification/entities/notification.entity';
 import { Question } from './entities/question.entity';
@@ -30,6 +32,11 @@ import {
   QUESTION_CATEGORY_NAMES,
   QuestionCategoryEnum,
 } from './enum/question-category.enum';
+import {
+  LOCAL_DEFAULT_RADIUS_KM,
+  LOCAL_DEGREE,
+  QuestionScopeEnum,
+} from './enum/question-scope.enum';
 import {
   AnswerSortEnum,
   MyQuestionStatusEnum,
@@ -54,8 +61,24 @@ import {
 const INSERT_CHUNK = 1000;
 const POPULAR_LIMIT = 3;
 const PREVIEW_LENGTH = 40;
+const LOCAL_DISTANCE_SQL = haversineKmSql(
+  'q.latitude',
+  'q.longitude',
+  ':viewerLat',
+  ':viewerLng',
+);
 const ANSWERED_BY_ME_SQL =
   'EXISTS (SELECT 1 FROM answer a WHERE a."questionId" = q.id AND a."userId" = :uid)';
+
+type RecipientPlan = {
+  members: { userId: number; degree: number }[];
+  location: {
+    latitude: number;
+    longitude: number;
+    radiusKm: number;
+    name: string | null;
+  } | null;
+};
 
 type ListExtras = {
   myDegree?: number | null;
@@ -81,6 +104,7 @@ export class QuestionService {
     private readonly userRepository: Repository<User>,
     private readonly networkService: NetworkService,
     private readonly notificationService: NotificationService,
+    private readonly mapService: MapService,
   ) {}
 
   categories() {
@@ -104,27 +128,21 @@ export class QuestionService {
     const imageUrls = files.map((f) => f.location);
 
     try {
-      const user = await this.userRepository.findOneByOrFail({ id: userId });
+      const isLocal = requestDto.scope === QuestionScopeEnum.LOCAL;
+      const recipients: RecipientPlan = isLocal
+        ? await this.findLocalRecipients(userId, requestDto)
+        : await this.findNetworkRecipients(userId, requestDto.degree ?? 1);
 
-      let members = await this.networkService.findMembers(
-        userId,
-        requestDto.degree,
-      );
-      if (
-        user.regionEnabled &&
-        user.latitude != null &&
-        user.longitude != null
-      ) {
-        members = NetworkService.filterByRegion(members, {
-          latitude: user.latitude,
-          longitude: user.longitude,
-          radiusKm: user.radiusKm,
-        });
-      }
-
-      // 받을 지인이 없어도 질문은 등록한다. (전달 0명, 홈 목록에는 노출)
-      const firstDegreeCount = members.filter((m) => m.degree === 1).length;
-      const secondDegreeCount = members.length - firstDegreeCount;
+      // 받을 사람이 없어도 질문은 등록한다. (전달 0명, 홈 목록에는 노출)
+      const firstDegreeCount = recipients.members.filter(
+        (m) => m.degree === 1,
+      ).length;
+      const secondDegreeCount = recipients.members.filter(
+        (m) => m.degree === 2,
+      ).length;
+      const localCount = recipients.members.filter(
+        (m) => m.degree === LOCAL_DEGREE,
+      ).length;
       const expiresAt = new Date(
         Date.now() + QUESTION_ANSWER_HOURS * 60 * 60 * 1000,
       );
@@ -136,12 +154,21 @@ export class QuestionService {
             category: requestDto.category,
             content: requestDto.content,
             imageUrls,
-            degree: requestDto.degree,
+            scope: isLocal
+              ? QuestionScopeEnum.LOCAL
+              : QuestionScopeEnum.NETWORK,
+            degree: isLocal ? LOCAL_DEGREE : (requestDto.degree ?? 1),
+            latitude: recipients.location?.latitude ?? null,
+            longitude: recipients.location?.longitude ?? null,
+            locationName: recipients.location?.name ?? null,
+            radiusKm: recipients.location?.radiusKm ?? null,
             expiresAt,
             firstDegreeCount,
             secondDegreeCount,
+            localCount,
           }),
         );
+        const members = recipients.members;
         for (let i = 0; i < members.length; i += INSERT_CHUNK) {
           await manager.insert(
             QuestionRecipient,
@@ -156,10 +183,13 @@ export class QuestionService {
       });
 
       void this.notificationService.send({
-        userIds: members.map((m) => m.userId),
+        userIds: recipients.members.map((m) => m.userId),
         type: NotificationTypeEnum.NEW_QUESTION,
-        title: '새 질문이 도착했어요',
-        body: preview(question.content),
+        title: isLocal ? '근처에서 도움을 요청했어요' : '새 질문이 도착했어요',
+        body:
+          isLocal && question.locationName
+            ? `[${shortLocation(question.locationName)}] ${preview(question.content)}`
+            : preview(question.content),
         questionId: question.id,
       });
 
@@ -167,6 +197,8 @@ export class QuestionService {
         id: question.id,
         firstDegreeCount,
         secondDegreeCount,
+        localCount,
+        locationName: question.locationName,
         expiresAt: question.expiresAt,
       };
       return new ResponseDto(response);
@@ -176,10 +208,31 @@ export class QuestionService {
     }
   }
 
-  /** 홈·검색: 모든 사용자 질문, 최신순 */
-  async findAll(queries: QueryQuestionRequestDto) {
+  /**
+   * 홈·검색: 모든 사용자 질문, 최신순.
+   * scope=LOCAL 이면 동네 질문만, 로그인 사용자의 지역 설정 위치가 있으면 그 위치가 반경 안에 드는 질문만.
+   */
+  async findAll(queries: QueryQuestionRequestDto, viewerId?: number) {
     const qb = this.questionRepository.createQueryBuilder('q');
     this.applyCategoryAndKeyword(qb, queries);
+    if (queries.scope) {
+      qb.andWhere('q.scope = :scope', { scope: queries.scope });
+    }
+    if (queries.scope === QuestionScopeEnum.LOCAL && viewerId) {
+      const viewer = await this.userRepository.findOneBy({ id: viewerId });
+      if (viewer?.latitude != null && viewer.longitude != null) {
+        qb.andWhere(
+          new Brackets((w) =>
+            w
+              .where('q.userId = :viewerId', { viewerId })
+              .orWhere(`${LOCAL_DISTANCE_SQL} <= q.radiusKm`, {
+                viewerLat: viewer.latitude,
+                viewerLng: viewer.longitude,
+              }),
+          ),
+        );
+      }
+    }
     qb.orderBy('q.createdAt', 'DESC')
       .addOrderBy('q.id', 'DESC')
       .skip(queries.getSkip())
@@ -335,6 +388,13 @@ export class QuestionService {
         ])
       : [null, null];
 
+    const canAnswer =
+      !isMine &&
+      myAnswer == null &&
+      !question.isExpired() &&
+      (recipient != null ||
+        (viewerId != null && (await this.isLocalNeighbor(question, viewerId))));
+
     const myAnswerDto = myAnswer
       ? toAnswer(myAnswer, {
           viewerId,
@@ -349,14 +409,11 @@ export class QuestionService {
         isAnsweredByMe: myAnswer != null,
       }),
       isMine,
-      canAnswer:
-        !isMine &&
-        recipient != null &&
-        myAnswer == null &&
-        !question.isExpired(),
+      canAnswer,
       myAnswer: myAnswerDto,
       firstDegreeCount: isMine ? question.firstDegreeCount : null,
       secondDegreeCount: isMine ? question.secondDegreeCount : null,
+      localCount: isMine ? question.localCount : null,
     };
     return new ResponseDto(detail);
   }
@@ -434,8 +491,16 @@ export class QuestionService {
       questionId,
       userId,
     });
-    if (question.userId === userId || !recipient) {
-      throw new ForbiddenException('이 질문에 답변할 수 없어요.');
+    // 동네 질문은 질문 후에 동네로 지역을 설정한 사람도 답변할 수 있다.
+    const canAnswer =
+      question.userId !== userId &&
+      (recipient != null || (await this.isLocalNeighbor(question, userId)));
+    if (!canAnswer) {
+      throw new ForbiddenException(
+        question.isLocal
+          ? '질문한 동네 근처의 지니 사용자만 답변할 수 있어요.'
+          : '이 질문에 답변할 수 없어요.',
+      );
     }
     if (question.isExpired()) {
       throw new BadRequestException('답변 시간이 끝난 질문이에요.');
@@ -449,9 +514,19 @@ export class QuestionService {
             questionId,
             userId,
             content: requestDto.content,
-            degree: recipient.degree,
+            degree: recipient?.degree ?? LOCAL_DEGREE,
           }),
         );
+        if (!recipient) {
+          // 받은 질문 목록에서도 보이도록 수신자로 넣는다.
+          await manager
+            .createQueryBuilder()
+            .insert()
+            .into(QuestionRecipient)
+            .values({ questionId, userId, degree: LOCAL_DEGREE })
+            .orIgnore()
+            .execute();
+        }
         await manager.increment(Question, { id: questionId }, 'answerCount', 1);
         return saved;
       });
@@ -574,6 +649,74 @@ export class QuestionService {
   /* 내부                                                                 */
   /* ------------------------------------------------------------------ */
 
+  private async findNetworkRecipients(
+    userId: number,
+    degree: 1 | 2,
+  ): Promise<RecipientPlan> {
+    const user = await this.userRepository.findOneByOrFail({ id: userId });
+    let members = await this.networkService.findMembers(userId, degree);
+    if (user.regionEnabled && user.latitude != null && user.longitude != null) {
+      members = NetworkService.filterByRegion(members, {
+        latitude: user.latitude,
+        longitude: user.longitude,
+        radiusKm: user.radiusKm,
+      });
+    }
+    return {
+      members: members.map((m) => ({ userId: m.userId, degree: m.degree })),
+      location: null,
+    };
+  }
+
+  /** 동네 질문: 질문 위치 반경 안에 지역을 설정한 사용자 (지인 여부 무관) */
+  private async findLocalRecipients(
+    userId: number,
+    requestDto: CreateQuestionRequestDto,
+  ): Promise<RecipientPlan> {
+    const latitude = requestDto.latitude!;
+    const longitude = requestDto.longitude!;
+    const radiusKm = requestDto.radiusKm ?? LOCAL_DEFAULT_RADIUS_KM;
+
+    const [userIds, name] = await Promise.all([
+      this.networkService.findNearby(userId, { latitude, longitude, radiusKm }),
+      this.mapService
+        .reverseGeocode(latitude, longitude)
+        .then((res) => res.data?.address ?? null)
+        .catch(() => null),
+    ]);
+    return {
+      members: userIds.map((id) => ({ userId: id, degree: LOCAL_DEGREE })),
+      location: { latitude, longitude, radiusKm, name },
+    };
+  }
+
+  /** 동네 질문이고, 사용자의 지역 설정 위치가 질문 반경 안이며, 서로 차단하지 않았는지 */
+  private async isLocalNeighbor(question: Question, userId: number) {
+    if (
+      !question.isLocal ||
+      question.latitude == null ||
+      question.longitude == null ||
+      question.radiusKm == null
+    ) {
+      return false;
+    }
+    const user = await this.userRepository.findOneBy({ id: userId });
+    if (!user?.isActive || user.latitude == null || user.longitude == null) {
+      return false;
+    }
+    const distance = CommonUtils.calcDistance(
+      question.latitude,
+      question.longitude,
+      user.latitude,
+      user.longitude,
+    );
+    if (distance > question.radiusKm) return false;
+    return !(await this.networkService.isBlockedBetween(
+      question.userId,
+      userId,
+    ));
+  }
+
   private async findQuestionOrFail(id: number) {
     const question = await this.questionRepository.findOneBy({ id });
     if (!question) throw new NotFoundException('질문을 찾을 수 없어요.');
@@ -672,6 +815,12 @@ export class QuestionService {
 
 /* ---------------------------------------------------------------------- */
 
+/** '서울 강동구 암사동' → '암사동' */
+function shortLocation(address: string) {
+  const parts = address.split(' ').filter(Boolean);
+  return parts[parts.length - 1] ?? address;
+}
+
 function preview(content: string) {
   const oneLine = content.replace(/\s+/g, ' ').trim();
   return oneLine.length > PREVIEW_LENGTH
@@ -694,7 +843,10 @@ function toListItem(
     viewCount: q.viewCount,
     answerCount: q.answerCount,
     recipientCount: q.recipientCount,
+    scope: q.scope,
     degree: q.degree,
+    locationName: q.locationName,
+    radiusKm: q.radiusKm,
     myDegree: extras.myDegree ?? null,
     isAnsweredByMe: extras.isAnsweredByMe ?? false,
     newAnswerCount: extras.newAnswerCount ?? 0,

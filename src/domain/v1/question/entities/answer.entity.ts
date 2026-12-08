@@ -20,7 +20,7 @@ export class Answer extends CustomBaseEntity {
   @Column({
     type: 'int',
     nullable: false,
-    comment: '질문자 기준 답변자 촌수 (1/2)',
+    comment: '질문자 기준 답변자 촌수 (1/2, 동네 사용자는 0)',
   })
   degree: number;
 

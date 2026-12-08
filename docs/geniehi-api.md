@@ -17,7 +17,8 @@
 - **차단**: 내가 차단한 번호의 사용자, 그리고 나를 차단한 사용자와는 질문을 주고받지 않는다.
 - **지역**: 질문자가 지역 설정을 켰으면, 받는 사람이 지역 설정에서 정한 위치가 질문자 반경 안에 있을 때만 전달한다. 위치가 없는 사람은 받지 않는다. 꺼져 있으면 제한하지 않는다.
 - **질문 답변 기간**: 등록 후 24시간(`expiresAt`). 지나면 답변을 쓸 수 없다.
-- **답변 권한**: 그 질문을 전달받은 사람만 답변할 수 있다. 질문 하나에 한 번만 답변한다. 홈·검색에서는 누구나 질문과 답변을 읽을 수 있다.
+- **동네 질문** (`scope=LOCAL`): 지인이 아니어도, 질문할 때의 질문자 현재 위치에서 반경(1/3/5km) 안에 지역 설정 위치가 있는 사용자에게 전달한다. 차단 관계·비활성 사용자는 뺀다. 지역 설정 위치가 없는 사용자는 받지 않는다. 동네 사용자의 `degree`는 `0`이다.
+- **답변 권한**: 그 질문을 전달받은 사람만 답변할 수 있다. (동네 질문은 질문 뒤에 그 반경 안으로 지역을 설정한 사용자도 답변할 수 있다.) 질문 하나에 한 번만 답변한다. 홈·검색에서는 누구나 질문과 답변을 읽을 수 있다.
 - **익명**: 질문자·답변자의 신원(번호, id)은 어떤 응답에도 내려가지 않는다. 답변자는 질문자 기준 `degree`(1 또는 2)로만 표시한다.
 
 ## 카테고리 (`category`)
@@ -177,8 +178,11 @@
   "viewCount": 3200,
   "answerCount": 7,
   "recipientCount": 63,          // 전달된 사람 수 (관계망 63명에게 전달됨)
-  "degree": 2,                   // 질문자가 고른 범위 (1촌 / 2촌)
-  "myDegree": 1,                 // 받은 질문 목록·상세에서 내가 전달받은 질문일 때: 질문자가 나에게 몇 촌인지. 그 밖에는 null
+  "scope": "NETWORK",            // NETWORK(지인망) | LOCAL(동네 질문)
+  "degree": 2,                   // 질문자가 고른 범위 (1촌 / 2촌, 동네 질문은 0)
+  "locationName": null,          // 동네 질문 위치 "서울 강동구 암사동". 지인 질문은 null
+  "radiusKm": null,              // 동네 질문 반경 (km). 지인 질문은 null
+  "myDegree": 1,                 // 받은 질문 목록·상세에서 내가 전달받은 질문일 때: 질문자가 나에게 몇 촌인지(동네 질문은 0). 그 밖에는 null
   "isAnsweredByMe": false,       // 받은 질문 목록에서만 의미 있음
   "newAnswerCount": 2            // 내 질문 목록에서만: 내가 아직 안 읽은 답변 수. 그 밖에는 0
 }
@@ -192,7 +196,8 @@
   "canAnswer": false,            // 전달받았고, 아직 답변 안 했고, 기간이 남았을 때 true
   "myAnswer": null,              // 내가 쓴 답변이 있으면 Answer
   "firstDegreeCount": 23,        // 내 질문일 때만. 아니면 null
-  "secondDegreeCount": 40        // 내 질문일 때만. 아니면 null
+  "secondDegreeCount": 40,       // 내 질문일 때만. 아니면 null
+  "localCount": 0                // 내 질문일 때만: 전달된 동네 사용자 수. 아니면 null
 }
 ```
 
@@ -201,7 +206,7 @@
 {
   "id": 5,
   "content": "미사호수공원 앞 카페 거리 추천해요!",
-  "degree": 1,                   // 질문자 기준 답변자 촌수 → "1촌 지인"
+  "degree": 1,                   // 질문자 기준 답변자 촌수 → "1촌 지인" (0 이면 "동네 이웃")
   "createdAt": "...",
   "helpfulCount": 0,
   "isHelpfulByMe": false,
@@ -215,19 +220,24 @@
 |---|---|
 | content | 필수, 1~500자 |
 | category | 필수, 카테고리 값 |
-| degree | 필수, `1` 또는 `2` |
+| scope | 선택, `NETWORK`(기본) 또는 `LOCAL`(동네 질문) |
+| degree | `scope=NETWORK`일 때 필수, `1` 또는 `2` |
+| latitude, longitude | `scope=LOCAL`일 때 필수, 질문자의 현재 위치 |
+| radiusKm | `scope=LOCAL`일 때 선택, `1`·`3`·`5` (기본 3) |
 | images | 선택, 이미지 파일 최대 3장 (jpg/jpeg/png) |
 
 - 받을 사람이 0명이어도 질문은 등록된다. 이때 `firstDegreeCount`, `secondDegreeCount`는 0이다.
 - 응답:
 ```json
-{ "id": 10, "firstDegreeCount": 23, "secondDegreeCount": 40, "expiresAt": "..." }
+{ "id": 10, "firstDegreeCount": 23, "secondDegreeCount": 40, "localCount": 0, "locationName": null, "expiresAt": "..." }
 ```
-`degree=1`이면 `secondDegreeCount`는 0이다.
+`degree=1`이면 `secondDegreeCount`는 0이다. 동네 질문은 `localCount`에 전달 수, `locationName`에 서버가 좌표로 찾은 주소가 온다(못 찾으면 null).
+- 동네 질문 푸시: 제목 `근처에서 도움을 요청했어요`, 본문 `[암사동] 질문 미리보기`.
 
 ### GET /v1/question  (홈·검색, 로그인 불필요)
-쿼리: `category`(선택), `keyword`(선택, 내용 검색), `page`, `limit`
+쿼리: `category`(선택), `keyword`(선택, 내용 검색), `scope`(선택), `page`, `limit`
 - 모든 사용자의 질문, 최신순. 차단 관계와 상관없이 공개한다(익명이므로).
+- `scope=LOCAL`: 동네 질문만. 로그인했고 지역 설정 위치가 있으면 내 위치가 질문 반경 안에 드는 질문(과 내 질문)만 준다. 그 밖에는 모든 동네 질문.
 → `QuestionListItem[]`
 
 ### GET /v1/question/popular  (홈 배너, 로그인 불필요)
@@ -264,7 +274,7 @@
 ```json
 { "content": "1~1000자" }
 ```
-- 권한 없음 403 `이 질문에 답변할 수 없어요.`, 기간 끝남 400 `답변 시간이 끝난 질문이에요.`, 이미 답변 409.
+- 권한 없음 403 `이 질문에 답변할 수 없어요.` (동네 질문은 `질문한 동네 근처의 지니 사용자만 답변할 수 있어요.`), 기간 끝남 400 `답변 시간이 끝난 질문이에요.`, 이미 답변 409.
 → `Answer`
 
 ### DELETE /v1/question/answers/:answerId

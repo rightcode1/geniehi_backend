@@ -14,7 +14,11 @@ export class QuestionRecipient extends CustomBaseEntity {
   @Column({ nullable: false, comment: '받은 유저' })
   userId: number;
 
-  @Column({ type: 'int', nullable: false, comment: '질문자 기준 촌수 (1/2)' })
+  @Column({
+    type: 'int',
+    nullable: false,
+    comment: '질문자 기준 촌수 (1/2, 동네 사용자는 0)',
+  })
   degree: number;
 
   @ManyToOne(() => Question, { onDelete: 'CASCADE' })

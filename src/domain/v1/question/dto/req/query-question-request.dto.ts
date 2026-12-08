@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
 import { PageRequestDto } from '../../../../../shared/dto/page-request.dto';
 import { QuestionCategoryEnum } from '../../enum/question-category.enum';
+import { QuestionScopeEnum } from '../../enum/question-scope.enum';
 import {
   AnswerSortEnum,
   MyQuestionStatusEnum,
@@ -19,6 +20,16 @@ export class QueryQuestionRequestDto extends PageRequestDto {
   @IsString()
   @MaxLength(50)
   readonly keyword?: string;
+
+  @ApiProperty({
+    enum: QuestionScopeEnum,
+    required: false,
+    description:
+      'LOCAL: 동네 질문만. 로그인했고 지역 설정 위치가 있으면 내 위치가 반경 안에 드는 질문만 온다.',
+  })
+  @IsOptional()
+  @IsEnum(QuestionScopeEnum)
+  readonly scope?: QuestionScopeEnum;
 }
 
 export class QueryReceivedQuestionRequestDto extends QueryQuestionRequestDto {

@@ -73,12 +73,19 @@ export class QuestionController {
     return this.questionService.create(user.sub, requestDto, files);
   }
 
-  @ApiOperation({ summary: '[PUBLIC] 홈·검색 질문 목록 (전체 공개)' })
+  @ApiOperation({
+    summary: '[PUBLIC] 홈·검색 질문 목록 (전체 공개)',
+    description:
+      'scope=LOCAL: 동네 질문만. 로그인 + 지역 설정 위치가 있으면 내 위치가 질문 반경 안인 것만 (내 질문 포함).',
+  })
   @CustomApiOkResponse(QuestionListItemResponseDto, true)
   @AuthPublic()
   @Get()
-  findAll(@Query() queries: QueryQuestionRequestDto) {
-    return this.questionService.findAll(queries);
+  findAll(
+    @AuthUser() user: CustomJwtPayload | undefined,
+    @Query() queries: QueryQuestionRequestDto,
+  ) {
+    return this.questionService.findAll(queries, user?.sub);
   }
 
   @ApiOperation({ summary: '[PUBLIC] 홈 배너 인기 질문 3개' })
@@ -178,7 +185,11 @@ export class QuestionController {
     return this.questionService.findAnswers(id, queries, user?.sub);
   }
 
-  @ApiOperation({ summary: '답변 쓰기 (전달받은 사람만)' })
+  @ApiOperation({
+    summary: '답변 쓰기',
+    description:
+      '전달받은 사람만. 동네 질문은 지역 설정 위치가 질문 반경 안인 사용자도 가능.',
+  })
   @CustomApiOkResponse(AnswerResponseDto)
   @Post(':id/answers')
   createAnswer(
