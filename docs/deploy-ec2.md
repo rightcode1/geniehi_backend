@@ -189,7 +189,7 @@ git checkout geniehi
 
 ## 10. 설정 파일 넣기
 
-설정 파일은 저장소 **밖**(`/home/ubuntu/geniehi.env`)에 둔다. `ecosystem.config.js`의 `ENV_FILE`이 이 파일을 가리킨다. 저장소 안의 `src/.env.prod`는 직할시 값이므로 쓰지 않는다.
+설정 파일은 저장소 **밖**(`/home/ubuntu/geniehi.env`)에 둔다. `ecosystem.config.js`의 `ENV_FILE`이 이 파일을 가리킨다. 저장소 안의 `src/.env.prod`는 DB·S3 값이 비어 있으므로 쓰지 않는다.
 
 ```bash
 cp ~/geniehi_backend/src/.env.example ~/geniehi.env
@@ -360,7 +360,7 @@ pm2 reload geniehi
 pm2 logs geniehi --lines 30
 ```
 
-저장소에 `dist/`가 들어 있어서, 서버에서 빌드하면 `git pull`이 "로컬 변경 사항" 때문에 멈춘다. 그래서 `reset --hard`로 받는다. 설정 파일(`~/geniehi.env`)은 저장소 밖에 있고 Firebase 파일은 git이 관리하지 않으므로 지워지지 않는다.
+`dist/`는 git이 관리하지 않으므로 받은 뒤 반드시 `npm run build`를 실행한다. 서버에 로컬 변경 사항이 있어도 멈추지 않도록 `reset --hard`로 받는다. 설정 파일(`~/geniehi.env`)은 저장소 밖에 있고 Firebase 파일은 git이 관리하지 않으므로 지워지지 않는다.
 
 엔티티(테이블 구조)를 바꾼 배포라면, 먼저 14단계 백업 스크립트를 한 번 돌린다. 그다음 `DATABASE_SYNCHRONIZE=true`로 한 번 띄워 반영하고 다시 `false`로 돌린다. 컬럼 이름을 바꾸거나 지우면 그 컬럼의 데이터가 사라질 수 있으니 반드시 백업한 뒤에 한다.
 

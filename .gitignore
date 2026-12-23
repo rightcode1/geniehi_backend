@@ -1,5 +1,5 @@
 # compiled output
-#/dist
+/dist
 /node_modules
 /build
 
@@ -54,3 +54,6 @@ pids
 
 # Diagnostic reports (https://nodejs.org/api/report.html)
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+
+# 직할시 서비스 계정 키 (지니 HI 저장소에 올리지 않는다)
+/secure/jikhalsi-*.json
