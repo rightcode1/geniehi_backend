@@ -19,6 +19,12 @@ async function bootstrap() {
    */
   app.set('trust proxy', 1);
 
+  /*
+   * 연락처 동기화는 번호 해시(67바이트)를 최대 10,000개 보낸다. (약 670KB)
+   * 기본 제한(100KB)이면 연락처가 1,500개쯤 넘는 사용자의 동기화가 실패한다.
+   */
+  app.useBodyParser('json', { limit: '1mb' });
+
   /* Swagger Initialize */
   const config = new DocumentBuilder()
     .setTitle(process.env.PROJECT_NAME ?? 'Unknwon Project')

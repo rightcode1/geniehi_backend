@@ -38,6 +38,7 @@ import {
 } from './dto/res/question-response.dto';
 
 export const MAX_QUESTION_IMAGES = 3;
+export const MAX_ANSWER_IMAGES = 3;
 
 @ApiTags('Question - 질문·답변')
 @Controller('question')
@@ -74,9 +75,9 @@ export class QuestionController {
   }
 
   @ApiOperation({
-    summary: '[PUBLIC] 홈·검색 질문 목록 (전체 공개)',
+    summary: '[PUBLIC] 홈·검색 질문 목록 (동네 질문만)',
     description:
-      'scope=LOCAL: 동네 질문만. 로그인 + 지역 설정 위치가 있으면 내 위치가 질문 반경 안인 것만 (내 질문 포함).',
+      '1촌·2촌 질문은 비공개라 나오지 않는다. 로그인 + 지역 설정 위치가 있으면 내 위치가 질문 반경 안인 것만 (내 질문 포함).',
   })
   @CustomApiOkResponse(QuestionListItemResponseDto, true)
   @AuthPublic()
@@ -88,12 +89,12 @@ export class QuestionController {
     return this.questionService.findAll(queries, user?.sub);
   }
 
-  @ApiOperation({ summary: '[PUBLIC] 홈 배너 인기 질문 3개' })
+  @ApiOperation({ summary: '[PUBLIC] 홈 배너 인기 동네 질문 3개' })
   @CustomApiOkResponse(QuestionListItemResponseDto, true)
   @AuthPublic()
   @Get('popular')
-  popular() {
-    return this.questionService.popular();
+  popular(@AuthUser() user: CustomJwtPayload | undefined) {
+    return this.questionService.popular(user?.sub);
   }
 
   @ApiOperation({
@@ -150,7 +151,11 @@ export class QuestionController {
     return this.questionService.toggleHelpful(user.sub, answerId);
   }
 
-  @ApiOperation({ summary: '[PUBLIC] 질문 상세 (조회수 +1)' })
+  @ApiOperation({
+    summary: '[PUBLIC] 질문 상세 (조회수 +1)',
+    description:
+      '1촌·2촌 질문은 질문자와 전달받은 사람만 볼 수 있다 (그 밖에는 403).',
+  })
   @CustomApiOkResponse(QuestionDetailResponseDto)
   @AuthPublic()
   @Get(':id')
@@ -188,15 +193,26 @@ export class QuestionController {
   @ApiOperation({
     summary: '답변 쓰기',
     description:
-      '전달받은 사람만. 동네 질문은 지역 설정 위치가 질문 반경 안인 사용자도 가능.',
+      '전달받은 사람만. 동네 질문은 지역 설정 위치가 질문 반경 안인 사용자도 가능. ' +
+      'multipart/form-data. images 는 최대 3장. (사진이 없으면 JSON 도 가능)',
   })
+  @ApiConsumes('multipart/form-data', 'application/json')
   @CustomApiOkResponse(AnswerResponseDto)
+  @UseInterceptors(
+    FilesInterceptor(
+      'images',
+      MAX_ANSWER_IMAGES,
+      // 버킷 정책이 question/ 아래만 공개하므로 그 안에 둔다.
+      S3Utils.multerConfig('question/answer/'),
+    ),
+  )
   @Post(':id/answers')
   createAnswer(
     @AuthUser() user: CustomJwtPayload,
     @Param('id', ParseIntPipe) id: number,
     @Body() requestDto: CreateAnswerRequestDto,
+    @UploadedFiles() files: Express.MulterS3.File[] = [],
   ) {
-    return this.questionService.createAnswer(user.sub, id, requestDto);
+    return this.questionService.createAnswer(user.sub, id, requestDto, files);
   }
 }

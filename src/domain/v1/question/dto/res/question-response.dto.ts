@@ -37,6 +37,8 @@ export class QuestionListItemResponseDto {
 export class AnswerResponseDto {
   @ApiProperty() id: number;
   @ApiProperty() content: string;
+  @ApiProperty({ type: [String], description: '첨부 사진 URL (최대 3장)' })
+  imageUrls: string[];
   @ApiProperty({ description: '질문자 기준 답변자 촌수 (동네 사용자는 0)' })
   degree: number;
   @ApiProperty() createdAt: Date;

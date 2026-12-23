@@ -18,6 +18,14 @@ export class Answer extends CustomBaseEntity {
   content: string;
 
   @Column({
+    type: 'jsonb',
+    nullable: false,
+    default: () => "'[]'",
+    comment: '첨부 사진 URL',
+  })
+  imageUrls: string[];
+
+  @Column({
     type: 'int',
     nullable: false,
     comment: '질문자 기준 답변자 촌수 (1/2, 동네 사용자는 0)',

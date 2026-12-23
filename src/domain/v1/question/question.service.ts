@@ -209,30 +209,13 @@ export class QuestionService {
   }
 
   /**
-   * 홈·검색: 모든 사용자 질문, 최신순.
-   * scope=LOCAL 이면 동네 질문만, 로그인 사용자의 지역 설정 위치가 있으면 그 위치가 반경 안에 드는 질문만.
+   * 홈·검색: 동네 질문만, 최신순. (1촌·2촌 질문은 비공개라 받은 질문·내 질문에서만 보인다)
+   * 로그인 사용자의 지역 설정 위치가 있으면 그 위치가 반경 안에 드는 질문(과 내 질문)만.
    */
   async findAll(queries: QueryQuestionRequestDto, viewerId?: number) {
     const qb = this.questionRepository.createQueryBuilder('q');
     this.applyCategoryAndKeyword(qb, queries);
-    if (queries.scope) {
-      qb.andWhere('q.scope = :scope', { scope: queries.scope });
-    }
-    if (queries.scope === QuestionScopeEnum.LOCAL && viewerId) {
-      const viewer = await this.userRepository.findOneBy({ id: viewerId });
-      if (viewer?.latitude != null && viewer.longitude != null) {
-        qb.andWhere(
-          new Brackets((w) =>
-            w
-              .where('q.userId = :viewerId', { viewerId })
-              .orWhere(`${LOCAL_DISTANCE_SQL} <= q.radiusKm`, {
-                viewerLat: viewer.latitude,
-                viewerLng: viewer.longitude,
-              }),
-          ),
-        );
-      }
-    }
+    await this.applyPublicLocalScope(qb, viewerId);
     qb.orderBy('q.createdAt', 'DESC')
       .addOrderBy('q.id', 'DESC')
       .skip(queries.getSkip())
@@ -245,25 +228,29 @@ export class QuestionService {
     );
   }
 
-  /** 홈 배너: 답변 받는 중인 질문 조회수 상위 3개, 없으면 최근 7일 상위 3개 */
-  async popular() {
+  /** 홈 배너: 답변 받는 중인 동네 질문 조회수 상위 3개, 없으면 최근 7일 상위 3개 */
+  async popular(viewerId?: number) {
     const now = new Date();
-    let entities = await this.questionRepository
-      .createQueryBuilder('q')
-      .where('q.expiresAt > :now', { now })
-      .orderBy('q.viewCount', 'DESC')
-      .addOrderBy('q.createdAt', 'DESC')
+    const base = async () => {
+      const qb = this.questionRepository.createQueryBuilder('q');
+      await this.applyPublicLocalScope(qb, viewerId);
+      return qb
+        .orderBy('q.viewCount', 'DESC')
+        .addOrderBy('q.createdAt', 'DESC');
+    };
+
+    let entities = await (await base())
+      .andWhere('q.expiresAt > :now', { now })
       .take(POPULAR_LIMIT)
       .getMany();
 
     if (entities.length === 0) {
-      entities = await this.questionRepository
-        .createQueryBuilder('q')
-        .where('q.createdAt > :since', {
+      entities = await (
+        await base()
+      )
+        .andWhere('q.createdAt > :since', {
           since: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000),
         })
-        .orderBy('q.viewCount', 'DESC')
-        .addOrderBy('q.createdAt', 'DESC')
         .take(POPULAR_LIMIT)
         .getMany();
     }
@@ -372,6 +359,7 @@ export class QuestionService {
   async findOne(id: number, viewerId?: number) {
     const question = await this.findQuestionOrFail(id);
     const isMine = viewerId === question.userId;
+    await this.assertCanView(question, viewerId);
 
     if (!isMine) {
       await this.questionRepository.increment({ id }, 'viewCount', 1);
@@ -423,16 +411,26 @@ export class QuestionService {
     if (question.userId !== userId) {
       throw new ForbiddenException('내 질문만 지울 수 있어요.');
     }
-    await this.questionRepository.delete({ id });
-    await this.deleteImages(question.imageUrls);
+    await this.deleteQuestionWithImages(question);
     return new ResponseDto();
   }
 
   async adminRemove(id: number) {
-    const question = await this.findQuestionOrFail(id);
-    await this.questionRepository.delete({ id });
-    await this.deleteImages(question.imageUrls);
+    await this.deleteQuestionWithImages(await this.findQuestionOrFail(id));
     return new ResponseDto();
+  }
+
+  /** 질문을 지운다. 답변은 함께 지워지므로(CASCADE) 답변 사진도 S3 에서 지운다. */
+  private async deleteQuestionWithImages(question: Question) {
+    const answers = await this.answerRepository.find({
+      select: { id: true, imageUrls: true },
+      where: { questionId: question.id },
+    });
+    await this.questionRepository.delete({ id: question.id });
+    await this.deleteImages([
+      ...question.imageUrls,
+      ...answers.flatMap((a) => a.imageUrls),
+    ]);
   }
 
   /* ------------------------------------------------------------------ */
@@ -446,6 +444,7 @@ export class QuestionService {
   ) {
     const question = await this.findQuestionOrFail(questionId);
     const isAsker = viewerId === question.userId;
+    await this.assertCanView(question, viewerId);
 
     const order =
       queries.sort === AnswerSortEnum.HELPFUL
@@ -485,6 +484,22 @@ export class QuestionService {
     userId: number,
     questionId: number,
     requestDto: CreateAnswerRequestDto,
+    files: Express.MulterS3.File[] = [],
+  ) {
+    const imageUrls = files.map((f) => f.location);
+    try {
+      return await this.saveAnswer(userId, questionId, requestDto, imageUrls);
+    } catch (err) {
+      await this.deleteImages(imageUrls);
+      throw err;
+    }
+  }
+
+  private async saveAnswer(
+    userId: number,
+    questionId: number,
+    requestDto: CreateAnswerRequestDto,
+    imageUrls: string[],
   ) {
     const question = await this.findQuestionOrFail(questionId);
     const recipient = await this.recipientRepository.findOneBy({
@@ -514,6 +529,7 @@ export class QuestionService {
             questionId,
             userId,
             content: requestDto.content,
+            imageUrls,
             degree: recipient?.degree ?? LOCAL_DEGREE,
           }),
         );
@@ -561,6 +577,7 @@ export class QuestionService {
       await manager.delete(Answer, { id: answerId });
       await decrementAnswerCount(manager, [answer.questionId]);
     });
+    await this.deleteImages(answer.imageUrls);
     return new ResponseDto();
   }
 
@@ -570,6 +587,10 @@ export class QuestionService {
     if (answer.userId === userId) {
       throw new BadRequestException('내 답변에는 누를 수 없어요.');
     }
+    await this.assertCanView(
+      await this.findQuestionOrFail(answer.questionId),
+      userId,
+    );
 
     const isHelpfulByMe = await this.dataSource.transaction(async (manager) => {
       const removed = await manager.delete(AnswerHelpful, { answerId, userId });
@@ -621,6 +642,11 @@ export class QuestionService {
       select: { id: true, imageUrls: true },
       where: { userId },
     });
+    // 내가 쓴 답변과, 내 질문에 달려 함께 지워질 답변의 사진
+    const answers = await this.answerRepository.find({
+      select: { id: true, imageUrls: true },
+      where: [{ userId }, { questionId: In(myQuestions.map((q) => q.id)) }],
+    });
 
     await this.dataSource.transaction(async (manager) => {
       await manager.query(
@@ -642,7 +668,9 @@ export class QuestionService {
       await manager.delete(Question, { userId });
     });
 
-    await this.deleteImages(myQuestions.flatMap((q) => q.imageUrls));
+    await this.deleteImages(
+      [...myQuestions, ...answers].flatMap((e) => e.imageUrls),
+    );
   }
 
   /* ------------------------------------------------------------------ */
@@ -688,6 +716,43 @@ export class QuestionService {
       members: userIds.map((id) => ({ userId: id, degree: LOCAL_DEGREE })),
       location: { latitude, longitude, radiusKm, name },
     };
+  }
+
+  /** 공개 목록(홈·검색·배너): 동네 질문만, 내 지역 위치가 있으면 반경 안의 것만 */
+  private async applyPublicLocalScope(
+    qb: SelectQueryBuilder<Question>,
+    viewerId?: number,
+  ) {
+    qb.andWhere('q.scope = :localScope', {
+      localScope: QuestionScopeEnum.LOCAL,
+    });
+    if (!viewerId) return;
+    const viewer = await this.userRepository.findOneBy({ id: viewerId });
+    if (viewer?.latitude == null || viewer.longitude == null) return;
+    qb.andWhere(
+      new Brackets((w) =>
+        w
+          .where('q.userId = :viewerId', { viewerId })
+          .orWhere(`${LOCAL_DISTANCE_SQL} <= q.radiusKm`, {
+            viewerLat: viewer.latitude,
+            viewerLng: viewer.longitude,
+          }),
+      ),
+    );
+  }
+
+  /** 1촌·2촌 질문은 비공개: 질문자와 전달받은 사람만 볼 수 있다. 동네 질문은 공개. */
+  private async assertCanView(question: Question, viewerId?: number) {
+    if (question.isLocal || viewerId === question.userId) return;
+    const isRecipient =
+      viewerId != null &&
+      (await this.recipientRepository.existsBy({
+        questionId: question.id,
+        userId: viewerId,
+      }));
+    if (!isRecipient) {
+      throw new ForbiddenException('질문을 전달받은 사람만 볼 수 있어요.');
+    }
   }
 
   /** 동네 질문이고, 사용자의 지역 설정 위치가 질문 반경 안이며, 서로 차단하지 않았는지 */
@@ -760,10 +825,17 @@ export class QuestionService {
 
   private applyCategoryAndKeyword(
     qb: SelectQueryBuilder<Question>,
-    queries: { category?: QuestionCategoryEnum; keyword?: string },
+    queries: {
+      category?: QuestionCategoryEnum;
+      keyword?: string;
+      scope?: QuestionScopeEnum;
+    },
   ) {
     if (queries.category) {
       qb.andWhere('q.category = :category', { category: queries.category });
+    }
+    if (queries.scope) {
+      qb.andWhere('q.scope = :scope', { scope: queries.scope });
     }
     const keyword = queries.keyword?.trim();
     if (keyword) {
@@ -860,6 +932,7 @@ function toAnswer(
   return {
     id: a.id,
     content: a.content,
+    imageUrls: a.imageUrls,
     degree: a.degree,
     createdAt: a.createdAt,
     helpfulCount: a.helpfulCount,

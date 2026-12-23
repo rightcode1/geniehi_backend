@@ -25,7 +25,7 @@ export class QueryQuestionRequestDto extends PageRequestDto {
     enum: QuestionScopeEnum,
     required: false,
     description:
-      'LOCAL: 동네 질문만. 로그인했고 지역 설정 위치가 있으면 내 위치가 반경 안에 드는 질문만 온다.',
+      '받은 질문 목록에서 NETWORK/LOCAL 로 거를 때 쓴다. 홈·검색은 항상 동네 질문만 준다.',
   })
   @IsOptional()
   @IsEnum(QuestionScopeEnum)
